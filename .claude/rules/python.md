@@ -1,0 +1,42 @@
+---
+paths:
+  - "src/**/*.py"
+  - "tests/**/*.py"
+  - "scripts/**/*.py"
+  - ".claude/hooks/**/*.py"
+  - "pyproject.toml"
+---
+
+# Python code rules
+
+## Style
+- Python 3.15, type hints on every function. Ruff config lives in `pyproject.toml`
+  (line length 100; rule sets E, W, F, I, B, UP, S, SIM, PERF, RUF). The PostToolUse hook formats
+  and lints each edited `.py` file.
+- Modules small and focused. Web routes and bot handlers stay thin; logic lives in services that
+  both the site and the bot call (one codebase, two front doors).
+
+## Optimised code (rule 3)
+- Compile regexes once at module level. Reuse one `httpx.Client` per job, with timeouts.
+- Queries: no N+1 (`selectinload` / joins), indexes on every lookup column (street names,
+  outage dates, `telegram_id`), bulk inserts for parser output.
+- Cache static data (street directory, translations) with `functools.cache` or at startup.
+- Address matching must not be O(streets × lines): normalise once, index by first letters.
+- Measure before micro-optimising; prefer simpler code when the gain is unmeasured.
+
+## Don't break what works (rule 4)
+- Keep URLs, CLI commands, bot commands and public function signatures stable. If a change is
+  needed, keep the old path working (redirect, alias) and note it in CHANGELOG.
+- DB schema changes only through Alembic (`uv run flask --app luyska db migrate`), additive first
+  (expand → migrate data → contract in a later release). Never edit an applied migration.
+- Every bug fix gets a regression test; parsers are tested on real fixtures.
+
+## Time and data
+- Store UTC (`DateTime(timezone=True)`); display in `Asia/Yerevan`.
+- Keep the original announcement text and source URL for every outage.
+
+## Windows: rebuilding `.venv`
+When the system Python changes, `uv sync` recreates `.venv`. VS Code's Python/Ruff extensions
+keep `.venv/Scripts/python.exe`, `pythonw.exe` and `ruff.exe` open, so deletion fails with
+"Access is denied". Fix without stopping the editor: move those three files to the session
+scratchpad (a running .exe can be moved, not deleted), `rm -rf .venv`, `uv sync`.

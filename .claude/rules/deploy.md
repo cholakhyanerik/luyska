@@ -1,0 +1,40 @@
+---
+paths:
+  - "Dockerfile"
+  - ".dockerignore"
+  - "deploy/**"
+  - "wrangler.*"
+  - ".github/**"
+---
+
+# Deployment on Cloudflare (rule 16) and CI budget (rule 11)
+
+## Target architecture (decided 2026-12-13, see docs/decisions.md D-007)
+- **App:** the Flask app in a Docker image (`linux/amd64`, Python 3.15, uv, gunicorn, non-root)
+  running as a **Cloudflare Container** (GA since 2026-04; needs Workers Paid, $5/mo). Instance
+  type `basic` (1/4 vCPU, 1 GiB) to start.
+- **Edge Worker** (`deploy/worker/`, TypeScript, `@cloudflare/containers`): routes the site and
+  `/telegram/webhook` to the container.
+- **Cron Triggers** on the Worker call authenticated endpoints in the container:
+  `*/30 * * * *` → `POST /tasks/parse`; notification runs at 19:00 and 07:00 Asia/Yerevan
+  (`0 15 * * *` and `0 3 * * *` UTC). No in-process schedulers.
+- **Database:** managed PostgreSQL reached directly with psycopg (PlanetScale Postgres billed via
+  Cloudflare, or Neon). Container disk is wiped on restart — store nothing locally.
+- **Domain:** `.am` is not sold by Cloudflare Registrar. Buy `luyska.am` at an Armenian registrar
+  (`owner` task), then move DNS to Cloudflare (disable DNSSEC there, switch nameservers).
+- **Analytics:** Cloudflare Web Analytics (cookieless). Errors: Sentry free tier.
+- Secrets via `wrangler secret put`, never in `wrangler.jsonc`.
+- Rejected for now: Python Workers + D1 (Python 3.14 only, no psycopg/C extensions, 128 MB
+  memory, raw SQL instead of SQLAlchemy).
+- Estimated cost: ~$12–17/month.
+
+## GitHub Actions budget (rule 11)
+The owner has several repos on Actions; private repos share 2,000 free minutes per month.
+- One workflow, one job, `ubuntu-latest` only (Windows ×2, macOS ×10 minutes). No matrix,
+  no scheduled runs.
+- Triggers: `push` to `main` and `pull_request`, with `paths` filters (code, lockfile, the
+  files tests read: CLAUDE.md, TASKS.md, CHANGELOG.md, README.md, `.env.example`, `.claude/`,
+  workflows). Pushes that touch only `docs/` skip CI.
+- `concurrency` with `cancel-in-progress`, `timeout-minutes: 5`, uv cache on.
+- Run full checks locally before pushing (`/finish-task`); CI is a safety net, not the test loop.
+- Actions pinned to commit SHAs (update via `/update-deps`).

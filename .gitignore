@@ -1,0 +1,41 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches and reports
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local data and secrets — never commit
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+instance/
+*.pem
+*.key
+
+# Cloudflare / Node (deploy/worker)
+.dev.vars
+.wrangler/
+node_modules/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+
+# Editors / OS
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

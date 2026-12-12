@@ -1,0 +1,271 @@
+# Tasks
+
+Backlog to **1.0** — the original plan: site + bot with power, water and gas alerts, map,
+complaints. Format and rules: `.claude/rules/docs.md`. Finished tasks are deleted (see CHANGELOG).
+
+Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only the owner can do it.
+
+## Board
+
+- **In progress:** —
+- **Next up:** LUY-001, LUY-002, LUY-003, LUY-004, LUY-007
+- **Owner:** LUY-046, LUY-068, LUY-070, LUY-074, LUY-082, LUY-094
+
+---
+
+## 0.2.0 — Foundation
+
+### App skeleton
+- **LUY-001** `chore` `S` — Flask app factory `create_app()` with Blueprint registration
+  - Done when: `uv run flask --app luyska run` starts; `luyska` console script still works; a test builds the app.
+- **LUY-002** `feature` `XS` — `GET /healthz` → `200` JSON `{status, version}`
+  - Done when: test passes; version comes from `importlib.metadata`.
+- **LUY-003** `chore` `S` — `config.py`: Dev / Test / Prod settings from env vars
+  - Done when: prod refuses to start without `SECRET_KEY` / `DATABASE_URL`; local `.env` is read; tests cover each config.
+- **LUY-004** `test` `S` — pytest fixtures `app`, `client`, `db` (SQLite in-memory, rollback per test)
+  - Done when: an example DB test runs isolated and fast (< 1 s).
+- **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
+  - Done when: request log line has method, path, status, duration; no emails or Telegram ids.
+- **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
+  - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
+
+### Data model
+- **LUY-007** `chore` `S` — Flask-SQLAlchemy + Flask-Migrate init with a constraint naming convention
+  - Done when: `flask db upgrade` works on an empty SQLite file.
+- **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)
+  - Done when: indexes on normalised names; model tests pass.
+- **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`
+  - Done when: utility (power/water/gas), kind (planned/emergency), start/end in UTC, `source_url`, `raw_text`, unique `content_hash`; target holds city/district/street, house from–to, whole street, partial flag.
+- **LUY-010** `feature` `S` — Models `User` and `Place`
+  - Done when: user has `telegram_id`, email, language, plan, active flag; place has label, level (city/district/street/house), house, utilities, evening/morning flags.
+- **LUY-011** `feature` `XS` — Models `Notification` (unique user+place+outage+channel), `Report`, `Complaint`, `UnparsedLine`
+  - Done when: uniqueness enforced by a DB constraint; tests pass.
+- **LUY-012** `test` `XS` — Initial Alembic migration with upgrade + downgrade test
+  - Done when: the test applies and reverts all migrations on an empty DB.
+  - Depends: LUY-008…011
+
+## 0.3.0 — Address directory (Yerevan)
+
+- **LUY-013** `research` `S` — Choose the street source (OSM Overpass vs municipality lists)
+  - Done when: decision in `docs/decisions.md` after comparing 50 streets in hy/ru/en.
+- **LUY-014** `chore` `S` — `scripts/fetch_streets.py`: Yerevan streets with `name:hy/ru/en` → `data/yerevan_streets.json`
+  - Done when: file committed; script is re-runnable; licence note (ODbL) in README.
+- **LUY-015** `feature` `S` — Map streets to the 12 administrative districts
+  - Done when: every street has ≥ 1 district; streets crossing districts list all of them.
+- **LUY-016** `feature` `S` — `flask seed-addresses` loads cities, districts, streets idempotently
+  - Done when: running twice leaves the same row counts.
+- **LUY-017** `feature` `S` — Address normaliser
+  - Done when: handles case, `ё`, «և», street-type words (ул., пр., փող., պող., street), initials («АВЕТИСЯН А.»), ordinals («2-րդ», «2-й»); table-driven tests.
+- **LUY-018** `feature` `S` — Transliteration hy ↔ ru ↔ Latin for search and aliases
+  - Done when: «Բաղրամյան» ↔ «Баграмяна» ↔ «Baghramyan» round-trip tests pass.
+- **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
+  - Done when: ≥ 98 % correct on 100 real street spellings from ENA pages; ambiguous names return candidates.
+- **LUY-020** `feature` `S` — House-number parser
+  - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → ranges or whole street; tests pass.
+- **LUY-021** `feature` `S` — Prefix search service across three scripts
+  - Done when: «Баг» → Баграмяна first; < 20 ms over the full directory.
+
+## 0.4.0 — ENA parser (power)
+
+- **LUY-022** `chore` `S` — Fetcher: one httpx client, timeout, retries with backoff, conditional GET, host allow-list
+  - Done when: tests with a mocked transport cover 200, 304, 5xx, timeout, foreign host.
+- **LUY-023** `test` `S` — ENA fixtures: hy + ru pages (planned + emergency), incl. older Wayback Machine snapshots
+  - Done when: ≥ 30 planned announcements saved under `tests/fixtures/ena/`; `scripts/save_fixture.py` exists.
+- **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
+  - Done when: every row of the fixtures parses; malformed rows go to `UnparsedLine`.
+- **LUY-025** `feature` `S` — Align hy/ru emergency rows → `StreetAlias` pairs
+  - Done when: aliases learned from fixtures improve matcher accuracy (measured in a test).
+- **LUY-026** `feature` `M` — Planned-outage text parser
+  - Done when: day (year inferred), district blocks, time ranges, street + house lists, «մասնակի» partial flag, non-residential notes extracted from all fixtures.
+- **LUY-027** `feature` `S` — Resolver: parsed addresses → `OutageTarget`; unresolved → `UnparsedLine` with reason
+  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one.
+  - Depends: LUY-019, LUY-020
+- **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
+  - Done when: three repeated runs on the same page create no duplicates.
+- **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
+  - Done when: end-to-end test on fixtures.
+- **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
+  - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
+- **LUY-031** `feature` `XS` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)
+  - Done when: a test with a broken fixture triggers the alert.
+- **LUY-032** `research` `XS` — Look for fallback ENA channels (Facebook, Telegram, news)
+  - Done when: findings recorded in `docs/market.md`.
+
+## 0.5.0 — Website MVP
+
+- **LUY-033** `feature` `S` — i18n layer: URL prefixes `/hy` `/ru` `/en`, switcher, `<html lang>`, `hreflang`
+  - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build.
+- **LUY-034** `feature` `S` — Design tokens `static/css/tokens.css` + base CSS (light/dark via `prefers-color-scheme`)
+  - Done when: colours, spacing, radii and type scale are tokens; contrast meets WCAG AA in both themes.
+- **LUY-035** `feature` `S` — Base layout: header (logo «Լույս կա՞», language switch), footer (sources, privacy, contact)
+  - Done when: `base.html` renders in all three languages; snapshot test of key elements.
+- **LUY-036** `feature` `S` — Home page: hero "Power at your address" + address form that works without JS
+  - Done when: submitting the form without JS reaches the result page (test).
+- **LUY-037** `feature` `S` — Street autocomplete (vanilla JS, debounce) on `GET /api/streets?q=` (rate-limited)
+  - Done when: API returns ≤ 10 ranked matches in < 50 ms; excess requests get 429.
+- **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
+  - Done when: fixture-backed test shows the right outages for a house inside and outside a range.
+- **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)
+  - Done when: every street has a page per language with canonical + `hreflang`.
+- **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
+  - Done when: pages list current outages and show the last update time.
+- **LUY-041** `feature` `XS` — `sitemap.xml` (all languages) + `robots.txt`
+  - Done when: sitemap lists all street/district pages; validated against the sitemap schema in a test.
+- **LUY-042** `feature` `XS` — Meta + OpenGraph tags; JSON-LD where useful
+  - Done when: every page has title, description and OG tags in its language (test).
+- **LUY-043** `security` `S` — Security headers (CSP, HSTS, nosniff, referrer, frame-ancestors) + CSRF
+  - Done when: tests assert headers; POST without token → 400.
+- **LUY-044** `feature` `XS` — 404 / 500 pages in three languages
+  - Done when: tests hit an unknown URL and a forced error in each language.
+- **LUY-045** `test` `S` — Accessibility + Lighthouse pass on home and street pages
+  - Done when: Lighthouse ≥ 90 for performance, accessibility and SEO; results noted in CHANGELOG.
+
+## 0.6.0 — Accounts and Telegram bot
+
+- **LUY-046** `ops` `XS` `owner` — Create @luyska_am_bot in @BotFather; token → `.env` and Cloudflare secret
+  - Done when: the bot exists and the token is stored as a secret (never in git).
+- **LUY-047** `feature` `S` — `/telegram/webhook` with secret-token check + `flask set-webhook` CLI
+  - Done when: wrong or missing secret → 403 (test).
+- **LUY-048** `feature` `S` — `/start`: language choice (hy/ru/en) → main menu; user upserted
+  - Done when: handler tests for new and returning users in each language.
+- **LUY-049** `feature` `M` — Add-place dialog: city → district → street (prefix search) → house / whole street → utilities → time
+  - Done when: dialog state stored in DB (survives restarts); handler tests for each step.
+- **LUY-050** `feature` `S` — Location share → nearest street via Nominatim reverse geocoding (≤ 1 req/s, cached)
+  - Done when: mocked Nominatim test resolves a point to the right street; cache hit skips the request.
+- **LUY-051** `feature` `S` — `/places`: list, rename, edit, delete
+  - Done when: handler tests cover each action; users only see their own places.
+- **LUY-052** `feature` `S` — `/today` and `/check <address>`
+  - Done when: fixture-backed tests return outages for a saved place and a one-off address.
+- **LUY-053** `feature` `XS` — Free limit of 3 places with a clear message
+  - Done when: the fourth place is refused in bot and site (tests).
+- **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
+  - Done when: tampered hash or stale `auth_date` → rejected (tests).
+- **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
+  - Done when: expired and reused links are rejected (tests); SMTP mocked.
+- **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
+  - Done when: a place added in the bot shows on the site and vice versa (test).
+- **LUY-057** `feature` `S` — Delete account and all data (site button + bot command)
+  - Done when: after deletion no rows reference the user (test).
+
+## 0.7.0 — Notifications
+
+- **LUY-058** `feature` `M` — Matching service: `OutageTarget` ↔ `Place` at house / street / district / city level
+  - Done when: partial matches are flagged "possibly your address"; table-driven tests.
+- **LUY-059** `feature` `S` — Notification composer in hy/ru/en: utility, time, address, source link, share buttons
+  - Done when: snapshot tests of the text in three languages.
+- **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → user inactive
+  - Done when: tests with a fake Telegram API cover throttling, retry and blocked users.
+- **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
+  - Done when: the unsubscribe link disables email for that place only (test).
+- **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
+  - Done when: running a slot twice sends each alert once (test).
+- **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)
+  - Done when: a new emergency row for a subscribed street triggers one alert (test).
+- **LUY-064** `feature` `XS` — "Share with neighbours" / "Add parents' address" deep links in every alert
+  - Done when: links open the bot with a prefilled street (test of link format).
+
+## 0.8.0 — Cloudflare deploy and closed beta
+
+- **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
+  - Done when: image < 200 MB; `docker run` serves `/healthz`.
+- **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
+  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally.
+- **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
+  - Done when: crons defined in config; endpoint rejects calls without the secret (test).
+- **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
+  - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
+- **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
+  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced.
+- **LUY-070** `ops` `XS` `owner` — Buy `luyska.am` at an Armenian registrar; switch nameservers to Cloudflare
+  - Done when: the zone is active on Cloudflare with TLS.
+- **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (minutes budget) — decide and implement
+  - Done when: decision recorded; one command deploys; README documents it.
+- **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`
+  - Done when: a test error reaches Sentry without personal data; analytics shows visits.
+- **LUY-073** `ops` `S` — Database backups (provider PITR or nightly dump to R2) + restore test
+  - Done when: a restore into a scratch DB succeeds and is documented.
+- **LUY-074** `ops` `XS` `owner` — Closed beta: invite 50 people
+  - Done when: 50 invitations sent; feedback collected through LUY-075.
+- **LUY-075** `feature` `XS` — `/feedback` bot command + site form, stored in DB
+  - Done when: messages from both channels are stored and listed for the admin (test).
+
+## 0.9.0 — Water and public launch
+
+- **LUY-076** `research` `S` — Veolia Jur source: `veolia.am` blocks bots (403); find a fetchable channel
+  - Done when: a working channel is recorded in `docs/decisions.md` and `.claude/rules/parsers.md`.
+- **LUY-077** `test` `S` — 30 water announcement fixtures
+  - Done when: fixtures saved under `tests/fixtures/veolia/`.
+- **LUY-078** `feature` `M` — Water parser (planned + emergency; street / area level)
+  - Done when: all fixtures parse; accuracy ≥ 95 % in a labelled test.
+- **LUY-079** `feature` `S` — Water in the parse CLI, notifications and page filters (power / water)
+  - Done when: an end-to-end test sends a water alert; pages filter by utility.
+- **LUY-080** `research` `XS` — Capabilities of @anjatumbot and the Veolia Jur bot
+  - Done when: `docs/market.md` updated with what each does (or "unverifiable" with the reason).
+- **LUY-081** `docs` `S` — Privacy policy + terms (reference info; official sources) in hy/ru/en; consent at first subscription
+  - Done when: pages published; subscription is impossible without consent (test).
+- **LUY-082** `ops` `XS` `owner` — Contact the «Армения ЖКХ» channel admin about cross-promotion; posts in district chats
+  - Done when: outcome noted in `docs/market.md`.
+- **LUY-083** `feature` `XS` — Cookieless referral tracking for launch channels (`?ref=`), aggregated only
+  - Done when: counts per `ref` stored without personal data (test).
+
+## 0.10.0 — Map and "no power" reports
+
+- **LUY-084** `feature` `S` — "I have no power" / "Power is back" in bot and site → `Report` (1 per hour per account)
+  - Done when: a second report within an hour is refused (test).
+- **LUY-085** `feature` `S` — Show an outage after ≥ 3 reports from one street within 1 h; auto-expire
+  - Done when: tests cover the threshold and expiry.
+- **LUY-086** `feature` `S` — Map page (Leaflet + OSM): ENA emergency outages + aggregated reports; street geocodes cached
+  - Done when: the map shows both layers from fixture data; works on mobile.
+- **LUY-087** `feature` `XS` — Map JSON API with 60 s cache and rate limit
+  - Done when: repeated calls within 60 s hit the cache; excess requests get 429.
+- **LUY-088** `feature` `S` — Opt-in "outage near you" alert from reports
+  - Done when: crossing the threshold alerts subscribed users on that street once (test).
+
+## 0.11.0 — Complaints, compensation, partners
+
+- **LUY-089** `research` `S` — Complaint addressees (ENA, PSRC, government e-request) and compensation rules
+  - Done when: addressees, formats and legal basis recorded with sources in `docs/`.
+- **LUY-090** `feature` `S` — Complaint generator: hy/ru/en templates filled with outage data
+  - Done when: generated text includes address, outage times and source link (snapshot tests).
+- **LUY-091** `feature` `S` — Compensation wizard for damaged appliances: steps, documents, generated application
+  - Done when: the wizard produces a complete application for a fixture case.
+- **LUY-092** `feature` `XS` — Collective complaint per building (residents join one complaint)
+  - Done when: joining increments the count once per user (test).
+- **LUY-093** `feature` `S` — Partner block (stabilisers, UPS, power banks) on outage pages; click tracking
+  - Done when: partner links come from config; clicks counted without personal data.
+- **LUY-094** `ops` `XS` `owner` — Agree commissions with 1–2 local shops
+  - Done when: partner links and terms added to config.
+
+## 0.12.0 — Gas
+
+- **LUY-095** `research` `S` — Gas outage sources (Gazprom Armenia notices via news sites) + fixtures
+  - Done when: source recorded; ≥ 10 fixtures saved under `tests/fixtures/gas/`.
+- **LUY-096** `feature` `M` — Gas parser + notifications, pages and filters
+  - Done when: an end-to-end test sends a gas alert; pages filter by gas.
+
+## 1.0.0 — Launch-ready
+
+- **LUY-097** `test` `S` — End-to-end: fixture announcement → parse → match → alert text in three languages
+  - Done when: one test covers the full path for power, water and gas.
+- **LUY-098** `test` `S` — Load test: 2 000 users per notification slot
+  - Done when: a slot completes in < 2 min; cached page TTFB < 300 ms.
+- **LUY-099** `security` `S` — Full audit (`security-auditor` agent) + clean `pip-audit`
+  - Done when: no open critical or high findings.
+- **LUY-100** `docs` `S` — Help / FAQ page in hy/ru/en
+  - Done when: page live and linked from the footer and the bot menu.
+- **LUY-101** `feature` `S` — Admin metrics: subscribers, 30-day retention, parse accuracy, unparsed lines
+  - Done when: admin-only page shows the four numbers (access test).
+- **LUY-102** `feature` `S` — Admin page to review `UnparsedLine` and add street aliases
+  - Done when: adding an alias re-resolves matching lines (test).
+
+---
+
+## After 1.0 (spec v3 — start only after validation: 2 000 subscribers, ≥ 60 % 30-day retention)
+
+Coarse items; split into small tasks before starting.
+- Business plan: 10 addresses, history, monthly report, team alerts, payments (4 900 ֏/month) — interview 10 owners first (`owner`).
+- HOA plan: building-wide broadcast, collective complaints (9 900 ֏/month per building).
+- Regions: marzes and villages.
+- Auto-detector: home router / old phone reports power loss.
+- Data API for media, developers, real-estate agencies (after 6 months of data).
+- Local ads on district pages (after 10 000 visits/month).

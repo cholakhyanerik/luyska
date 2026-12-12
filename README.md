@@ -1,0 +1,43 @@
+# Լույս կա՞ — Luyska
+
+Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
+
+> Status: **0.1.0 — project setup.** No user-facing features yet. Plan: [TASKS.md](TASKS.md).
+
+## What it will do
+- Warn the evening before and the morning of an outage at your saved addresses.
+- Check any address without signing up.
+- Show current outages on a map, from official data and resident reports.
+- Help write complaints and compensation claims for damaged appliances.
+- Speak Armenian, Russian and English.
+
+## Data sources
+- Electric Networks of Armenia (ENA): planned and emergency power outages.
+- Veolia Jur: water outages.
+- Gazprom Armenia: gas outages (via public notices).
+
+## Stack
+- Python 3.15, uv
+- Flask, Jinja, Flask-SQLAlchemy, Flask-Migrate, PostgreSQL (SQLite locally)
+- pyTelegramBotAPI, httpx, BeautifulSoup
+- Plain HTML/CSS/JS, Leaflet + OpenStreetMap
+- Hosting: Cloudflare (Container + Worker + Cron Triggers)
+
+## Quick start
+```bash
+uv sync                 # install from uv.lock
+cp .env.example .env    # local settings
+uv run pytest           # tests
+uv run ruff check .     # lint
+```
+
+## Project docs
+- [CLAUDE.md](CLAUDE.md) — project rules and architecture
+- [TASKS.md](TASKS.md) — backlog to 1.0
+- [CHANGELOG.md](CHANGELOG.md) — release notes
+- [docs/decisions.md](docs/decisions.md) — decision log
+- [docs/market.md](docs/market.md) — competitors and sources
+- `docs/` — original project description (Russian, PDF)
+
+## License
+Private project. All rights reserved.

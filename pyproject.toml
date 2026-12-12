@@ -1,0 +1,49 @@
+[project]
+name = "luyska"
+version = "0.1.0"
+description = "Լույս կա՞ — per-address alerts about power, water and gas outages in Armenia (website + Telegram bot)."
+readme = "README.md"
+authors = [
+    { name = "Erik Cholakhyan", email = "111202375+cholakhyanerik@users.noreply.github.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "flask>=3.1.3",
+    "flask-migrate>=4.1.0",
+    "flask-sqlalchemy>=3.1.1",
+    "gunicorn>=27.0.1 ; sys_platform != 'win32'",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "pytelegrambotapi>=4.38.0",
+]
+
+[project.scripts]
+luyska = "luyska:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/W/F: errors, I: imports, B: bugbear, UP: modern syntax, S: security (bandit),
+# SIM: simplifications, PERF: performance, RUF: ruff-specific.
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "PERF", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]  # asserts; tests run hook scripts and git
+".claude/hooks/**" = ["S603", "S607"]  # hooks call git/uv on purpose
+"scripts/**" = ["S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"

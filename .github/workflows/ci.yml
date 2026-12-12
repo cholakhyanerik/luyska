@@ -1,0 +1,65 @@
+# Lean CI to stay within the free Actions minutes (CLAUDE.md rule 11):
+# one Ubuntu job, path filters, cancel superseded runs, 5-minute cap, SHA-pinned actions.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - ".claude/hooks/**"
+      - ".claude/rules/**"
+      - ".claude/agents/**"
+      - ".claude/skills/**"
+      - "CLAUDE.md"
+      - "TASKS.md"
+      - "CHANGELOG.md"
+      - "README.md"
+      - ".env.example"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - ".claude/hooks/**"
+      - ".claude/rules/**"
+      - ".claude/agents/**"
+      - ".claude/skills/**"
+      - "CLAUDE.md"
+      - "TASKS.md"
+      - "CHANGELOG.md"
+      - "README.md"
+      - ".env.example"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run pytest
