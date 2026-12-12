@@ -166,3 +166,19 @@ def test_scan_pending_in_temp_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     findings = pre_bash.scan_pending()
     assert any(f.startswith("ключ.pem") for f in findings)
     assert any(f.startswith("app.py:1") for f in findings)
+
+
+def test_scan_pending_skips_only_pattern_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: the whole hooks folder used to be skipped, so a token in a hook passed."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True, capture_output=True)
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "_checks.py").write_text(f'EXAMPLE = "{FAKE_TG}"\n', encoding="utf-8")
+    (hooks / "notify.py").write_text(f'TOKEN = "{FAKE_TG}"\n', encoding="utf-8")
+    monkeypatch.setattr(pre_bash, "ROOT", tmp_path)
+
+    findings = pre_bash.scan_pending()
+    assert any(f.startswith(".claude/hooks/notify.py:1") for f in findings)
+    assert not any(f.startswith(".claude/hooks/_checks.py") for f in findings)

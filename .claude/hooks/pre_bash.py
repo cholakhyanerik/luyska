@@ -24,7 +24,7 @@ FORCE_PUSH = re.compile(_GIT + r"push\b[^;&|]*?(?:\s--force(?![-\w])|\s-f\b|\s\+
 COMMIT = re.compile(_GIT + r"commit\b")
 NO_VERIFY = re.compile(_GIT + r"\w[\w-]*\b[^;&|]*?\s--no-verify\b")
 MAX_SCAN_BYTES = 1_000_000
-SKIP_SCAN = (".claude/hooks/",)  # pattern definitions live here
+SKIP_SCAN = frozenset({".claude/hooks/_checks.py"})  # the pattern definitions themselves
 
 
 def git(*args: str) -> bytes:
@@ -62,7 +62,7 @@ def scan_pending() -> list[str]:
         if forbidden_name(rel):
             findings.append(f"{rel}: secret-bearing file must not be committed")
             continue
-        if rel.startswith(SKIP_SCAN):
+        if rel in SKIP_SCAN:
             continue
         if rel in staged:
             findings.extend(scan_blob(rel, git("show", f":{rel}")))

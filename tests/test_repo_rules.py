@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLAUDE = ROOT / ".claude"
 MAX_CLAUDE_MD_LINES = 400
 TASK_ID = re.compile(r"\*\*(LUY-\d{3})\*\*")
+NEXT_FREE_ID = re.compile(r"\*\*Next free ID:\*\*\s*LUY-(\d{3})")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 
 
@@ -66,9 +67,24 @@ def test_tasks_file_is_valid() -> None:
     duplicates = sorted({i for i in ids if ids.count(i) > 1})
     assert not duplicates, f"duplicate task IDs: {duplicates}"
     assert "**Next up:**" in text
-    referenced = set(TASK_ID.findall(text)) | set(re.findall(r"LUY-\d{3}", text))
+    without_next_free = NEXT_FREE_ID.sub("", text)
+    referenced = set(TASK_ID.findall(text)) | set(re.findall(r"LUY-\d{3}", without_next_free))
     unknown = sorted(referenced - set(ids) - {"LUY-123"})  # LUY-123 = format example
     assert not unknown, f"Board/depends reference unknown tasks: {unknown}"
+
+
+def test_next_free_task_id_is_never_used() -> None:
+    """Finished tasks are deleted, so the next ID must also beat every ID in CHANGELOG."""
+    tasks = read(ROOT / "TASKS.md")
+    match = NEXT_FREE_ID.search(tasks)
+    assert match, "TASKS.md Board lacks '**Next free ID:** LUY-NNN'"
+    next_free = int(match.group(1))
+    used = {
+        int(n)
+        for doc in (NEXT_FREE_ID.sub("", tasks), read(ROOT / "CHANGELOG.md"))
+        for n in re.findall(r"LUY-(\d{3})", doc)
+    } - {123}  # LUY-123 = format example in the docs
+    assert next_free > max(used), f"Next free ID LUY-{next_free:03} is already used"
 
 
 def test_every_task_has_done_when() -> None:

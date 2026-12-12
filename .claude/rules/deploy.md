@@ -29,7 +29,13 @@ paths:
 - Estimated cost: ~$12–17/month.
 
 ## GitHub Actions budget (rule 11)
-The owner has several repos on Actions; private repos share 2,000 free minutes per month.
+This repo is public (D-011), so its standard-runner minutes are free. The owner's private repos
+share 2,000 free minutes per month, so keep CI lean anyway — and it may go private again.
+- Workflow runs from outside contributors' PRs need manual approval (repo setting, D-012); never
+  switch to `pull_request_target` to avoid that.
+- Repo setting allows only `actions/checkout` and `astral-sh/setup-uv`, pinned to full SHAs. A
+  new action must first be added to the allow-list
+  (`gh api -X PUT repos/cholakhyanerik/luyska/actions/permissions/selected-actions`).
 - One workflow, one job, `ubuntu-latest` only (Windows ×2, macOS ×10 minutes). No matrix,
   no scheduled runs.
 - Triggers: `push` to `main` and `pull_request`, with `paths` filters (code, lockfile, the

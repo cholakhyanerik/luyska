@@ -41,3 +41,6 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   "possibly your address" with a link to the original.
 - Fixtures: real pages under `tests/fixtures/<source>/<yyyy-mm-dd>-<lang>.html`, never edited by
   hand. Add a fixture for every format change or bug.
+- The repo is public: fixtures must hold no personal data (names, phones, comments) and no
+  whole news articles. Save only the announcement part of the page (cut, never rewrite) and
+  record the source URL next to it.

@@ -6,7 +6,7 @@ Format: `D-NNN · date · decision` — why; alternatives.
 - **D-001 · 2026-12-13 · Repository `cholakhyanerik/luyska`, private.** The planned organisation
   `luyska-am` does not exist and GitHub organisations cannot be created from the CLI. Private,
   because `docs/` holds the business plan. Alternative: public repo (unlimited Actions minutes) —
-  rejected for confidentiality; CI is kept lean instead (D-006).
+  rejected for confidentiality; CI is kept lean instead (D-006). *Visibility superseded by D-011.*
 - **D-002 · 2026-12-13 · Default branch `main`.** Matches the configured main branch.
 - **D-003 · 2026-12-13 · Repository docs in English** (TASKS, CHANGELOG, README, CLAUDE.md,
   rules, decisions). Rule 7 requires English for most of them; one language keeps it consistent.
@@ -18,6 +18,7 @@ Format: `D-NNN · date · decision` — why; alternatives.
   launch-ready.
 - **D-006 · 2026-12-13 · CI = one Ubuntu job with path filters, concurrency cancel, 5-min
   timeout, SHA-pinned actions.** The owner's private repos share 2 000 free minutes/month.
+  (Since D-011 this repo is public and its standard-runner minutes are free; CI stays lean.)
 - **D-007 · 2026-12-13 · Hosting: Flask in a Cloudflare Container behind a Worker; Cron
   Triggers for parsing and notifications; managed Postgres (PlanetScale via Cloudflare or Neon).**
   Keeps the planned stack and Python 3.15; ~$12–17/month. Alternative: Python Workers + D1
@@ -35,3 +36,21 @@ Format: `D-NNN · date · decision` — why; alternatives.
   start (structured data, basis for the map); position the product as "power at your address"
   plus "everything in one bot", because Veolia Jur already runs its own water bot. Details:
   `docs/market.md`.
+- **D-011 · 2026-12-13 · Repository made public at the owner's request; no licence — all rights
+  reserved.** Before the switch: secret scan of every tracked file and the full history (one
+  commit) found nothing; commits use the GitHub noreply email; the spec PDF and market notes
+  (prices, targets, launch plan) became public knowingly. No licence file: without one the code
+  is source-available only, which keeps every option open for the paid business/HOA plans.
+  Alternatives: MIT (lets anyone run a competing copy), AGPL-3.0 (copyleft, but still allows
+  hosted clones) — the owner can choose one later. CI stays lean (rule 11) even though public
+  repos get free standard-runner minutes.
+- **D-012 · 2026-12-13 · GitHub security settings for the public repo:** secret scanning with
+  push protection; Dependabot alerts without auto-PRs (fixes go through `/update-deps`; LUY-104
+  puts open alerts into the session report); private vulnerability reporting (`SECURITY.md`,
+  no response-time promise and no unregistered names — both would speak for the owner);
+  workflow runs from all outside contributors need approval; Actions allow-list
+  (`actions/checkout`, `astral-sh/setup-uv`) with SHA pinning required; ruleset "Protect main"
+  blocks force push and deletion (direct pushes stay allowed, rule 8). Why: rule 9 — the service
+  will store addresses and contacts. Not enabled: non-provider secret patterns and validity
+  checks (GitHub kept them off — paid feature; the pre-commit hook covers DSNs), CodeQL (adds a
+  weekly scheduled run, against rule 11).

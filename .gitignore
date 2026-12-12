@@ -20,18 +20,27 @@ htmlcov/
 .env.*
 !.env.example
 *.db
+*.sqlite
 *.sqlite3
+*.sql
+*.dump
 instance/
 *.pem
 *.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
 
 # Cloudflare / Node (deploy/worker)
 .dev.vars
 .wrangler/
 node_modules/
 
-# Claude Code: personal settings stay local
+# Claude Code: personal settings and MCP config (may hold tokens) stay local
 .claude/settings.local.json
+CLAUDE.local.md
+.mcp.json
 
 # Editors / OS
 .idea/

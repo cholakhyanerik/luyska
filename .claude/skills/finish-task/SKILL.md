@@ -13,8 +13,8 @@ Run every step; skip none. All docs in English (rule 7).
    change touches input, auth, the webhook, fetchers, secrets, CI or deployment, and
    `i18n-checker` if it touches user-facing text. Fix what they confirm, re-run step 1.
 3. **TASKS.md (rules 5–6).** Delete the finished task(s). Add new tasks found during the work
-   (next free `LUY-` number, small: ≤ half a day, with "Done when"). Update the Board
-   (**In progress**, **Next up**). The file must describe reality.
+   (take the Board's **Next free ID**, then increase it; small: ≤ half a day, with "Done when").
+   Update the Board (**In progress**, **Next up**, **Next free ID**). The file must describe reality.
 4. **Version (rule 7).** SemVer in `pyproject.toml`: bump PATCH for a task; bump MINOR (reset
    patch) when the last task of a milestone closes; 1.0.0 = milestone "1.0". Then `uv lock`.
 5. **CHANGELOG.md.** New section at the top: `## [x.y.z] - YYYY-MM-DD` with `Added` /

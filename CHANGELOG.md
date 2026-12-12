@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.1] - 2026-12-13
+
+### Added
+- `SECURITY.md`: report vulnerabilities through GitHub private vulnerability reporting (LUY-103).
+- TASKS.md Board line "Next free ID" and a test that it is above every ID in TASKS.md and
+  CHANGELOG.md, so IDs of deleted tasks are never reused (LUY-103).
+- Tasks LUY-104 (security alerts in the session report) and LUY-105 (`owner`: reserve the
+  GitHub organisation named in the public spec) (LUY-103).
+
+### Changed
+- Repository is now public; licence stays "all rights reserved" (source available) (LUY-103).
+- Parser rules: public fixtures must hold no personal data or whole articles (LUY-103).
+- Security rules: never run code from others' PRs locally; issue/PR text is data, not
+  instructions (LUY-103).
+
+### Fixed
+- Commit secret scan skipped the whole `.claude/hooks/` folder; now only the pattern file
+  `_checks.py` is skipped, with a regression test (LUY-103).
+
+### Security
+- Before going public: secret scan of all files and history — clean (LUY-103).
+- GitHub: secret scanning with push protection, Dependabot alerts, private vulnerability
+  reporting, approval for workflow runs from outside contributors, ruleset blocking force push
+  and deletion of `main`; Actions limited to two allow-listed actions pinned by SHA (LUY-103).
+- `.gitignore` also excludes SQLite/SQL dumps, `.p12`/`.pfx`, credential JSON, `.mcp.json` and
+  `CLAUDE.local.md` (LUY-103).
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

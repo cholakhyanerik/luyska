@@ -9,7 +9,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **In progress:** —
 - **Next up:** LUY-001, LUY-002, LUY-003, LUY-004, LUY-007
-- **Owner:** LUY-046, LUY-068, LUY-070, LUY-074, LUY-082, LUY-094
+- **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
+- **Next free ID:** LUY-106
 
 ---
 
@@ -28,6 +29,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: request log line has method, path, status, duration; no emails or Telegram ids.
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
   - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
+- **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
+  - Done when: `session_start.py` prints both counts via `gh api` (fails open, short timeout); `/update-deps` reads open Dependabot alerts (incl. pinned Actions); tests cover parsing and the offline case.
 
 ### Data model
 - **LUY-007** `chore` `S` — Flask-SQLAlchemy + Flask-Migrate init with a constraint naming convention
@@ -178,7 +181,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: a deploy applies pending migrations before traffic switches; SSL enforced.
 - **LUY-070** `ops` `XS` `owner` — Buy `luyska.am` at an Armenian registrar; switch nameservers to Cloudflare
   - Done when: the zone is active on Cloudflare with TLS.
-- **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (minutes budget) — decide and implement
+- **LUY-105** `ops` `XS` `owner` — Reserve the GitHub organisation `luyska-am` (named in the public spec)
+  - Done when: the organisation exists and the owner controls it; moving the repo there is optional (update CLAUDE.md, D-001).
+- **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it.
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`
   - Done when: a test error reaches Sentry without personal data; analytics shows visits.

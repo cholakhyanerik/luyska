@@ -6,7 +6,8 @@ residents; revenue from business/HOA subscriptions and affiliate sales. Start: Y
 
 - Plan of record: `TASKS.md` · decisions: `docs/decisions.md` · market notes: `docs/market.md`
 - Original spec (Russian): `docs/Luyska описание проекта и бизнес-идея.pdf`
-- Repo: `github.com/cholakhyanerik/luyska` (private), branch `main`
+- Repo: `github.com/cholakhyanerik/luyska` (public, all rights reserved), branch `main`
+  (force push and deletion blocked by a ruleset)
 
 ## Rules — numbering matches the owner's list
 
@@ -38,7 +39,7 @@ residents; revenue from business/HOA subscriptions and affiliate sales. Start: Y
     `git status` clean. *Why:* no junk in the repo or on disk.
 11. **Respect the GitHub Actions free minutes:** one lean Ubuntu job, path filters,
     cancel-in-progress, checks run locally first. Details: `.claude/rules/deploy.md`.
-    *Why:* the owner's many repos share the free minutes.
+    *Why:* the owner's private repos share the free minutes; this repo may go private again.
 12. **Autonomy.** Rely on yourself. Ask no one and wait for no answer. Never hand work to the
     user (no "please do X manually"). Do everything needed yourself. If something is unclear,
     choose the most reasonable option, record the decision and why in `docs/decisions.md`, and

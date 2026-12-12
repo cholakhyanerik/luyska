@@ -1,6 +1,6 @@
 [project]
 name = "luyska"
-version = "0.1.0"
+version = "0.1.1"
 description = "Լույս կա՞ — per-address alerts about power, water and gas outages in Armenia (website + Telegram bot)."
 readme = "README.md"
 authors = [

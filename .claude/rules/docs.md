@@ -14,12 +14,14 @@ All repository docs are in English (rule 7). The owner's original spec (Russian 
 `docs/` unchanged.
 
 ## TASKS.md (rules 5–6)
-- Board at the top: **In progress**, **Next up** (3–5 IDs), **Owner** (tasks only the owner can do).
+- Board at the top: **In progress**, **Next up** (3–5 IDs), **Owner** (tasks only the owner can do),
+  **Next free ID**.
 - Tasks grouped by milestone (= target version), then epic. Format, one task per item:
   `- **LUY-123** \`type\` \`size\` — Title` + an indented `Done when:` line (+ `Depends:`).
   Types: feature, chore, test, research, docs, security, ops. Sizes: XS ≤ 30 min, S ≤ 2 h,
   M ≤ half a day. Bigger → split.
-- IDs are never reused; new tasks take the next free number.
+- IDs are never reused; new tasks take the Board's **Next free ID**, which is then increased
+  (a test checks it is above every ID in TASKS.md and CHANGELOG.md).
 - Finished tasks are deleted (history lives in CHANGELOG and git). Bugs found while working are
   fixed in the same session, not filed.
 - Tag `owner` = needs the owner in person (payments, personal accounts, speaking to people on the

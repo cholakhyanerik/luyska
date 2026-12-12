@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.0 — project setup.** No user-facing features yet. Plan: [TASKS.md](TASKS.md).
+> Status: **0.1.1 — project setup.** No user-facing features yet. Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -39,5 +39,9 @@ uv run ruff check .     # lint
 - [docs/market.md](docs/market.md) — competitors and sources
 - `docs/` — original project description (Russian, PDF)
 
+## Security
+Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
+
 ## License
-Private project. All rights reserved.
+Source available, all rights reserved. Apart from viewing and forking on GitHub (GitHub Terms
+of Service, D.5), no licence is granted to use, copy, modify or distribute the code.
