@@ -54,3 +54,8 @@ Format: `D-NNN · date · decision` — why; alternatives.
   will store addresses and contacts. Not enabled: non-provider secret patterns and validity
   checks (GitHub kept them off — paid feature; the pre-commit hook covers DSNs), CodeQL (adds a
   weekly scheduled run, against rule 11).
+- **D-013 · 2026-12-13 · The `luyska` console script stays a short pointer to the Flask CLI;
+  all commands run as `flask --app luyska …`.** LUY-001 requires the script to keep working.
+  Making it an alias of the Flask CLI (`FlaskGroup`) would change its exit code with no
+  arguments from 0 to 2 (Click 8.2+ treats a bare group as a usage error). Alternative: the
+  alias with a custom no-argument callback — more code for no current need.

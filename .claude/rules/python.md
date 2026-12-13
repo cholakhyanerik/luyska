@@ -16,6 +16,15 @@ paths:
 - Modules small and focused. Web routes and bot handlers stay thin; logic lives in services that
   both the site and the bot call (one codebase, two front doors).
 
+## App structure
+- `luyska.create_app(overrides=None)` is the only way to build the app: no module-level `app`
+  object, so every test and worker gets its own. `overrides` (a mapping) is applied last.
+- New blueprint: import it inside `_register_blueprints()` and add it to the tuple there.
+  Blueprint, model and service modules import from submodules, never from the `luyska` package
+  itself (circular import while `luyska/__init__.py` is still loading).
+- CLI commands are Flask CLI commands (`flask --app luyska <cmd>`); the `luyska` console
+  script only prints a pointer (D-013).
+
 ## Optimised code (rule 3)
 - Compile regexes once at module level. Reuse one `httpx.Client` per job, with timeouts.
 - Queries: no N+1 (`selectinload` / joins), indexes on every lookup column (street names,

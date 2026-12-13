@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.2] - 2026-12-13
+
+### Added
+- Flask app factory `luyska.create_app(overrides=None)`: optional settings mapping, then
+  blueprint registration; `flask --app luyska run` and `gunicorn 'luyska:create_app()'`
+  find it (LUY-001).
+- `web` blueprint (empty; pages arrive with milestone 0.5.0) (LUY-001).
+- Tests: factory, independent apps, Flask CLI discovery, console script entry point (LUY-001).
+
+### Changed
+- `luyska` console script prints how to start the site instead of a placeholder greeting;
+  still exits 0 (LUY-001).
+
 ## [0.1.1] - 2026-12-13
 
 ### Added

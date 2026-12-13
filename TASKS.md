@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-001, LUY-002, LUY-003, LUY-004, LUY-007
+- **Next up:** LUY-002, LUY-003, LUY-004, LUY-007, LUY-005
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-106
 
@@ -17,8 +17,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-001** `chore` `S` — Flask app factory `create_app()` with Blueprint registration
-  - Done when: `uv run flask --app luyska run` starts; `luyska` console script still works; a test builds the app.
 - **LUY-002** `feature` `XS` — `GET /healthz` → `200` JSON `{status, version}`
   - Done when: test passes; version comes from `importlib.metadata`.
 - **LUY-003** `chore` `S` — `config.py`: Dev / Test / Prod settings from env vars
@@ -34,7 +32,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ### Data model
 - **LUY-007** `chore` `S` — Flask-SQLAlchemy + Flask-Migrate init with a constraint naming convention
-  - Done when: `flask db upgrade` works on an empty SQLite file.
+  - Done when: `flask db upgrade` works on an empty SQLite file; the local SQLite location is explicit (Flask-SQLAlchemy resolves relative `sqlite:///` paths under the instance folder, now `src/instance/`).
 - **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)
   - Done when: indexes on normalised names; model tests pass.
 - **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`
@@ -170,7 +168,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.8.0 — Cloudflare deploy and closed beta
 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
-  - Done when: image < 200 MB; `docker run` serves `/healthz`.
+  - Done when: image < 200 MB; `docker run` serves `/healthz`; `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`.
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally.
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
