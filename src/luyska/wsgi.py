@@ -6,12 +6,17 @@ whose keys are public constants in this repository (forged sessions, no Secure c
 the container instead of silently dropping every production check (D-023).
 """
 
+import logging
 import os
 
 from flask import Flask
 
 from luyska import create_app  # entry point: luyska/__init__.py never imports this module
 from luyska.config import ENV_VAR, ConfigError, Environment, environment
+from luyska.logs import configure_logging
+from luyska.version import VERSION
+
+logger = logging.getLogger(__name__)
 
 
 def production_app() -> Flask:
@@ -21,4 +26,8 @@ def production_app() -> Flask:
             f"Servers run production only: unset {ENV_VAR} or set it to 'production'. "
             "For local work use `flask --app luyska run`."
         )
-    return create_app()
+    app = create_app()
+    configure_logging(app.config["LOG_LEVEL"], stream="stdout")  # the container log
+    # Version and environment name only: never `app.config` or environment variables.
+    logger.info("Luyska %s started (environment: %s)", VERSION, app.config[ENV_VAR])
+    return app

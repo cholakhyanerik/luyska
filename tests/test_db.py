@@ -150,9 +150,10 @@ def test_upgrade_and_check_on_an_empty_sqlite_file(tmp_path: Path) -> None:
     app's logging is left as it was (Alembic's ini must not rewire it)."""
     path = tmp_path / "empty.db"
     path.touch()
+    app = sqlite_file_app(path)  # configures logging itself (luyska.logs)
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
-    with sqlite_file_app(path).app_context():
+    with app.app_context():
         flask_migrate.upgrade()
         flask_migrate.check()
         assert "alembic_version" in sa.inspect(db.engine).get_table_names()
@@ -173,6 +174,17 @@ def test_flask_db_upgrade_cli_on_an_empty_sqlite_file(tmp_path: Path, flask_cli:
         assert "alembic_version" in sa.inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+def test_flask_db_upgrade_sql_prints_only_sql(tmp_path: Path, flask_cli: FlaskCli) -> None:
+    """Regression (LUY-005 review): log lines went to stdout and would have ended up inside
+    the generated SQL script; the CLI logs to stderr, as Alembic's own logging did."""
+    path = tmp_path / "offline.db"
+    env = {ENV_VAR: "development", "DATABASE_URL": f"sqlite:///{path.as_posix()}"}
+    result = flask_cli(tmp_path, "--app", "luyska", "db", "upgrade", "--sql", env=env)
+    assert result.returncode == 0, result.stderr
+    assert "Generating static SQL" in result.stderr
+    assert " INFO " not in result.stdout
 
 
 # --- migrations on SQLite with foreign keys -------------------------------------------------

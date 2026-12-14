@@ -2,9 +2,10 @@
 
 Rewritten from the Flask-Migrate template for Flask-SQLAlchemy 3 only:
 - Logging: `fileConfig()` replaces the root logger's handlers and level and, by default,
-  silences every existing logger. Inside a process that already configured logging (the app,
-  pytest) migrations must not rewire it, so the ini's logging applies only when the root
-  logger has no handlers yet (`flask db …` from a shell), and never disables loggers.
+  silences every existing logger. Migrations must not rewire the app's logging (stderr in
+  the CLI, redacted, `luyska.logs`), which `create_app()` sets up before `flask db …` gets
+  here; so the ini's logging applies only when the root logger has no handlers at all (a
+  fallback), and never disables loggers.
 - The database URL (with its password) is never copied into Alembic's config.
 - The extension's `configure_args` are copied, not changed in place.
 - SQLite: foreign keys are off while migrations run. Batch mode rebuilds a table (copy, DROP,

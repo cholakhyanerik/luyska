@@ -27,9 +27,11 @@ from luyska.config import ENV_VAR, OPTIONAL_SETTINGS, Environment
 from luyska.extensions import db as _db
 
 os.environ[ENV_VAR] = Environment.TESTING
+# Development and production apps built in tests read it; many tools set it for themselves.
+os.environ.pop("LOG_LEVEL", None)
 
 # Settings a child `flask` process must not inherit from this one or from the shell.
-APP_ENV_KEYS = frozenset({ENV_VAR, "SECRET_KEY", "DATABASE_URL", *OPTIONAL_SETTINGS})
+APP_ENV_KEYS = frozenset({ENV_VAR, "SECRET_KEY", "DATABASE_URL", "LOG_LEVEL", *OPTIONAL_SETTINGS})
 
 type FlaskCli = Callable[..., subprocess.CompletedProcess[str]]  # re-declared in tests
 

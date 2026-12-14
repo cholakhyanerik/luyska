@@ -26,6 +26,10 @@ paths:
   them for the mail provider. `.am` is not sold there; `luyska.am` stays optional
   (a later redirect to `.com`, bought at an Armenian registrar).
 - **Analytics:** Cloudflare Web Analytics (cookieless). Errors: Sentry free tier.
+- **Logs:** the server writes one line per event to stdout (`LOG_LEVEL`, default INFO; D-028),
+  CLI commands (migrations on deploy) to stderr; Workers Logs keeps container output 7 days and
+  bills per line, so polling endpoints log at DEBUG. Gunicorn's access log stays off (client
+  IPs, query strings); its error log must use the app's redacting formatter (LUY-065).
 - Secrets via `wrangler secret put`, never in `wrangler.jsonc`.
 - Rejected for now: Python Workers + D1 (Python 3.14 only, no psycopg/C extensions, 128 MB
   memory, raw SQL instead of SQLAlchemy).

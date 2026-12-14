@@ -39,6 +39,10 @@ DEV_DATABASE_URL: Final = "sqlite:///luyska.db"
 TEST_DATABASE_URL: Final = "sqlite://"  # in memory
 POSTGRES_SCHEME: Final = "postgresql+psycopg://"  # psycopg 3; bare postgresql:// means psycopg2
 GENERATE_KEY_HINT: Final = 'python -c "import secrets; print(secrets.token_hex(32))"'
+LOG_LEVELS: Final = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+LOG_LEVEL_ALIASES: Final[Mapping[str, str]] = {"WARN": "WARNING"}  # spelling of many tools
+DEFAULT_LOG_LEVEL: Final = "INFO"
+LOG_LEVEL_PROBLEM: Final = f"LOG_LEVEL must be one of: {', '.join(LOG_LEVELS)} (or unset)."
 
 # Optional until the feature that needs one lands; empty values become None.
 OPTIONAL_SETTINGS: Final = (
@@ -52,6 +56,9 @@ COOKIES: Final[Mapping[str, Any]] = {
     "SESSION_COOKIE_HTTPONLY": True,
     "SESSION_COOKIE_SAMESITE": "Lax",
 }
+# Production: SQL errors (logged with their traceback) never quote bound parameters, which
+# hold emails and Telegram ids.
+PRODUCTION_ENGINE_OPTIONS: Final[Mapping[str, Any]] = {"hide_parameters": True}
 
 _BARE_POSTGRES = re.compile(r"^postgres(?:ql)?://")
 _FLASK_DEBUG_OFF: Final = frozenset({"0", "false", "no"})  # as flask.helpers.get_debug_flag
@@ -91,15 +98,26 @@ def _optional(environ: Mapping[str, str]) -> dict[str, str | None]:
     return {name: _value(environ, name) for name in OPTIONAL_SETTINGS}
 
 
+def _log_level(environ: Mapping[str, str]) -> str | None:
+    """`LOG_LEVEL` in upper case (default INFO), or None when it names no level."""
+    level = (_value(environ, "LOG_LEVEL") or DEFAULT_LOG_LEVEL).upper()
+    level = LOG_LEVEL_ALIASES.get(level, level)
+    return level if level in LOG_LEVELS else None
+
+
 def _flask_debug(environ: Mapping[str, str]) -> bool:
     raw = environ.get("FLASK_DEBUG", "")
     return bool(raw) and raw.lower() not in _FLASK_DEBUG_OFF
 
 
 def _development(environ: Mapping[str, str]) -> dict[str, Any]:
+    log_level = _log_level(environ)
+    if log_level is None:
+        raise ConfigError(LOG_LEVEL_PROBLEM)
     return {
         ENV_VAR: Environment.DEVELOPMENT.value,
         **COOKIES,
+        "LOG_LEVEL": log_level,
         "SECRET_KEY": _value(environ, "SECRET_KEY") or DEV_SECRET_KEY,
         "SQLALCHEMY_DATABASE_URI": database_uri(
             _value(environ, "DATABASE_URL") or DEV_DATABASE_URL
@@ -114,6 +132,7 @@ def _testing(environ: Mapping[str, str]) -> dict[str, Any]:
         **COOKIES,
         "TESTING": True,
         "DEBUG": False,  # Flask would take FLASK_DEBUG from the shell or `.env`
+        "LOG_LEVEL": DEFAULT_LOG_LEVEL,
         "SECRET_KEY": TEST_SECRET_KEY,
         "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL,
         **dict.fromkeys(OPTIONAL_SETTINGS),
@@ -145,6 +164,9 @@ def _production(environ: Mapping[str, str]) -> dict[str, Any]:
         )
     if _flask_debug(environ):
         problems.append("FLASK_DEBUG must be unset or 0: the debugger runs any code it is sent.")
+    log_level = _log_level(environ)
+    if log_level is None:
+        problems.append(LOG_LEVEL_PROBLEM)
     if problems:
         raise ConfigError(
             f"Cannot start in production ({ENV_VAR} unset or 'production'):\n- "
@@ -158,7 +180,9 @@ def _production(environ: Mapping[str, str]) -> dict[str, Any]:
         "TESTING": False,
         "SECRET_KEY": secret_key,
         "SQLALCHEMY_DATABASE_URI": uri,
+        "SQLALCHEMY_ENGINE_OPTIONS": dict(PRODUCTION_ENGINE_OPTIONS),
         "SESSION_COOKIE_SECURE": True,
+        "LOG_LEVEL": log_level,
         **_optional(environ),
     }
 

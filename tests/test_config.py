@@ -38,7 +38,15 @@ PRODUCTION = {ENV_VAR: "production", "SECRET_KEY": GOOD_KEY, "DATABASE_URL": PG_
 LOCAL_KEY = "local"
 BOT_TOKEN = "bot-token"  # noqa: S105 (fake value for a test)
 OVERRIDE_KEY = "override"
-APP_KEYS = (ENV_VAR, "SECRET_KEY", "DATABASE_URL", "FLASK_DEBUG", "FLASK_APP", *OPTIONAL_SETTINGS)
+APP_KEYS = (
+    ENV_VAR,
+    "SECRET_KEY",
+    "DATABASE_URL",
+    "FLASK_DEBUG",
+    "FLASK_APP",
+    "LOG_LEVEL",
+    *OPTIONAL_SETTINGS,
+)
 
 
 def example_env() -> dict[str, str]:
@@ -100,6 +108,7 @@ def test_create_app_refuses_production_without_settings(monkeypatch: pytest.Monk
         ({"DATABASE_URL": "postgresql+psycopg2://luyska@db.invalid/luyska"}, "psycopg 3"),
         ({"FLASK_DEBUG": "1"}, "FLASK_DEBUG"),
         ({"FLASK_DEBUG": "true"}, "FLASK_DEBUG"),
+        ({"LOG_LEVEL": "verbose"}, "LOG_LEVEL must be one of: DEBUG, INFO"),
     ],
 )
 def test_production_refuses_unsafe_settings(changes: dict[str, str], problem: str) -> None:
@@ -131,6 +140,12 @@ def test_production_settings(debug: str) -> None:
     assert config["SESSION_COOKIE_SAMESITE"] == "Lax"
     assert config["SENTRY_DSN"] == "https://sentry.invalid/1"
     assert config["TELEGRAM_BOT_TOKEN"] is None
+    assert config["LOG_LEVEL"] == "INFO"
+    assert config["SQLALCHEMY_ENGINE_OPTIONS"] == {"hide_parameters": True}  # no data in logs
+
+
+def test_production_log_level_is_read_from_the_environment() -> None:
+    assert load_config(PRODUCTION | {"LOG_LEVEL": " warning "})["LOG_LEVEL"] == "WARNING"
 
 
 def test_production_app_is_not_in_debug_mode(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,10 +177,28 @@ def test_development_reads_the_environment() -> None:
     assert config["SMTP_URL"] is None  # blank counts as unset
 
 
+def test_development_log_level() -> None:
+    assert load_config({ENV_VAR: "development"})["LOG_LEVEL"] == "INFO"
+    assert load_config({ENV_VAR: "development", "LOG_LEVEL": "debug"})["LOG_LEVEL"] == "DEBUG"
+
+
+def test_warn_is_accepted_for_warning() -> None:
+    """Many tools spell it WARN; production must not refuse to start over it."""
+    assert load_config(PRODUCTION | {"LOG_LEVEL": "WARN"})["LOG_LEVEL"] == "WARNING"
+
+
+def test_unknown_log_level_is_refused_without_echoing_the_value() -> None:
+    with pytest.raises(ConfigError, match="LOG_LEVEL must be one of") as error:
+        load_config({ENV_VAR: "development", "LOG_LEVEL": GOOD_KEY})
+    assert GOOD_KEY not in str(error.value)
+
+
 def test_testing_ignores_the_environment() -> None:
     """Tests must never reach a real database or Telegram, whatever the shell sets."""
-    config = load_config(PRODUCTION | {ENV_VAR: "testing", "TELEGRAM_BOT_TOKEN": BOT_TOKEN})
+    env = PRODUCTION | {ENV_VAR: "testing", "TELEGRAM_BOT_TOKEN": BOT_TOKEN, "LOG_LEVEL": "x"}
+    config = load_config(env)
     assert config["TESTING"] is True
+    assert config["LOG_LEVEL"] == "INFO"
     assert config["SQLALCHEMY_DATABASE_URI"] == TEST_DATABASE_URL
     assert config["SECRET_KEY"] != GOOD_KEY
     assert config["TELEGRAM_BOT_TOKEN"] is None
@@ -174,7 +207,13 @@ def test_testing_ignores_the_environment() -> None:
 @pytest.mark.parametrize("env", list(Environment))
 def test_every_environment_defines_the_same_core_settings(env: Environment) -> None:
     config = load_config(PRODUCTION | {ENV_VAR: env})
-    core = {ENV_VAR, "SECRET_KEY", "SQLALCHEMY_DATABASE_URI", "SESSION_COOKIE_SAMESITE"}
+    core = {
+        ENV_VAR,
+        "SECRET_KEY",
+        "SQLALCHEMY_DATABASE_URI",
+        "SESSION_COOKIE_SAMESITE",
+        "LOG_LEVEL",
+    }
     assert core | set(OPTIONAL_SETTINGS) <= config.keys()
     assert config[ENV_VAR] == env
 

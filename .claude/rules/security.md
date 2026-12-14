@@ -30,7 +30,9 @@ paths:
   `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`.
 - **Personal data (RA law on personal data protection):** collect the minimum (no apartment,
   no phone), get consent at subscription, publish a privacy policy, support account deletion,
-  keep personal data out of logs and Sentry.
+  keep personal data out of logs and Sentry (D-028: no query strings, no emails or Telegram
+  ids, internal ids only; `luyska.logs.redact` masks what slips through — Sentry reads records
+  before the formatter, so LUY-072 wires `redact` into `before_send` / `before_breadcrumb`).
 - **Supply chain:** `uv audit --frozen --preview-features audit-command` during `/update-deps`
   (the whole `uv.lock`; never a bare `uvx pip-audit`, which audits only itself — D-022); GitHub
   Actions pinned to commit SHAs, `permissions: contents: read`, never `pull_request_target` with

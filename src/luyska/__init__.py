@@ -12,6 +12,7 @@ from flask import Flask
 
 from luyska.config import load_config
 from luyska.extensions import db, migrate
+from luyska.logs import configure_logging, init_request_log, remove_library_handlers
 
 __all__ = ["create_app", "main"]
 
@@ -23,16 +24,21 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     picks development, testing or production; production refuses to start with a missing or
     unsafe `SECRET_KEY` / `DATABASE_URL` and raises `ConfigError`). `overrides` is applied
     last (tests pass `{"TESTING": True}`). Every call returns an independent app, so tests and
-    workers never share state. Flask's CLI finds this factory by name (`flask --app luyska
-    run`); servers use `gunicorn 'luyska.wsgi:production_app()'`, which allows production only.
+    workers never share state — apart from logging, which is process-wide (`luyska.logs`:
+    stderr at `LOG_LEVEL`; servers switch it to stdout), set up before anything logs. Flask's
+    CLI finds this factory by name (`flask --app luyska run`); servers use
+    `gunicorn 'luyska.wsgi:production_app()'`, which allows production only.
     """
     app = Flask(__name__)
     app.config.from_mapping(load_config(os.environ))
     if overrides is not None:
         app.config.from_mapping(overrides)
+    configure_logging(app.config["LOG_LEVEL"])  # before `app.logger`: Flask adds no 2nd handler
+    init_request_log(app)  # first hook, so it sees the final status
     db.init_app(app)  # after the overrides: tests may point it at another database
     migrate.init_app(app, db)
     _register_blueprints(app)
+    remove_library_handlers()  # after the imports that may attach them (pyTelegramBotAPI)
     return app
 
 

@@ -36,6 +36,29 @@ paths:
 - CLI commands are Flask CLI commands (`flask --app luyska <cmd>`); the `luyska` console
   script only prints a pointer (D-013).
 
+## Logging (D-028)
+- `create_app()` calls `luyska.logs.configure_logging(LOG_LEVEL)`: one console handler on the
+  root logger, stderr (CLI, dev server, tests); `production_app()` switches it to stdout.
+  Process-wide; repeated calls add none. `LOG_LEVEL` always wins, debug mode included.
+- Modules log with `logging.getLogger(__name__)` and %-style arguments, one event per record;
+  never `print()` in app code, never `basicConfig()`, a handler of your own or
+  `SQLALCHEMY_ECHO` (each prints records unmasked).
+- Requests are logged by the app (`luyska.request`: method, path, status, duration), never the
+  query string; `/healthz` at DEBUG. Endpoints polled by machines go in `QUIET_ENDPOINTS`.
+- Never log personal data or secrets: emails, Telegram ids, names, addresses tied to a user,
+  message texts, tokens, `app.config`, environment variables. Log internal ids (`User.id`).
+  Personal data and tokens never go in URL paths (paths are logged; tokens go in the query
+  string or the body). The formatter's masking (`redact()`) is a safety net, not a licence.
+- A library that logs URLs or payloads below WARNING joins `QUIET_LOGGERS`. Production SQL errors
+  hide bound parameters (`hide_parameters`); development shows them.
+- Libraries that attach their own console handler at import (pyTelegramBotAPI) are imported at
+  module level in modules the blueprints import: `remove_library_handlers()` runs once, at the
+  end of `create_app()`, and misses a later import inside a function.
+- New redaction patterns must run in linear time (anchor or bound every repeat) and get a case
+  in `test_redaction_runs_in_linear_time`.
+- Tests read log output from `capsys` (`.err`; `.out` after `production_app()`); `caplog` sees
+  records before the formatter. Restore any level a test changes (logging is process-wide).
+
 ## Database and migrations
 - `luyska/extensions.py`: `db` (models subclass `db.Model`, typed `Mapped[...]` columns) and
   `migrate`; both are bound in `create_app()` after the overrides. App code never creates a

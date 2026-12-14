@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
+- **Next up:** LUY-006, LUY-104, LUY-008, LUY-009
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-118
 
@@ -17,8 +17,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
-  - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds); never log `app.config` or environment variables (only the environment name).
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
   - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
 - **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
@@ -130,7 +128,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.6.0 — Accounts and Telegram bot
 
 - **LUY-047** `feature` `S` — `/telegram/webhook` with secret-token check + `flask set-webhook` CLI
-  - Done when: wrong or missing secret → 403 (test).
+  - Done when: wrong or missing secret → 403 (test); with the bot module imported, `TeleBot` records are printed once, masked (`remove_library_handlers`, D-028; test); update bodies and message texts are never logged.
 - **LUY-048** `feature` `S` — `/start`: language choice (hy/ru/en) → main menu; user upserted
   - Done when: handler tests for new and returning users in each language; `/start` asks for the language outright (Telegram has no Armenian interface, so `language_code` is rarely `hy`); the profile texts of `scripts/set_bot_profile.py` move into the i18n catalogue.
 - **LUY-049** `feature` `M` — Add-place dialog: city → district → street (prefix search) → house / whole street → utilities → time
@@ -173,7 +171,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.8.0 — Cloudflare deploy and closed beta
 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
-  - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off; `CMD` is `gunicorn 'luyska.wsgi:production_app()'` (never `flask run`); `LUYSKA_ENV=production` and `FLASK_SKIP_DOTENV=1` set in the image, no secret in `ENV` / `ARG`; dependencies installed with `--no-dev` (no python-dotenv, so no `.env` is ever read); `.dockerignore` also excludes `.flaskenv`; `docker run` without secrets, and with `-e LUYSKA_ENV=development`, exits non-zero with `ConfigError`.
+  - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off; `CMD` is `gunicorn 'luyska.wsgi:production_app()'` (never `flask run`); `LUYSKA_ENV=production` and `FLASK_SKIP_DOTENV=1` set in the image, no secret in `ENV` / `ARG`; dependencies installed with `--no-dev` (no python-dotenv, so no `.env` is ever read); `.dockerignore` also excludes `.flaskenv`; `docker run` without secrets, and with `-e LUYSKA_ENV=development`, exits non-zero with `ConfigError`; gunicorn's access log stays off (it logs client IPs and query strings; the app logs each request itself, D-028); gunicorn's error log uses the app's `RedactingFormatter` (a `logger_class` in the gunicorn config) and its "Error handling request" line drops the query string (test).
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config; once deployed, `https://luyska.com/healthz` answers with a valid certificate (Universal SSL).
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
@@ -185,7 +183,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`
-  - Done when: a test error reaches Sentry without personal data; analytics shows visits; the uptime check requires 200 and `"status": "ok"`; `/healthz` is left out of Sentry traces; Sentry runs with `include_local_variables=False` and `send_default_pii=False` (config frames hold every environment variable).
+  - Done when: a test error reaches Sentry without personal data; analytics shows visits; the uptime check requires 200 and `"status": "ok"`; `/healthz` is left out of Sentry traces; Sentry runs with `include_local_variables=False` and `send_default_pii=False` (config frames hold every environment variable); events and log breadcrumbs pass through `luyska.logs.redact` (`before_send`, `before_breadcrumb`): Sentry reads log records before the stdout formatter masks them.
 - **LUY-073** `ops` `S` — Database backups (provider PITR or nightly dump to R2) + restore test
   - Done when: a restore into a scratch DB succeeds and is documented.
 - **LUY-074** `ops` `XS` `owner` — Closed beta: invite 50 people

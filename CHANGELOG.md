@@ -3,6 +3,40 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.16] - 2026-12-14
+
+### Added
+- Logging (`luyska/logs.py`, D-028): one line per event with a UTC timestamp, set up in every
+  `create_app()`; servers write to stdout (the container log), the CLI and the dev server to
+  stderr; level from `LOG_LEVEL` (default INFO, `WARN` accepted, validated in every environment,
+  wins over debug mode; listed in `.env.example`) (LUY-005).
+- One log line per request: method, path, status, duration; `/healthz` at DEBUG only, so
+  healthchecks add no lines at INFO; a request whose exception leaves Flask (debug mode) is
+  logged too (LUY-005).
+- Servers log `Luyska <version> started (environment: production)` at boot, and nothing from
+  the settings (LUY-005).
+
+### Security
+- Logs keep personal data and secrets out: no query strings; emails, credentials in URLs,
+  Telegram bot tokens and the values PostgreSQL quotes in its errors are masked, tracebacks
+  included, in linear time; records are cut at 32 KB (LUY-005).
+- No forged log lines or terminal escapes: control characters, bidi controls and lone
+  surrogates are escaped in messages and tracebacks; traceback lines are marked `  | `; paths
+  carry no spaces (LUY-005).
+- Production SQL errors no longer quote bound parameters (`hide_parameters`), which would hold
+  emails and Telegram ids (LUY-005).
+- Each record is printed once, masked: `httpx`, `httpcore`, `urllib3`, `sqlalchemy` and
+  `psycopg` stay at WARNING or above; console handlers from `basicConfig()` or libraries
+  (pyTelegramBotAPI) are removed; the dev server's request lines (client IP, query string)
+  are dropped; a broken log call reports only its call site (LUY-005).
+
+### Changed
+- Migrations leave the app's logging alone under `flask db …`; `flask db upgrade --sql` prints
+  only SQL on stdout (test); the migration logging test no longer depends on test order; tests
+  ignore a `LOG_LEVEL` set in the shell (LUY-005).
+- LUY-047, LUY-065 and LUY-072 gained logging criteria: `TeleBot` records, gunicorn's access
+  log off and error log redacted, Sentry redaction (LUY-005).
+
 ## [0.1.15] - 2026-12-14
 
 ### Security

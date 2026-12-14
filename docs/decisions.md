@@ -248,3 +248,34 @@ Format: `D-NNN · date · decision` — why; alternatives.
   a chat. Ruff's RUF001 (look-alike letters in strings) is off: hy/ru text in strings is
   intended; docstring and comment checks stay on. Alternatives: texts typed in BotFather (no
   history, one language); the bot's name per language (`setMyName` is heavily rate-limited).
+- **D-028 · 2026-12-14 · Logging: plain-text lines through one console handler on the root
+  logger, set up in every `create_app()` (`luyska/logs.py`); servers (`production_app()`) write
+  to stdout, the CLI and the dev server to stderr; the app logs each request itself (method,
+  path without query string, status, duration; `/healthz` at DEBUG); a formatter escapes and
+  masks as a safety net; production SQLAlchemy runs with `hide_parameters=True`.** Why: the
+  container's stdout is the log Cloudflare keeps (Workers Logs, billed per line since
+  2026-12-01, so the healthcheck stays out at INFO); on stdout in the CLI, log lines would land
+  inside `flask db upgrade --sql` scripts and `flask db current` output (stderr is where
+  Alembic logged before). Query strings carry searches, emails and magic-link tokens, so only
+  the path is logged, and policy keeps personal data out of paths. One record = one line:
+  control characters (also bidi controls and lone surrogates) are escaped, colour codes dropped,
+  and traceback lines start with `  | `, so user text in a path or an exception message can
+  neither fake a record nor send terminal escape sequences. Masking (emails, URL credentials,
+  bot tokens, the values PostgreSQL quotes: `Key (…)=(…)`, `Failing row contains (…)`,
+  `invalid input …: "…"`, `parameter $1 = '…'`, `out of range`, `malformed … literal`, JSON
+  `Token "…"`; a `Key` ending is PostgreSQL's only at the end of the line) also covers
+  tracebacks; `hide_parameters` removes bound parameters (emails, Telegram ids) at the source
+  in production, while
+  development keeps them for debugging. Every pattern is anchored or bounded (linear time; the
+  first email pattern took 90 s on 200 000 characters under the handler lock) and a record is
+  cut at 32 KB. `LOG_LEVEL` always wins (the `luyska` logger is pinned to it; Flask would switch
+  a debug app to DEBUG on first use); loggers that print URLs or payloads (`httpx`, `httpcore`,
+  `urllib3`, `sqlalchemy`, `psycopg`) stay at WARNING or above; console handlers from
+  `basicConfig()` or libraries (pyTelegramBotAPI adds a raw stderr one) are removed, so each
+  record is printed once, masked; the dev server's own request lines (client IP, query string)
+  are dropped. Gunicorn's access log stays off; its error log gets the formatter in LUY-065.
+  Found by the reviewer and security-auditor agents before the first commit. Alternatives: JSON
+  lines (Workers Logs indexes JSON, but plain text reads well locally and in `wrangler tail`;
+  switch if queries need fields); stdout for every process (breaks CLI output); gunicorn's
+  access log (client IPs, query strings); structlog (a dependency for what the stdlib does);
+  masking every long number as a possible Telegram id (would mangle counts and sizes).
