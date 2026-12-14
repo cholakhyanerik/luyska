@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.14] - 2026-12-14
+
+### Added
+- Domain `luyska.com` registered by the owner on Cloudflare Registrar: auto-renew on, transfer
+  lock on, Cloudflare nameservers, DNSSEC enabled; @luyska_am_bot linked to it with
+  `/setdomain` for the Telegram Login Widget (D-026) (LUY-070).
+- Owner task LUY-117: SPF `-all` and DMARC `reject` so nobody can send mail as `@luyska.com`
+  while the service sends none (LUY-070).
+
+### Changed
+- LUY-054 no longer waits for the domain; LUY-055 adapts SPF/DKIM/DMARC to the mail provider;
+  LUY-066 checks the certificate on `https://luyska.com/healthz` (LUY-070).
+
 ## [0.1.13] - 2026-12-14
 
 ### Added

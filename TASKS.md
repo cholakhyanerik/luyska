@@ -9,8 +9,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **In progress:** —
 - **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
-- **Owner:** LUY-070 (claim the domain first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-117
+- **Owner:** LUY-117, LUY-068, LUY-074, LUY-082, LUY-094
+- **Next free ID:** LUY-118
 
 ---
 
@@ -144,10 +144,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-053** `feature` `XS` — Free limit of 3 places with a clear message
   - Done when: the fourth place is refused in bot and site (tests).
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
-  - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22); the owner has set `/setdomain` → `luyska.com` for @luyska_am_bot in @BotFather.
-  - Depends: LUY-070
+  - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22) (the bot is already linked to `luyska.com` through `/setdomain`).
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
-  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`.
+  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`; the domain's SPF, DKIM and DMARC records allow the chosen mail provider (they reject all mail until then, LUY-117).
   - Depends: LUY-113, LUY-114
 - **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
   - Done when: a place added in the bot shows on the site and vice versa (test).
@@ -176,15 +175,15 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
   - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off; `CMD` is `gunicorn 'luyska.wsgi:production_app()'` (never `flask run`); `LUYSKA_ENV=production` and `FLASK_SKIP_DOTENV=1` set in the image, no secret in `ENV` / `ARG`; dependencies installed with `--no-dev` (no python-dotenv, so no `.env` is ever read); `.dockerignore` also excludes `.flaskenv`; `docker run` without secrets, and with `-e LUYSKA_ENV=development`, exits non-zero with `ConfigError`.
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
-  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config.
+  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config; once deployed, `https://luyska.com/healthz` answers with a valid certificate (Universal SSL).
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
   - Done when: crons defined in config; endpoint rejects calls without the secret (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
   - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
-- **LUY-070** `ops` `XS` `owner` — Buy `luyska.com` on Cloudflare Registrar (D-026)
-  - Done when: the domain is registered with auto-renew on; the zone is active on Cloudflare with TLS.
+- **LUY-117** `security` `XS` `owner` — Anti-spoofing DNS for `luyska.com` while it sends no mail
+  - Done when: public DNS shows TXT `@` `v=spf1 -all` and TXT `_dmarc` `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` (Cloudflare dashboard → DNS → Records; Claude verifies).
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`

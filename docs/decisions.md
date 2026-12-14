@@ -234,6 +234,10 @@ Format: `D-NNN · date · decision` — why; alternatives.
   system show `luyska.am` — sample data, not a rule (D-020), so code uses the configured domain.
   Alternatives: `luyska.am` (the original plan; can still be added later as a redirect); both
   at once (more cost and renewals before there are users).
+  *2026-12-14: registered by the owner (the first attempt failed at Cloudflare and was
+  refunded); expires 2027-12-14, auto-renew on, transfer lock on, nameservers
+  `guy`/`sreeni.ns.cloudflare.com`, DNSSEC enabled (zone signed, DS pending at the registry);
+  @luyska_am_bot linked to it for the Login Widget.*
 - **D-027 · 2026-12-14 · Bot @luyska_am_bot: public profile texts live in the repo and are set
   through the Bot API (`scripts/set_bot_profile.py`), Armenian as the default language; groups
   off; the token only in the local `.env` (Cloudflare secret at deploy).** Why: texts in
