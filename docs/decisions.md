@@ -123,4 +123,28 @@ Format: `D-NNN · date · decision` — why; alternatives.
   primary action per screen, and on home that is the address form (LUY-035, LUY-036, LUY-108).
   Why: the samples only illustrate the menu, the text states the rule, and the v1.0.2 change log
   (p. 2) names exactly this rule. Alternative: copy the samples — two "check address" actions on
-  one screen. Ends when a PDF version with matching samples is issued.
+  one screen. Ends when a PDF version with matching samples is issued. *Superseded by D-020.*
+- **D-020 · 2026-12-14 · Design system PDF v1.0.3: an order of authority inside the PDF; D-019
+  is resolved and no longer applies.** The owner issued v1.0.3 (SHA-256
+  `6af6264d567f0d734c8513f35b4f26a140767ecb182186a3cff751fe3cbb7791`). p. 2: written rules →
+  `tokens.css` and base CSS (pp. 26–27) → mockups; sizes, colours and copy come from the rules,
+  the tokens and the strings table (p. 24), never from a mockup. Also aligned: p. 13 — the menu
+  sample is a district page (`luyska.am/hy/yerevan/kentron`), not home; p. 14 — the phone menu
+  has no «Ստուգել հասցեն», which ends D-019; pp. 13–14, 21 — the ban covers navigation
+  sidebars, side drawers and bottom navigation bars only, so the phone result's two-button
+  action bar and the map's panel / bottom sheet (p. 22) are allowed; p. 22 — the headers carry
+  «Մուտք» like every other header (on phones it sits in the ՄԵՆՅՈՒ panel, p. 14); p. 24 — new
+  strings `place.follow_short` «Հետևել» and `report.no_power_short` «Լույս չկա»; p. 23 — email
+  wordmark 16 px; p. 17 — home hero address field 64 px. Consequences: a D-entry is needed only to
+  depart from a written rule (or the tokens / base CSS); a mockup that differs from a rule is not
+  a departure — follow the rule, log nothing. No departure is open. Choices within the rules:
+  p. 17's control heights 40, 56 and 64 have no token on p. 26 (48 is `--tap`), so LUY-034 adds
+  them — values from the rule, names ours; the phone menu panel never shows «Ստուգել հասցեն» —
+  p. 13 only allows it on pages other than home ("may"), the p. 14 sample leaves it out, and the
+  phone header holds just the wordmark and ՄԵՆՅՈՒ (p. 21); strings the p. 24 table lacks (menu
+  items, sign-in «Մուտք», close, share) are written from the glossary in hy/ru/en, mockup text
+  is only sample data; «Մուտք» joins the header with site login (LUY-054) and Report joins the
+  phone action bar with reports (LUY-084), so 0.5.0 pages ship no dead links. Why: the PDF now
+  states the precedence that D-015, D-017 and D-019 had to settle case by case, so this log keeps
+  only real departures. Alternative: keep one entry per mockup/rule difference — noise that each
+  new PDF version would retire again.

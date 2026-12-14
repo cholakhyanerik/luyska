@@ -10,7 +10,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **In progress:** —
 - **Next up:** LUY-002, LUY-003, LUY-004, LUY-007, LUY-005
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-112
+- **Next free ID:** LUY-113
 
 ---
 
@@ -95,23 +95,23 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.5.0 — Website MVP
 
 - **LUY-033** `feature` `S` — i18n layer: URL prefixes `/hy` `/ru` `/en`, switcher, `<html lang>`, `hreflang`
-  - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build.
+  - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build; the catalogue starts from the strings table on `docs/design-system.pdf` p. 24, including `place.follow_short` (Հետևել · Следить · Follow) and `report.no_power_short` (Լույս չկա · Нет света · No power); keys for strings the table lacks (menu items, sign-in, close, share) are written from the glossary in `.claude/rules/i18n.md`, not copied from mockups.
 - **LUY-034** `feature` `S` — Design tokens `src/luyska/static/css/tokens.css` + base CSS (dark only — no light theme, no toggle)
-  - Done when: `tokens.css` is page 26 of `docs/design-system.pdf` as is, plus tokens for values p. 27 hard-codes (focus offset, menu slide); base CSS covers page 27 (dark `html`, The Line, focus ring, image zoom, dark map tiles) with The Line as on pp. 15 and 27: the same line on hover, `:focus-visible` and `:active`, 2 px for buttons, menu links and the current page, paragraph links turn solid on focus, no line on disabled elements; contrast meets WCAG AA as in the PDF (p. 8) — a test recomputes the ratios from the token hex values.
+  - Done when: `tokens.css` is page 26 of `docs/design-system.pdf` as is, plus tokens for values p. 27 hard-codes (focus offset, menu slide) and for the p. 17 control heights 40, 56 and 64 (48 is `--tap`; D-020); base CSS covers page 27 (dark `html`, The Line, focus ring, image zoom, dark map tiles) with The Line as on pp. 15 and 27: the same line on hover, `:focus-visible` and `:active`, 2 px for buttons, menu links and the current page, paragraph links turn solid on focus, no line on disabled elements; contrast meets WCAG AA as in the PDF (p. 8) — a test recomputes the ratios from the token hex values.
 - **LUY-107** `chore` `S` — Self-host Google Sans: woff2 subsets latin, latin-ext, cyrillic, armenian × 400/500/700 + `OFL.txt`
   - Done when: files in `static/fonts/` next to `OFL.txt`; one `@font-face` per file (subset × weight) with `unicode-range` and `font-display: swap`; a size-adjusted fallback face avoids layout shift; only the Armenian 400 file is preloaded; no request to a font CDN; licence checked at the source (else the D-014 fallback, Noto Sans + Noto Sans Armenian).
   - Depends: LUY-034
 - **LUY-035** `feature` `S` — Base layout: header (wordmark «ԼՈՒՅՍ ԿԱ՞», language switch), footer (sources, privacy, contact, reference-only disclaimer)
   - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; wordmark font size ≥ 16 px (p. 12); the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); snapshot test of key elements.
 - **LUY-108** `feature` `S` — Top menu (`docs/design-system.pdf` pp. 13–14): hover panels on desktop, «ՄԵՆՅՈՒ» `<details>` panel on phones
-  - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`; no «Ստուգել հասցեն» in the header or menu panel on the home page — the p. 13 text and p. 19 win over the pp. 13–14 samples (D-019).
+  - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`; the desktop header and the end of the phone panel hold the language switch (sign-in «Մուտք» joins with LUY-054); no «Ստուգել հասցեն» on the home page, and the phone panel never shows it (`docs/design-system.pdf` pp. 13–14; D-020).
   - Depends: LUY-035
 - **LUY-036** `feature` `S` — Home page: hero "Power at your address" + address form that works without JS
-  - Done when: submitting the form without JS reaches the result page (test); the form's «Ստուգել» is the only primary button on the page (`docs/design-system.pdf` pp. 13, 17).
+  - Done when: submitting the form without JS reaches the result page (test); the form's «Ստուգել» is the only primary button on the page and the hero address field is 64 px (`docs/design-system.pdf` pp. 13, 17).
 - **LUY-037** `feature` `S` — Street autocomplete (vanilla JS, debounce) on `GET /api/streets?q=` (rate-limited)
   - Done when: API returns ≤ 10 ranked matches in < 50 ms; excess requests get 429.
 - **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
-  - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones.
+  - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones; on phones Follow sits in the bottom action bar as a 56 px primary with the short label `place.follow_short` (pp. 21, 24); Report joins the bar with LUY-084.
 - **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)
   - Done when: every street has a page per language with canonical + `hreflang`.
 - **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
@@ -149,7 +149,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-053** `feature` `XS` — Free limit of 3 places with a clear message
   - Done when: the fourth place is refused in bot and site (tests).
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
-  - Done when: tampered hash or stale `auth_date` → rejected (tests).
+  - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22).
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
   - Done when: expired and reused links are rejected (tests); SMTP mocked.
 - **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
@@ -223,7 +223,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.10.0 — Map and "no power" reports
 
 - **LUY-084** `feature` `S` — "I have no power" / "Power is back" in bot and site → `Report` (1 per hour per account)
-  - Done when: a second report within an hour is refused (test).
+  - Done when: a second report within an hour is refused (test); on phones Report joins Follow in the address result's bottom action bar with the short label `report.no_power_short` (`docs/design-system.pdf` pp. 21, 24).
 - **LUY-085** `feature` `S` — Show an outage after ≥ 3 reports from one street within 1 h; auto-expire
   - Done when: tests cover the threshold and expiry.
 - **LUY-086** `feature` `S` — Map page (Leaflet + OSM): ENA emergency outages + aggregated reports; street geocodes cached

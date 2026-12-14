@@ -35,7 +35,10 @@ Python 3.15, uv). You do not edit files; you report.
     excepted; emails and OG images reuse the token values, never new ones).
   - Dark only; no `prefers-color-scheme`, no toggle.
   - Google Sans only, weights 400/500/700, no italics.
-  - Menu at the top only; hover/focus opens, tap toggles, Esc closes.
+  - Sizes, colours and copy come from the written rules, `tokens.css` and the p. 24 strings
+    table — never from a mockup (p. 2: rules → tokens/base CSS → mockups).
+  - Menu at the top only; hover/focus opens, tap toggles, Esc closes. No navigation sidebars,
+    side drawers or bottom navigation bars; action bars (phone result, map panel) are allowed.
   - Every link and button shows The Line on hover, focus and `:active`; disabled elements show
     none (pp. 15, 27).
   - Images zoom in-frame on hover only; reduced motion respected.
@@ -45,8 +48,9 @@ Python 3.15, uv). You do not edit files; you report.
   - Every string in hy, ru, en; source and "updated" shown.
   - Address check and follow work without JS; no layout shift.
   - One primary button per screen; the header's «Ստուգել հասցեն» is secondary and absent on
-    the home page (pp. 13, 19, 20; D-019). Chips show state only. Uppercase only for overlines,
-    menu items, buttons and chips, at most four words; headings in sentence case (p. 10).
+    the home page (pp. 13, 19, 20) and never in the phone menu (D-020). Chips show state only.
+    Uppercase only for overlines, menu items, buttons and chips, at most four words; headings in
+    sentence case (p. 10).
   - Bot alerts and emails follow the format in `.claude/rules/bot.md` (answer · place · when ·
     kind + source; emoji only ⚡ 💧 🔥 ✅; ≤ 2 inline buttons per row) — p. 23.
 - **Security basics (rule 9):** secrets in code, raw SQL with string formatting, `|safe` on user

@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.6] - 2026-12-14
+
+### Added
+- Decision D-020: design system PDF v1.0.3 sets an order of authority (written rules →
+  `tokens.css` / base CSS → mockups) and resolves D-019; D-019 is marked superseded (LUY-112).
+- `.claude/rules/frontend.md`: the order of authority; a D-entry only for departures from a
+  written rule, never for mockup differences; sign-in «Մուտք» in every header; button and field
+  sizes from pp. 17 and 21 (hero address field 64 px, phone primary 56 px); short labels from
+  p. 24 (LUY-112).
+- `.claude/rules/i18n.md`: strings in the p. 24 table come from it, `*_short` keys for tight
+  spaces; strings it lacks come from the glossary, never from mockups (LUY-112).
+- Reviewer agent: sizes, colours and copy never from mockups; navigation bars banned, action
+  bars allowed (LUY-112).
+
+### Changed
+- `docs/design-system.pdf` replaced with «Dashboard ’69» v1.0.3 (SHA-256 `6af6264d…cbb7791`):
+  order of authority (p. 2), menu sample on a district page (p. 13), no «Ստուգել հասցեն» in the
+  phone menu (p. 14), only navigation side/bottom bars banned (pp. 13–14, 21), «Մուտք» in the
+  headers (p. 22), new strings `place.follow_short` and `report.no_power_short` (p. 24), email
+  wordmark 16 px (p. 23), hero address field 64 px (p. 17) (LUY-112).
+- `.claude/rules/frontend.md` points to v1.0.3; the menu rule bans navigation sidebars, drawers
+  and bottom navigation bars, and allows the phone result's action bar and the map panel (LUY-112).
+- LUY-108 cites pp. 13–14 instead of D-019; LUY-033 gains the two new strings and the rule for
+  strings outside the table; LUY-034 adds tokens for the p. 17 control heights; LUY-036 and
+  LUY-038 gain the 64 px field and the phone action bar; sign-in «Մուտք» moves to LUY-054 and the
+  phone Report button to LUY-084, where their backends land (LUY-112).
+
 ## [0.1.5] - 2026-12-14
 
 ### Added
