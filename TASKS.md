@@ -9,8 +9,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **In progress:** —
 - **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
-- **Owner:** LUY-046, LUY-070 (claim the bot name and the domain first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-115
+- **Owner:** LUY-070 (claim the domain first), LUY-068, LUY-074, LUY-082, LUY-094
+- **Next free ID:** LUY-117
 
 ---
 
@@ -129,12 +129,10 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.6.0 — Accounts and Telegram bot
 
-- **LUY-046** `ops` `XS` `owner` — Create @luyska_am_bot in @BotFather; token → `.env` and Cloudflare secret
-  - Done when: the bot exists and the token is stored as a secret (never in git).
 - **LUY-047** `feature` `S` — `/telegram/webhook` with secret-token check + `flask set-webhook` CLI
   - Done when: wrong or missing secret → 403 (test).
 - **LUY-048** `feature` `S` — `/start`: language choice (hy/ru/en) → main menu; user upserted
-  - Done when: handler tests for new and returning users in each language.
+  - Done when: handler tests for new and returning users in each language; `/start` asks for the language outright (Telegram has no Armenian interface, so `language_code` is rarely `hy`); the profile texts of `scripts/set_bot_profile.py` move into the i18n catalogue.
 - **LUY-049** `feature` `M` — Add-place dialog: city → district → street (prefix search) → house / whole street → utilities → time
   - Done when: dialog state stored in DB (survives restarts); handler tests for each step.
 - **LUY-050** `feature` `S` — Location share → nearest street via Nominatim reverse geocoding (≤ 1 req/s, cached)
@@ -146,7 +144,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-053** `feature` `XS` — Free limit of 3 places with a clear message
   - Done when: the fourth place is refused in bot and site (tests).
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
-  - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22).
+  - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22); the owner has set `/setdomain` → `luyska.com` for @luyska_am_bot in @BotFather.
+  - Depends: LUY-070
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
   - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`.
   - Depends: LUY-113, LUY-114
@@ -177,7 +176,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
   - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off; `CMD` is `gunicorn 'luyska.wsgi:production_app()'` (never `flask run`); `LUYSKA_ENV=production` and `FLASK_SKIP_DOTENV=1` set in the image, no secret in `ENV` / `ARG`; dependencies installed with `--no-dev` (no python-dotenv, so no `.env` is ever read); `.dockerignore` also excludes `.flaskenv`; `docker run` without secrets, and with `-e LUYSKA_ENV=development`, exits non-zero with `ConfigError`.
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
-  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself.
+  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config.
+- **LUY-116** `feature` `XS` — Bot profile picture for @luyska_am_bot from the design system
+  - Done when: a 640×640 image (dark, wordmark «ԼՈՒՅՍ ԿԱ՞», token colours) is committed and the owner has uploaded it with `/setuserpic` in @BotFather.
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
   - Done when: crons defined in config; endpoint rejects calls without the secret (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)

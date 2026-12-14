@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.11 — foundation.** The app starts, answers `GET /healthz` and migrates an empty
+> Status: **0.1.12 — foundation.** The app starts, answers `GET /healthz` and migrates an empty
 > database; no pages yet.
 > Plan: [TASKS.md](TASKS.md).
 
@@ -35,6 +35,9 @@ curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests
 uv run ruff check .     # lint
 ```
+
+## Links
+- Telegram bot: [@luyska_am_bot](https://t.me/luyska_am_bot) — not live yet
 
 ## Project docs
 - [CLAUDE.md](CLAUDE.md) — project rules and architecture

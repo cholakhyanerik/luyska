@@ -11,8 +11,8 @@ paths:
 
 ## Style
 - Python 3.15, type hints on every function. Ruff config lives in `pyproject.toml`
-  (line length 100; rule sets E, W, F, I, B, UP, S, SIM, PERF, RUF). The PostToolUse hook formats
-  and lints each edited `.py` file.
+  (line length 100; rule sets E, W, F, I, B, UP, S, SIM, PERF, RUF; RUF001 off because hy/ru text
+  in strings is intended). The PostToolUse hook formats and lints each edited `.py` file.
 - Modules small and focused. Web routes and bot handlers stay thin; logic lives in services that
   both the site and the bot call (one codebase, two front doors).
 

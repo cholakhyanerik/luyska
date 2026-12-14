@@ -1,6 +1,6 @@
 [project]
 name = "luyska"
-version = "0.1.11"
+version = "0.1.12"
 description = "Լույս կա՞ — per-address alerts about power, water and gas outages in Armenia (website + Telegram bot)."
 readme = "README.md"
 authors = [
@@ -39,6 +39,9 @@ line-length = 100
 # E/W/F: errors, I: imports, B: bugbear, UP: modern syntax, S: security (bandit),
 # SIM: simplifications, PERF: performance, RUF: ruff-specific.
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "PERF", "RUF"]
+# RUF001 flags Armenian and Cyrillic letters in strings as look-alikes of Latin ones; hy/ru text
+# in strings is intended (rule 14). RUF002/RUF003 stay on: docstrings and comments are English.
+ignore = ["RUF001"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "S607"]  # asserts; tests run hook scripts and git

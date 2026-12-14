@@ -234,3 +234,13 @@ Format: `D-NNN · date · decision` — why; alternatives.
   system show `luyska.am` — sample data, not a rule (D-020), so code uses the configured domain.
   Alternatives: `luyska.am` (the original plan; can still be added later as a redirect); both
   at once (more cost and renewals before there are users).
+- **D-027 · 2026-12-14 · Bot @luyska_am_bot: public profile texts live in the repo and are set
+  through the Bot API (`scripts/set_bot_profile.py`), Armenian as the default language; groups
+  off; the token only in the local `.env` (Cloudflare secret at deploy).** Why: texts in
+  BotFather are invisible to review and to the i18n check, and they must say the bot is not live
+  yet; per-language texts reach Russian and English Telegram users, who are most Armenian users
+  (Telegram has no Armenian interface), so the ru/en texts carry the brand «Լույս կա՞» and
+  `/start` will ask for the language (LUY-048). The first token was revoked after it appeared in
+  a chat. Ruff's RUF001 (look-alike letters in strings) is off: hy/ru text in strings is
+  intended; docstring and comment checks stay on. Alternatives: texts typed in BotFather (no
+  history, one language); the bot's name per language (`setMyName` is heavily rate-limited).

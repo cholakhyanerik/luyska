@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.12] - 2026-12-14
+
+### Added
+- Telegram bot @luyska_am_bot created by the owner; the token lives only in the local `.env`
+  (D-027) (LUY-046).
+- `scripts/set_bot_profile.py`: the bot's short description and description in hy (default),
+  ru and en, set through the Bot API, re-runnable, the token never printed; texts checked by
+  the i18n review and live on the bot (LUY-115).
+- Task LUY-116 (bot profile picture) (LUY-046).
+
+### Changed
+- Ruff: RUF001 off, hy/ru text in strings is intended (D-027) (LUY-115).
+- LUY-048 asks for the language on `/start` and takes over the profile texts; LUY-054 needs
+  the owner's `/setdomain` and the domain; LUY-066 stores the bot secrets with
+  `wrangler secret put` (LUY-046).
+
+### Security
+- The first bot token was revoked right after it appeared in a chat; the bot runs on a new one
+  (LUY-046).
+
 ## [0.1.11] - 2026-12-14
 
 ### Added
