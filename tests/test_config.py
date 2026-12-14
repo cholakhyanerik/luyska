@@ -1,10 +1,9 @@
 """Settings per environment (LUY-003): development, testing, production from env vars."""
 
-import os
 import string
-import subprocess
-import sys
+from collections.abc import Callable
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 from dotenv import dotenv_values
@@ -27,6 +26,8 @@ from luyska.config import (
     load_config,
 )
 from luyska.wsgi import production_app
+
+type FlaskCli = Callable[..., CompletedProcess[str]]  # the `flask_cli` fixture (conftest.py)
 
 ROOT = Path(__file__).resolve().parents[1]
 # Assembled at runtime: test values only, never real secrets (see tests/test_hooks.py).
@@ -224,6 +225,7 @@ def test_database_uri_uses_psycopg3(url: str, uri: str) -> None:
 def test_env_example_is_a_working_development_config() -> None:
     config = load_config(example_env())
     assert config[ENV_VAR] == "development"
+    assert example_env()["DATABASE_URL"] == DEV_DATABASE_URL  # the two change together
 
 
 def test_env_example_values_are_refused_in_production() -> None:
@@ -235,38 +237,23 @@ def test_env_example_values_are_refused_in_production() -> None:
     assert "FLASK_DEBUG" in message
 
 
-def run_flask(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    # No FLASK_* either: FLASK_ENV_FILE or FLASK_SKIP_DOTENV from the shell would change what
-    # the CLI loads.
-    env = {k: v for k, v in os.environ.items() if k not in APP_KEYS and not k.startswith("FLASK_")}
-    return subprocess.run(
-        [sys.executable, "-m", "flask", *args, "routes"],
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-
-
 def write_env(path: Path, values: dict[str, str]) -> None:
     lines = [f"{key}={value}\n" for key, value in values.items()]
     path.write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
-def test_flask_cli_reads_dotenv(tmp_path: Path) -> None:
+def test_flask_cli_reads_dotenv(tmp_path: Path, flask_cli: FlaskCli) -> None:
     """End to end: production starts only because `.env` in the working directory supplies
     its settings; with an empty `.env` the same command is refused. Empty files in the working
     directory stop Flask's search of parent folders, so stray files there cannot interfere."""
     (tmp_path / ".flaskenv").touch()
     (tmp_path / ".env").touch()
-    refused = run_flask(tmp_path, "--app", "luyska")
+    refused = flask_cli(tmp_path, "--app", "luyska", "routes")
     assert refused.returncode != 0
     assert "SECRET_KEY is not set" in refused.stderr
 
     write_env(tmp_path / ".env", PRODUCTION)
-    started = run_flask(tmp_path, "--app", "luyska")
+    started = flask_cli(tmp_path, "--app", "luyska", "routes")
     assert started.returncode == 0, started.stderr
     assert "/healthz" in started.stdout
 
@@ -276,12 +263,12 @@ def test_flaskenv_holds_only_public_settings() -> None:
     assert dotenv_values(ROOT / ".flaskenv") == {"FLASK_APP": "luyska", ENV_VAR: "development"}
 
 
-def test_fresh_clone_runs_the_cli_in_development(tmp_path: Path) -> None:
+def test_fresh_clone_runs_the_cli_in_development(tmp_path: Path, flask_cli: FlaskCli) -> None:
     """Without `.env` (fresh clone), the committed `.flaskenv` selects development, so
     `flask routes` works with neither `--app` nor any setting."""
     (tmp_path / ".flaskenv").write_bytes((ROOT / ".flaskenv").read_bytes())
     (tmp_path / ".env").touch()
-    result = run_flask(tmp_path)
+    result = flask_cli(tmp_path, "routes")
     assert result.returncode == 0, result.stderr
     assert "/healthz" in result.stdout
 

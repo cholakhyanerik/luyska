@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.9] - 2026-12-14
+
+### Added
+- `luyska/extensions.py`: Flask-SQLAlchemy `db` (SQLAlchemy 2 typed models) and Flask-Migrate
+  `migrate`, bound in `create_app()` after the overrides; a naming convention names every
+  constraint and index (index names list all their columns); `Mapped[datetime]` columns store
+  the time zone (LUY-007).
+- `luyska/migrations/`: Alembic environment inside the package (shipped in the wheel, found from
+  any directory); `flask db upgrade` works on an empty SQLite file; revision files are named
+  `YYYYMMDD_HHMM_<rev>_<slug>.py` and made ruff-clean by post-write hooks (LUY-007).
+- SQLite enforces foreign keys like PostgreSQL, in every transaction mode (LUY-007).
+- Local database location documented: `src/instance/luyska.db` (Flask instance folder)
+  (LUY-007).
+- `flask_cli` test fixture (fresh `flask` process without inherited settings), shared by the
+  config and database tests (LUY-007).
+- Decision D-024 (LUY-007).
+
+### Changed
+- LUY-004 records the review's notes on rollback-per-test with
+  Flask-SQLAlchemy 3.1 and SQLite savepoints (LUY-007).
+- `.claude/rules/python.md`: database and migration rules (LUY-007).
+
+### Fixed
+- Found in review before release, regression tests added (LUY-007):
+  - The Flask-Migrate `env.py` template rewired the root logger (handlers, level) of any
+    process that ran migrations in-process; Alembic's logging now applies only from the CLI.
+  - With SQLite foreign keys on, a batch migration that rebuilt a parent table deleted its child
+    rows (`ON DELETE CASCADE`) while exiting 0; foreign keys are off during migrations and
+    `foreign_key_check` fails the run if rows are left broken.
+  - Two indexes starting with the same column got the same name.
+  - The foreign-key PRAGMA was ignored on connections opened with `autocommit=False`.
+- `.env.example` and `DEV_DATABASE_URL` are now checked to agree (LUY-007).
+
 ## [0.1.8] - 2026-12-14
 
 ### Added

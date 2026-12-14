@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-004, LUY-007, LUY-005, LUY-006
+- **Next up:** LUY-004, LUY-005, LUY-006, LUY-104
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-115
 
@@ -18,7 +18,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ### App skeleton
 - **LUY-004** `test` `S` — pytest fixtures `app`, `client`, `db` (SQLite in-memory, rollback per test)
-  - Done when: an example DB test runs isolated and fast (< 1 s).
+  - Done when: an example DB test runs isolated and fast (< 1 s); a row committed inside a test is gone afterwards, and foreign keys stay on. Notes from the database-setup review (D-024): Flask-SQLAlchemy 3.1's `Session.get_bind` ignores `bind=connection` (point the app's engine entry at the outer connection, session with `join_transaction_mode="create_savepoint"`); SQLite releases the outermost SAVEPOINT as a commit unless the connection runs with `isolation_level=None` plus `BEGIN` on the `begin` event.
 - **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
   - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds); never log `app.config` or environment variables (only the environment name).
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
@@ -27,8 +27,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: `session_start.py` prints both counts via `gh api` (fails open, short timeout); `/update-deps` reads open Dependabot alerts (incl. pinned Actions); tests cover parsing and the offline case.
 
 ### Data model
-- **LUY-007** `chore` `S` — Flask-SQLAlchemy + Flask-Migrate init with a constraint naming convention
-  - Done when: `flask db upgrade` works on an empty SQLite file; the local SQLite location is explicit (Flask-SQLAlchemy resolves relative `sqlite:///` paths under the instance folder, now `src/instance/`); `DEV_DATABASE_URL` in `config.py` and `.env.example` change together.
 - **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)
   - Done when: indexes on normalised names; model tests pass.
 - **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`

@@ -84,9 +84,9 @@ Gas (news) ──┘                                     │   ▲              
 Planned layout (`src/` layout from `uv init`):
 
 ```
-src/luyska/  __init__.py (create_app) · config.py · wsgi.py (servers) · version.py · health.py
-             models/ · web/ · bot/ · parsers/ · addresses/ · notifications/ · translations/
-             templates/ · static/{css,js,img,fonts}/
+src/luyska/  __init__.py (create_app) · config.py · extensions.py (db, migrate) · migrations/
+             wsgi.py (servers) · version.py · health.py · models/ · web/ · bot/ · parsers/
+             addresses/ · notifications/ · translations/ · templates/ · static/{css,js,img,fonts}/
 tests/       unit + parser tests, fixtures/ with real announcements
 scripts/     clean.py and one-off tools
 deploy/      Worker + Cloudflare config

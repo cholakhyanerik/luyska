@@ -190,3 +190,22 @@ Format: `D-NNN · date · decision` — why; alternatives.
   development (fails open on a server); always require `LUYSKA_ENV` (a fresh clone fails); one
   config class per environment read at import (env changes in tests would need reloads); read
   `.env` in `create_app()` (tests and servers would read a developer's file).
+- **D-024 · 2026-12-14 · Database setup: LUY-007 before LUY-004; one `db` with a naming
+  convention and a UTC type map; migrations inside the package with our own `env.py`; local
+  SQLite in the Flask instance folder; SQLite foreign keys on, except while migrating.** LUY-004's
+  `db` fixture needs the extension, so the dependency went first (LUY-004 now `Depends:` it).
+  Naming convention: Alembic and SQLite batch mode can alter only named constraints; index names
+  list every column (`ix_<table>_<cols>`), since first-column-only names collided for
+  (street) vs (street, time). `Mapped[datetime]` → `DateTime(timezone=True)` keeps the "store
+  UTC" rule by default. `luyska/migrations/` ships in the wheel, so `flask db upgrade` works from
+  any directory and in the image (LUY-069). `env.py` departs from the Flask-Migrate template:
+  Alembic's logging config applies only when nothing configured logging (the template rewires the
+  root logger of a running app); the URL with its password is not copied into Alembic's config;
+  on SQLite foreign keys are off during migrations, because a batch rebuild's DROP TABLE
+  cascade-deleted child rows while the upgrade exited 0, and `foreign_key_check` fails the run on
+  orphans. Foreign keys are on for every SQLite connection (in every transaction mode) so tests
+  match PostgreSQL. Local file: relative `sqlite:///luyska.db` under `app.instance_path`
+  (`src/instance/` for the editable install) — Flask's own convention, git-ignored. Revision
+  files are ruff-clean on creation (post-write hooks) and named by time. Alternatives: migrations
+  at the repo root (lost from the wheel, cwd-dependent); the template `env.py` as generated (the
+  bugs above); an absolute local DB path (machine-specific).

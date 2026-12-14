@@ -11,12 +11,13 @@ from typing import Any
 from flask import Flask
 
 from luyska.config import load_config
+from luyska.extensions import db, migrate
 
 __all__ = ["create_app", "main"]
 
 
 def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
-    """Build a new app: settings first, then blueprints.
+    """Build a new app: settings, then extensions (database, migrations), then blueprints.
 
     Settings come from the environment variables at call time (`luyska.config`: `LUYSKA_ENV`
     picks development, testing or production; production refuses to start with a missing or
@@ -29,6 +30,8 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     app.config.from_mapping(load_config(os.environ))
     if overrides is not None:
         app.config.from_mapping(overrides)
+    db.init_app(app)  # after the overrides: tests may point it at another database
+    migrate.init_app(app, db)
     _register_blueprints(app)
     return app
 
