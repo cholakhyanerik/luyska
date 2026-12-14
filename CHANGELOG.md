@@ -3,7 +3,11 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.1.11] - 2026-12-14
+
+### Added
+- GitHub organisation `luyska-am` reserved by the owner (the name is in the public spec); the
+  repository stays under the personal account (D-001 note) (LUY-105).
 
 ### Changed
 - Domain plan: `luyska.com` on Cloudflare Registrar instead of `luyska.am` (owner's decision,

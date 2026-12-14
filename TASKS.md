@@ -9,7 +9,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **In progress:** —
 - **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
-- **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
+- **Owner:** LUY-046, LUY-070 (claim the bot name and the domain first), LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-115
 
 ---
@@ -186,8 +186,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
 - **LUY-070** `ops` `XS` `owner` — Buy `luyska.com` on Cloudflare Registrar (D-026)
   - Done when: the domain is registered with auto-renew on; the zone is active on Cloudflare with TLS.
-- **LUY-105** `ops` `XS` `owner` — Reserve the GitHub organisation `luyska-am` (named in the public spec)
-  - Done when: the organisation exists and the owner controls it; moving the repo there is optional (update CLAUDE.md, D-001).
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`

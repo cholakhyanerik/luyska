@@ -7,6 +7,9 @@ Format: `D-NNN · date · decision` — why; alternatives.
   `luyska-am` does not exist and GitHub organisations cannot be created from the CLI. Private,
   because `docs/` holds the business plan. Alternative: public repo (unlimited Actions minutes) —
   rejected for confidentiality; CI is kept lean instead (D-006). *Visibility superseded by D-011.*
+  *2026-12-14: the owner created the organisation `luyska-am` in the web UI (the API cannot create
+  one on github.com); it is reserved, free plan, owner is admin. The repository stays at
+  `cholakhyanerik/luyska`; moving it is optional and would update CLAUDE.md and the deploy rules.*
 - **D-002 · 2026-12-13 · Default branch `main`.** Matches the configured main branch.
 - **D-003 · 2026-12-13 · Repository docs in English** (TASKS, CHANGELOG, README, CLAUDE.md,
   rules, decisions). Rule 7 requires English for most of them; one language keeps it consistent.
