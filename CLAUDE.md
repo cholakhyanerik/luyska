@@ -52,7 +52,9 @@ residents; revenue from business/HOA subscriptions and affiliate sales. Start: Y
 14. **Three languages by default: Armenian (hy, "AM"), Russian (ru), English (en)** — UI, bot,
     emails, SEO. Rules + glossary: `.claude/rules/i18n.md`. *Why:* Armenia's audience reads all three.
 15. **Follow the project design; improve UI/UX when possible** — design tokens, mobile-first,
-    accessible. Details: `.claude/rules/frontend.md`. *Why:* a consistent, trustworthy product.
+    accessible. Details: `.claude/rules/frontend.md`.
+    `docs/design-system.pdf` («Dashboard ’69») is the mandatory design system for the site, bot, emails and OG images; when code and the PDF disagree, the PDF wins.
+    *Why:* a consistent, trustworthy product.
 16. **Hosting and domains on Cloudflare** — Flask in a Cloudflare Container, Worker + Cron
     Triggers, DNS on Cloudflare. Details: `.claude/rules/deploy.md`. *Why:* the owner runs all
     web projects there.
@@ -83,7 +85,7 @@ Planned layout (`src/` layout from `uv init`):
 
 ```
 src/luyska/  __init__.py (create_app) · config.py · models/ · web/ · bot/ · parsers/
-             addresses/ · notifications/ · templates/ · static/{css,js,img}/ · translations/
+             addresses/ · notifications/ · templates/ · static/{css,js,img,fonts}/ · translations/
 tests/       unit + parser tests, fixtures/ with real announcements
 scripts/     clean.py and one-off tools
 deploy/      Worker + Cloudflare config
@@ -117,8 +119,8 @@ uv run python scripts/clean.py            # remove junk (rule 10)
 | `.claude/rules/python.md` | `src/`, `tests/`, `scripts/`, hooks, `pyproject.toml` | style, performance, compatibility, Windows venv |
 | `.claude/rules/parsers.md` | parsers, addresses, fixtures | source formats (ENA, Veolia, gas), parsing rules |
 | `.claude/rules/i18n.md` | templates, bot, translations, notifications | languages, typography, glossary |
-| `.claude/rules/frontend.md` | templates, static | design system, a11y, performance |
-| `.claude/rules/bot.md` | bot | webhook, commands, rate limits |
+| `.claude/rules/frontend.md` | templates, static, OG image code | design system summary, a11y, performance |
+| `.claude/rules/bot.md` | bot, notifications | webhook, commands, rate limits, message format |
 | `.claude/rules/security.md` | `src/`, CI, deploy | security checklist |
 | `.claude/rules/deploy.md` | Docker, deploy, wrangler, CI | Cloudflare architecture, Actions budget |
 | `.claude/rules/docs.md` | TASKS, CHANGELOG, README, CLAUDE.md, docs, `.claude/` | doc formats, versioning |

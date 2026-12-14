@@ -17,7 +17,8 @@ Rules and the glossary live in `.claude/rules/i18n.md`; read it first.
 3. For every message key, confirm hy, ru and en exist and say the same thing.
 4. Check typography: Armenian question mark «՞» sits on the stressed vowel (Լույս կա՞), not at
    the end; «guillemets» in hy and ru, “quotes” in en; dates `dd.mm.yyyy`; 24-hour time;
-   currency `֏`.
+   currency `֏`; ranges with an en dash (10:00–17:00); abbreviations with a period (պող.),
+   never the ․ U+2024 that Google Sans lacks.
 5. Check glossary consistency (outage, planned, emergency, light/power, water, gas, place).
 6. Check language plumbing: `<html lang>`, `hreflang` links, URL prefix `/hy` `/ru` `/en`, the
    language saved per user in the bot.

@@ -2,6 +2,8 @@
 paths:
   - "src/luyska/bot/**"
   - "tests/bot/**"
+  - "src/luyska/notifications/**"
+  - "tests/notifications/**"
 ---
 
 # Telegram bot
@@ -18,3 +20,13 @@ paths:
 - Minimal personal data: Telegram id, language, places (street + house, never apartment).
 - The bot cannot be registered from code: creating it in @BotFather is an `owner` task. Develop
   against a local token from `.env`.
+
+## Message format (design system, `docs/design-system.pdf` p. 23)
+- Alert text: line 1 = the answer, line 2 = place, line 3 = when (bold), line 4 = kind + source.
+  Example: «⚡ Վաղը լույս չի լինի» / «Տուն · Մաշտոցի 21» / **«15.12, երեքշաբթի · 10:00–17:00»** /
+  «Պլանային անջատում · ena.am».
+- Emoji only ⚡ 💧 🔥 (power, water, gas) and ✅ (back on). No caps lock, no "!!!".
+- At most 2 inline buttons per row; labels up to 24 characters.
+- Main menu keyboard: two buttons per row, short verbs or nouns, no emoji.
+- Tone: calm and factual, status first; alerts keep the 4-line order above (D-015); polite
+  «դուք / вы» form.

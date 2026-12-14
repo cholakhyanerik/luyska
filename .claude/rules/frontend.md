@@ -2,21 +2,66 @@
 paths:
   - "src/luyska/templates/**"
   - "src/luyska/static/**"
+  - "src/luyska/web/og.py"
 ---
 
 # Frontend and design (rule 15)
 
+**The design system is `docs/design-system.pdf` — «Dashboard ’69» v1.0.** It is mandatory for the
+site, the bot, emails and OG (share) images. When code and the PDF disagree, the PDF wins. Where
+the PDF contradicts itself, the written rules beat its sample CSS (D-015); every departure from
+the PDF is a D-entry in `docs/decisions.md` until the owner issues a new PDF version. The summary
+below covers daily work; open the PDF for components (pp. 17–18), screens (pp. 19–22), channels
+(p. 23), copy (p. 24), contrast tables (p. 8), `tokens.css` (p. 26) and base CSS (p. 27).
+Bot message format: `.claude/rules/bot.md`.
+
+## Design system in short
+- **Dark only:** `color-scheme: dark`, no light theme, no toggle, no `prefers-color-scheme`.
+  Brightest colour is Ivory `#EEE6D3`, never `#FFF`. `<meta name="theme-color" content="#0D0C0A">`.
+- **One menu, top only.** Desktop: panels open on `:hover` / `:focus-within`, close 150 ms after
+  the pointer leaves, Esc closes. Below 1024 px or `(hover: none)`: a «ՄԵՆՅՈՒ» button in the
+  header, panel drops from the top (`<details>`). Items with panels are `<button aria-expanded>`
+  (JS sets `aria-expanded`; without JS the menu still works). No side drawers, no bottom tab
+  bars, no nested flyouts.
+- **The Line:** every link and button draws a line under its text on hover and `:focus-visible`
+  (180 ms, left to right; 2 px menu/buttons, 1 px text links). Links inside running text have a
+  dotted line at rest. No colour-only hover, no lift, no shadows. Touch: the line shows on
+  `:active`. The current menu page keeps its 2 px line.
+- **Images:** zoom inside a fixed frame, `scale(1.06)`, 400 ms, only when the pointer is on the
+  image itself, only with `(hover: hover) and (pointer: fine)`. Original image at rest. Never
+  zoom logos, icons, avatars, the map, charts or the gauge.
+- **One font:** Google Sans, weights 400/500/700, self-hosted woff2 (latin, latin-ext, cyrillic,
+  armenian) with `OFL.txt`. No italics, no second font. Times use `tabular-nums`. Google Sans
+  has no Armenian ․ (U+2024): write abbreviations with a period (պող., փ.).
+- **Colour means state:** amber `#F0B340` = planned + focus ring, red `#F0634B` = emergency,
+  green `#8CBF7B` = all clear. Never decoration, always paired with a word or icon. Primary
+  button: ivory fill, dark text. Amber is never a button fill; red marks only the "I have no
+  power" button and destructive actions; red fills carry dark (Asphalt) text — ivory on red
+  fails AA.
+- **Only tokens from `tokens.css`.** Body text 17 px or larger, WCAG AA contrast, tap targets
+  48 px or larger. Ranges use an en dash (10:00–17:00), dates dd.mm.yyyy, 24-hour time.
+  Exceptions: media-query breakpoints (CSS cannot use variables there); emails and OG images
+  cannot read CSS variables, so they reuse the token values — never new ones.
+- **Minimal:** hairlines, no gradients (the solid `linear-gradient(currentColor …)` that draws
+  The Line is not a gradient), no illustrations. The double stripe at most once per screen.
+- Focus ring: 2 px amber outline, offset 3 px, plus The Line. `prefers-reduced-motion`: no
+  zoom, no slide; the line and panels appear instantly.
+- Emails: dark, max width 600 px, `<meta name="color-scheme" content="dark">`, inline styles,
+  one button, same content as the bot alert. OG images: 1200 × 630, dark, generated per page in
+  the page language.
+
+## Build
 - No frameworks, no bundlers: Jinja server-side rendering, plain HTML, CSS and ES modules in
-  `static/`. Leaflet + OpenStreetMap via one `<script>` tag (pinned version + SRI hash).
-- **Follow the design system.** Colours, spacing, radii and type scale are CSS custom properties
-  in `static/css/tokens.css` (created by the design-tokens task). Never hard-code values that a
-  token covers. When touching a page, improve UI/UX if you can — within the system.
+  `static/`. Leaflet + OpenStreetMap via one `<script>` tag (pinned version + SRI hash), only on
+  the map page; tiles darkened with the CSS filter from p. 27.
+- When touching a page, improve UI/UX if you can — within the design system.
 - Mobile-first: most visitors come from phones and Telegram links. Core flows (address check,
   subscribe) work without JS; JS adds autocomplete and the map (progressive enhancement).
-- Accessibility: WCAG AA contrast, real `<label>`s, visible focus, keyboard navigation, correct
-  `lang` per page.
-- Performance: `defer` scripts, small CSS, no layout shift, cache headers on static files;
-  aim for LCP < 2.5 s on 4G and Lighthouse ≥ 90.
+- Accessibility: WCAG 2.2 AA, real `<label>`s, visible focus, keyboard navigation, correct `lang`
+  per page, state never shown by colour alone.
+- Performance: `defer` scripts; `tokens.css` first, then one CSS file for base + components
+  (< 30 KB gzip); no layout shift; cache headers on static files; aim for LCP < 2.5 s on 4G
+  and Lighthouse ≥ 90.
 - CSP-ready: no inline scripts or `onclick`; data via `data-*` attributes.
-- Positioning in copy: "power at your address" first, then "everything in one bot" (light,
+- Positioning in copy: "power at your address" first, then "everything in one bot" (power,
   water, gas). See the competitor notes in `docs/`.

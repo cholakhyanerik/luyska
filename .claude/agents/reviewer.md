@@ -29,6 +29,23 @@ Python 3.15, uv). You do not edit files; you report.
   loops, a new `httpx.Client` per request, O(n²) matching over street lists, work done per
   request that could be cached.
 - **i18n (rule 14):** every new user-facing string exists in hy, ru and en.
+- **Design (rule 15, `docs/design-system.pdf` p. 28)** — for templates, CSS, JS, emails, OG
+  images and bot texts; the PDF wins over code:
+  - Only tokens: no hex, px sizes or fonts outside `tokens.css` (media-query breakpoints
+    excepted; emails and OG images reuse the token values, never new ones).
+  - Dark only; no `prefers-color-scheme`, no toggle.
+  - Google Sans only, weights 400/500/700, no italics.
+  - Menu at the top only; hover/focus opens, tap toggles, Esc closes.
+  - Every link and button shows The Line on hover and focus (p. 15 beats the sample CSS of
+    p. 27 — D-015).
+  - Images zoom in-frame on hover only; reduced motion respected.
+  - State colours only for state, always with a word or icon.
+  - Body 17 px+, contrast AA, tap targets 48 px+, visible focus.
+  - Times tabular, ranges with –, dates dd.mm.yyyy, «կա՞» mark placed right.
+  - Every string in hy, ru, en; source and "updated" shown.
+  - Address check and follow work without JS; no layout shift.
+  - Bot alerts follow the format in `.claude/rules/bot.md` (answer · place · when · kind +
+    source; emoji only ⚡ 💧 🔥 ✅; ≤ 2 inline buttons per row).
 - **Security basics (rule 9):** secrets in code, raw SQL with string formatting, `|safe` on user
   data, missing CSRF or webhook-secret checks. Flag for the `security-auditor` agent when the
   change touches auth, input handling, fetchers or deployment.

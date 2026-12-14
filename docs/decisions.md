@@ -59,3 +59,26 @@ Format: `D-NNN · date · decision` — why; alternatives.
   Making it an alias of the Flask CLI (`FlaskGroup`) would change its exit code with no
   arguments from 0 to 2 (Click 8.2+ treats a bare group as a usage error). Alternative: the
   alias with a custom no-argument callback — more code for no current need.
+- **D-014 · 2026-12-14 · Design system «Dashboard ’69» (`docs/design-system.pdf`, v1.0) is
+  mandatory for the site, bot, emails and OG images; dark theme only; Google Sans is the only
+  font.** The owner's decision; when code and the PDF disagree, the PDF wins. Why dark only:
+  people check during an outage, at night and on battery — a dark, low-glare UI with no large
+  bright areas, and one palette to test instead of two. Why Google Sans: one open-licence family
+  (SIL OFL 1.1) draws Armenian, Cyrillic and Latin as one design; weights 400/500/700,
+  self-hosted woff2 subsets (LUY-107). It has no Armenian ․ (U+2024), so abbreviations use a
+  period (պող., փ.). Fallback, if Google Sans cannot be used (licence or brand concerns — Google
+  uses it in its own products): Noto Sans + Noto Sans Armenian joined as one family by
+  `unicode-range`; tokens stay the same. Supersedes the light/dark plan of LUY-034.
+  Alternatives: light + dark via `prefers-color-scheme` (the old LUY-034) — rejected by the
+  owner; Noto Sans from the start — kept as the fallback.
+- **D-015 · 2026-12-14 · Where the design system PDF contradicts itself, its written rules beat
+  its samples; departures are logged here until the owner issues a new PDF version.** The PDF
+  is not editable in the repo (no source), so "update the PDF in the same change" is not
+  possible. Two conflicts found: (1) the sample CSS on p. 27 gives buttons a 1 px focus line,
+  paragraph links no solid line on focus, the current menu page a 1 px line and touch no
+  `:active` line — p. 15 requires the same 2 px / 1 px line on hover, focus and `:active`, so
+  LUY-034 follows p. 15; (2) the bot alert order: p. 23 (answer · place · when · kind + source,
+  also the owner's bot rule) beats the general tone line on p. 24 ("status, time, place"); emails
+  carry the same content as the alert. Also: "only tokens" excepts media-query breakpoints, and
+  emails / OG images reuse the token values because they cannot read CSS variables.
+  Alternatives: copy p. 27 as is (ships the focus bugs); wait for a new PDF (blocks LUY-034).

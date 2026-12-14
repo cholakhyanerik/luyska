@@ -3,6 +3,32 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.3] - 2026-12-14
+
+### Added
+- Design system `docs/design-system.pdf` («Dashboard ’69» v1.0), mandatory for the site, bot,
+  emails and OG images; when code and the PDF disagree, the PDF wins (LUY-106).
+- `.claude/rules/frontend.md`: summary of the design system — dark only, one top menu,
+  The Line, image zoom, one font (Google Sans), state colours, tokens, minimal style (LUY-106).
+- `.claude/rules/bot.md`: alert message format, emoji set, inline-button and keyboard
+  limits (LUY-106).
+- Reviewer agent: design checklist from the PDF's last page (LUY-106).
+- Decision D-014: design system, dark theme only, Google Sans with a Noto Sans fallback (LUY-106).
+- Decision D-015: where the PDF contradicts itself, written rules beat its samples (The Line
+  on p. 15 over the sample CSS on p. 27; bot alert order from p. 23); departures are logged in
+  `docs/decisions.md` (LUY-106).
+- Tasks LUY-107 (self-hosted Google Sans), LUY-108 (top menu), LUY-109 (OG share images) (LUY-106).
+
+### Changed
+- LUY-034: dark only — no light theme, no toggle; tokens from page 26 of the PDF; AA contrast
+  as in the PDF (LUY-106).
+- LUY-035, LUY-059, LUY-061 now point to the design system (layout, bot alert format, dark
+  email) (LUY-106).
+- CLAUDE.md rule 15 names the PDF; planned layout gains `static/fonts/`; bot rules also load
+  for `notifications/`, frontend rules for the OG image module; i18n rules and checker cover
+  en-dash ranges and abbreviations with a period (LUY-106).
+- README: link to the design system (LUY-106).
+
 ## [0.1.2] - 2026-12-13
 
 ### Added

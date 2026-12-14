@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.2 — foundation.** The app starts; no pages yet. Plan: [TASKS.md](TASKS.md).
+> Status: **0.1.3 — foundation.** The app starts; no pages yet. Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -36,6 +36,7 @@ uv run ruff check .     # lint
 - [CLAUDE.md](CLAUDE.md) — project rules and architecture
 - [TASKS.md](TASKS.md) — backlog to 1.0
 - [CHANGELOG.md](CHANGELOG.md) — release notes
+- [docs/design-system.pdf](docs/design-system.pdf) — design system «Dashboard ’69», mandatory for the site, bot, emails and OG images
 - [docs/decisions.md](docs/decisions.md) — decision log
 - [docs/market.md](docs/market.md) — competitors and sources
 - `docs/` — original project description (Russian, PDF)
