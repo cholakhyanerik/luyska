@@ -12,6 +12,10 @@ paths:
 - **Secrets** only in environment variables locally (`.env`, git-ignored) and Cloudflare
   secrets in production. The PreToolUse hook blocks commits containing tokens, keys, DSNs with
   passwords or secret files — never bypass it, never use `--no-verify`.
+- **Environments (D-023):** unset `LUYSKA_ENV` = production, which refuses missing or weak
+  settings; servers run only `luyska.wsgi:production_app()`. Development and testing keys are
+  public constants. Never switch a security check off by `TESTING` / `app.testing` / debug, and
+  never log `app.config` or environment variables; `ConfigError` names problems, never values.
 - **SQL:** ORM or `text()` with bound parameters only. No string-built SQL.
 - **Templates:** Jinja autoescape stays on; no `|safe` / `Markup` on user data.
 - **Forms:** CSRF tokens on every state-changing request; cookies `Secure`, `HttpOnly`,

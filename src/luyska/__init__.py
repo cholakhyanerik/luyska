@@ -4,10 +4,13 @@ One Flask app serves the website, the Telegram webhook and the CLI commands
 (`flask --app luyska …`); `create_app()` builds it.
 """
 
+import os
 from collections.abc import Mapping
 from typing import Any
 
 from flask import Flask
+
+from luyska.config import load_config
 
 __all__ = ["create_app", "main"]
 
@@ -15,11 +18,15 @@ __all__ = ["create_app", "main"]
 def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     """Build a new app: settings first, then blueprints.
 
-    `overrides` replaces settings (tests pass `{"TESTING": True}`). Every call returns an
-    independent app, so tests and workers never share state. Flask's CLI and gunicorn find
-    this factory by name: `flask --app luyska run`, `gunicorn 'luyska:create_app()'`.
+    Settings come from the environment variables at call time (`luyska.config`: `LUYSKA_ENV`
+    picks development, testing or production; production refuses to start with a missing or
+    unsafe `SECRET_KEY` / `DATABASE_URL` and raises `ConfigError`). `overrides` is applied
+    last (tests pass `{"TESTING": True}`). Every call returns an independent app, so tests and
+    workers never share state. Flask's CLI finds this factory by name (`flask --app luyska
+    run`); servers use `gunicorn 'luyska.wsgi:production_app()'`, which allows production only.
     """
     app = Flask(__name__)
+    app.config.from_mapping(load_config(os.environ))
     if overrides is not None:
         app.config.from_mapping(overrides)
     _register_blueprints(app)
@@ -39,4 +46,5 @@ def _register_blueprints(app: Flask) -> None:
 def main() -> None:
     """Console script `luyska`: the app itself runs through the Flask CLI."""
     print("Luyska: start the site with `uv run flask --app luyska run`.")
+    print("Local secrets go in `.env` (copy `.env.example`); `.flaskenv` selects development.")
     print("All commands: `uv run flask --app luyska --help`.")

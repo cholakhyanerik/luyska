@@ -8,21 +8,19 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-003, LUY-004, LUY-007, LUY-005, LUY-006
+- **Next up:** LUY-004, LUY-007, LUY-005, LUY-006
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-113
+- **Next free ID:** LUY-115
 
 ---
 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-003** `chore` `S` — `config.py`: Dev / Test / Prod settings from env vars
-  - Done when: prod refuses to start without `SECRET_KEY` / `DATABASE_URL`; local `.env` is read; tests cover each config.
 - **LUY-004** `test` `S` — pytest fixtures `app`, `client`, `db` (SQLite in-memory, rollback per test)
   - Done when: an example DB test runs isolated and fast (< 1 s).
 - **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
-  - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds).
+  - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds); never log `app.config` or environment variables (only the environment name).
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
   - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
 - **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
@@ -30,7 +28,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ### Data model
 - **LUY-007** `chore` `S` — Flask-SQLAlchemy + Flask-Migrate init with a constraint naming convention
-  - Done when: `flask db upgrade` works on an empty SQLite file; the local SQLite location is explicit (Flask-SQLAlchemy resolves relative `sqlite:///` paths under the instance folder, now `src/instance/`).
+  - Done when: `flask db upgrade` works on an empty SQLite file; the local SQLite location is explicit (Flask-SQLAlchemy resolves relative `sqlite:///` paths under the instance folder, now `src/instance/`); `DEV_DATABASE_URL` in `config.py` and `.env.example` change together.
 - **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)
   - Done when: indexes on normalised names; model tests pass.
 - **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`
@@ -111,7 +109,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
   - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones; on phones Follow sits in the bottom action bar as a 56 px primary with the short label `place.follow_short` (pp. 21, 24); Report joins the bar with LUY-084.
 - **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)
-  - Done when: every street has a page per language with canonical + `hreflang`.
+  - Done when: every street has a page per language with canonical + `hreflang` built from `SITE_URL`.
+  - Depends: LUY-113
 - **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
   - Done when: pages list current outages and show the last update time.
 - **LUY-041** `feature` `XS` — `sitemap.xml` (all languages) + `robots.txt`
@@ -122,7 +121,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: dark image with wordmark, overline (place · date), status, time, stripe and domain in the page language; colours are the token values; cached until the data changes; test checks size, language and cache hit.
   - Depends: LUY-038, LUY-039, LUY-042, LUY-107
 - **LUY-043** `security` `S` — Security headers (CSP, HSTS, nosniff, referrer, frame-ancestors) + CSRF
-  - Done when: tests assert headers, `/healthz` included (set app-wide, not per blueprint); POST without token → 400; HTTPS is enforced at the Cloudflare edge, not by an in-app redirect (the container healthcheck uses plain HTTP).
+  - Done when: tests assert headers, `/healthz` included (set app-wide, not per blueprint); POST without token → 400; HTTPS is enforced at the Cloudflare edge, not by an in-app redirect (the container healthcheck uses plain HTTP); no security check is ever switched off by `TESTING` / `app.testing` (a mis-set `LUYSKA_ENV=testing` would switch it off in production).
+- **LUY-113** `security` `XS` — `SITE_URL`: the canonical https origin for every link that leaves a request
+  - Done when: production refuses to start without an `https://` `SITE_URL`; one helper builds external links (canonical, OG, magic links, alerts sent from cron) from it, never from the request's `Host`; a test with a forged `Host` header still gets the canonical origin.
+- **LUY-114** `security` `S` — Proxy and request hardening behind the Worker
+  - Done when: `ProxyFix` with the exact hop count (`request.is_secure` true behind the Worker); `TRUSTED_HOSTS` in production (the domain plus the container healthcheck's localhost); app-wide `MAX_CONTENT_LENGTH`; production session cookie named `__Host-session` before login ships; one cookie helper sets `Secure`, `HttpOnly`, `SameSite=Lax`, and a test checks every production `Set-Cookie`.
 - **LUY-044** `feature` `XS` — 404 / 500 pages in three languages
   - Done when: tests hit an unknown URL and a forced error in each language.
 - **LUY-045** `test` `S` — Accessibility + Lighthouse pass on home and street pages
@@ -149,7 +152,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
   - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22).
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
-  - Done when: expired and reused links are rejected (tests); SMTP mocked.
+  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`.
+  - Depends: LUY-113, LUY-114
 - **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
   - Done when: a place added in the bot shows on the site and vice versa (test).
 - **LUY-057** `feature` `S` — Delete account and all data (site button + bot command)
@@ -175,7 +179,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.8.0 — Cloudflare deploy and closed beta
 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
-  - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off.
+  - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off; `CMD` is `gunicorn 'luyska.wsgi:production_app()'` (never `flask run`); `LUYSKA_ENV=production` and `FLASK_SKIP_DOTENV=1` set in the image, no secret in `ENV` / `ARG`; dependencies installed with `--no-dev` (no python-dotenv, so no `.env` is ever read); `.dockerignore` also excludes `.flaskenv`; `docker run` without secrets, and with `-e LUYSKA_ENV=development`, exits non-zero with `ConfigError`.
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself.
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
@@ -183,7 +187,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
-  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced.
+  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
 - **LUY-070** `ops` `XS` `owner` — Buy `luyska.am` at an Armenian registrar; switch nameservers to Cloudflare
   - Done when: the zone is active on Cloudflare with TLS.
 - **LUY-105** `ops` `XS` `owner` — Reserve the GitHub organisation `luyska-am` (named in the public spec)
@@ -191,7 +195,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`
-  - Done when: a test error reaches Sentry without personal data; analytics shows visits; the uptime check requires 200 and `"status": "ok"`; `/healthz` is left out of Sentry traces.
+  - Done when: a test error reaches Sentry without personal data; analytics shows visits; the uptime check requires 200 and `"status": "ok"`; `/healthz` is left out of Sentry traces; Sentry runs with `include_local_variables=False` and `send_default_pii=False` (config frames hold every environment variable).
 - **LUY-073** `ops` `S` — Database backups (provider PITR or nightly dump to R2) + restore test
   - Done when: a restore into a scratch DB succeeds and is documented.
 - **LUY-074** `ops` `XS` `owner` — Closed beta: invite 50 people

@@ -22,6 +22,14 @@ paths:
 - New blueprint: import it inside `_register_blueprints()` and add it to the tuple there.
   Blueprint, model and service modules import from submodules, never from the `luyska` package
   itself (circular import while `luyska/__init__.py` is still loading).
+- Settings live only in `luyska/config.py`, read from env vars at each `create_app()`:
+  `LUYSKA_ENV` = development | testing | production, **unset = production** (fails closed,
+  D-023). A new setting goes into every environment (a test checks the core keys); production
+  validates what it needs and raises `ConfigError` listing every problem, never a value.
+  `testing` ignores the environment; `tests/conftest.py` pins it at import, before any fixture.
+  The committed `.flaskenv` (public values only) makes the `flask` CLI default to development;
+  servers use `luyska.wsgi:production_app()`. Never read `os.environ` elsewhere — use
+  `app.config`.
 - The app version is `luyska.version.VERSION` (package metadata, read once at import);
   never parse `pyproject.toml` at runtime. `/healthz` (blueprint `health`, no URL prefix)
   stays a liveness check: no database or network calls (D-021).

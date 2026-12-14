@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.7 — foundation.** The app starts and answers `GET /healthz`; no pages yet.
+> Status: **0.1.8 — foundation.** The app starts and answers `GET /healthz`; no pages yet.
 > Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
@@ -27,7 +27,7 @@ Per-address alerts about **power, water and gas outages in Armenia** — a websi
 ## Quick start
 ```bash
 uv sync                 # install from uv.lock
-cp .env.example .env    # local settings
+cp .env.example .env    # local secrets (optional); .flaskenv already selects development
 uv run flask --app luyska run --debug   # local site, http://127.0.0.1:5000
 curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests

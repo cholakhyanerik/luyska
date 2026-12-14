@@ -78,15 +78,15 @@ Gas (news) ──┘                                     │   ▲              
 - Stack: Python 3.15 · uv · Flask + Blueprints · Jinja SSR · Flask-SQLAlchemy + Flask-Migrate ·
   PostgreSQL (SQLite locally) · pyTelegramBotAPI · httpx + BeautifulSoup · vanilla HTML/CSS/JS ·
   Leaflet + OSM · pytest · Ruff.
-- Production: Docker image → Cloudflare Container behind a Worker; Cron Triggers call
-  `/tasks/*`; managed Postgres; DNS on Cloudflare.
+- Production: Docker image (`gunicorn 'luyska.wsgi:production_app()'`) → Cloudflare Container
+  behind a Worker; Cron Triggers call `/tasks/*`; managed Postgres; DNS on Cloudflare.
 
 Planned layout (`src/` layout from `uv init`):
 
 ```
-src/luyska/  __init__.py (create_app) · version.py · health.py (/healthz) · config.py · models/
-             web/ · bot/ · parsers/ · addresses/ · notifications/ · templates/ · translations/
-             static/{css,js,img,fonts}/
+src/luyska/  __init__.py (create_app) · config.py · wsgi.py (servers) · version.py · health.py
+             models/ · web/ · bot/ · parsers/ · addresses/ · notifications/ · translations/
+             templates/ · static/{css,js,img,fonts}/
 tests/       unit + parser tests, fixtures/ with real announcements
 scripts/     clean.py and one-off tools
 deploy/      Worker + Cloudflare config
@@ -96,6 +96,7 @@ deploy/      Worker + Cloudflare config
 
 ```bash
 uv sync                                   # install exactly from uv.lock
+cp .env.example .env                      # local secrets; .flaskenv already selects development
 uv run flask --app luyska run --debug     # local site
 uv run flask --app luyska db upgrade      # apply migrations
 uv run flask --app luyska parse-outages   # run parsers once

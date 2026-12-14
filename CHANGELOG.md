@@ -3,6 +3,36 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.8] - 2026-12-14
+
+### Added
+- `luyska/config.py`: settings per environment from env vars, read at each `create_app()`.
+  `LUYSKA_ENV` = development | testing | production; unset = production. Production refuses to
+  start, listing every problem and never a value, without a `SECRET_KEY` (≥ 32 characters,
+  varied, not a key from this repository) or a PostgreSQL `DATABASE_URL`, or with `FLASK_DEBUG`
+  on; it sets `Secure`, `HttpOnly`, `SameSite=Lax` session cookies and forces `DEBUG` off.
+  Bare `postgres://` / `postgresql://` URLs get the psycopg 3 driver (D-023) (LUY-003).
+- `luyska.wsgi:production_app()`: the server entry point; refuses any environment but
+  production, so a wrong `LUYSKA_ENV` stops the container instead of running on a public key
+  (LUY-003).
+- `.flaskenv` (committed, public values only): the `flask` CLI in the repo defaults to
+  development, and Flask no longer searches parent folders for another project's `.flaskenv`
+  (LUY-003).
+- python-dotenv (dev dependency): `flask` commands read `.env`; shell variables win (LUY-003).
+- `tests/conftest.py` pins `LUYSKA_ENV=testing` before any fixture; `testing` ignores the
+  environment (in-memory SQLite, no tokens, no debug) (LUY-003).
+- Decision D-023; tasks LUY-113 (`SITE_URL` for external links) and LUY-114 (proxy and request
+  hardening); review constraints added to LUY-005, LUY-007, LUY-039, LUY-043, LUY-055, LUY-065,
+  LUY-069 and LUY-072 (LUY-003).
+
+### Changed
+- `create_app()` loads the environment's settings before `overrides` (LUY-003).
+- `.env.example` sets `LUYSKA_ENV=development` and explains `${VAR}` expansion; the console
+  script, README and CLAUDE.md point to `.env` for local secrets (LUY-003).
+- CI path filters include `.flaskenv`, which the tests read (LUY-003).
+- `.claude/rules/python.md` and `security.md`: where settings live, the production-only entry
+  point, no security check switched off by `TESTING`, never log the config (LUY-003).
+
 ## [0.1.7] - 2026-12-14
 
 ### Added

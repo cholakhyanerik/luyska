@@ -171,3 +171,22 @@ Format: `D-NNN · date · decision` — why; alternatives.
   `uvx pip-audit -r … --no-deps --disable-pip`, which gave the same result (0 vulnerabilities,
   44 packages). Alternatives: only the export pipeline (more steps, two tools); `pip-audit
   --path .venv/…` (Windows venv, misses gunicorn).
+- **D-023 · 2026-12-14 · Settings: `LUYSKA_ENV` = development | testing | production, unset =
+  production; servers start only through `luyska.wsgi:production_app()`; the `flask` CLI reads
+  `.env` / `.flaskenv` through python-dotenv as a dev dependency; the committed `.flaskenv`
+  selects development.** Why: a server that misses the variable must fail closed — production
+  refuses a missing, short, low-variety or repository-known `SECRET_KEY` (the dev, test and
+  `.env.example` keys are public), a non-PostgreSQL `DATABASE_URL` (the container disk is wiped)
+  and `FLASK_DEBUG` on (Flask copies it into `DEBUG` even under gunicorn) — and lists every
+  problem at once without echoing a value. A wrong `LUYSKA_ENV` on a server is caught by the
+  production-only entry point instead of silently running on a public key. python-dotenv stays
+  out of the production image (`--no-dev`), so no stray `.env` is read there; `.flaskenv` holds
+  only public values, keeps a fresh clone working without any setup (rule 4: `flask --app
+  luyska run` worked before this change) and stops Flask's search of parent folders for another
+  project's `.flaskenv`. `testing` ignores the environment (in-memory SQLite, no tokens) and
+  `tests/conftest.py` pins it before any fixture. Bare `postgres://` / `postgresql://` get the
+  psycopg 3 driver. `PREFERRED_URL_SCHEME` is not set: it has no effect inside a request, so
+  external links will come from a configured `SITE_URL` (LUY-113). Alternatives: default to
+  development (fails open on a server); always require `LUYSKA_ENV` (a fresh clone fails); one
+  config class per environment read at import (env changes in tests would need reloads); read
+  `.env` in `create_app()` (tests and servers would read a developer's file).
