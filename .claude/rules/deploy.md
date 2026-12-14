@@ -41,7 +41,7 @@ share 2,000 free minutes per month, so keep CI lean anyway — and it may go pri
   no scheduled runs.
 - Triggers: `push` to `main` and `pull_request`, with `paths` filters (code, lockfile, the
   files tests read: CLAUDE.md, TASKS.md, CHANGELOG.md, README.md, `.env.example`, `.flaskenv`,
-  `.claude/`, workflows). Pushes that touch only `docs/` skip CI.
+  `docs/brand/`, `.claude/`, workflows). Pushes that touch only `docs/` skip CI.
 - `concurrency` with `cancel-in-progress`, `timeout-minutes: 5`, uv cache on.
 - Run full checks locally before pushing (`/finish-task`); CI is a safety net, not the test loop.
 - Actions pinned to commit SHAs (update via `/update-deps`).

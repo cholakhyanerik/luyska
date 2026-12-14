@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.12 — foundation.** The app starts, answers `GET /healthz` and migrates an empty
+> Status: **0.1.13 — foundation.** The app starts, answers `GET /healthz` and migrates an empty
 > database; no pages yet.
 > Plan: [TASKS.md](TASKS.md).
 
@@ -45,6 +45,7 @@ uv run ruff check .     # lint
 - [CHANGELOG.md](CHANGELOG.md) — release notes
 - [docs/design-system.pdf](docs/design-system.pdf) — design system «Dashboard ’69», mandatory for the site, bot, emails and OG images
 - [docs/decisions.md](docs/decisions.md) — decision log
+- `docs/brand/` — bot avatar (rendered by `scripts/make_bot_avatar.py`)
 - [docs/market.md](docs/market.md) — competitors and sources
 - `docs/` — original project description (Russian, PDF)
 

@@ -86,6 +86,11 @@ paths:
 - Store UTC (`DateTime(timezone=True)`); display in `Asia/Yerevan`.
 - Keep the original announcement text and source URL for every outage.
 
+## Scripts
+- `scripts/` holds dev tools, not app code. A script that needs a library the app does not
+  (Pillow for images) declares it inline (PEP 723 `# /// script`) and runs with
+  `uv run scripts/<name>.py` in an isolated environment, so the project gains no dependency.
+
 ## Windows: rebuilding `.venv`
 When the system Python changes, `uv sync` recreates `.venv`. VS Code's Python/Ruff extensions
 keep `.venv/Scripts/python.exe`, `pythonw.exe` and `ruff.exe` open, so deletion fails with

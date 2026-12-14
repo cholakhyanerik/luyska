@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.13] - 2026-12-14
+
+### Added
+- Bot avatar `docs/brand/bot-avatar.png` (640×640): Ivory «Լ» with the amber «՞» on Asphalt,
+  Google Sans 700, as `docs/design-system.pdf` p. 12 prescribes; uploaded to @luyska_am_bot by
+  the owner (LUY-116).
+- `scripts/make_bot_avatar.py` renders it (PEP 723 inline Pillow, no project dependency); a test
+  guards size, colour mode and background (LUY-116).
+- `.claude/rules/python.md`: scripts with extra libraries declare them inline (LUY-116).
+
+### Changed
+- Bot: group invitations off (D-027) (LUY-046).
+- CI path filters include `docs/brand/`, which the tests read; LUY-035's favicon reuses the
+  avatar mark (LUY-116).
+
 ## [0.1.12] - 2026-12-14
 
 ### Added
