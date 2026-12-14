@@ -70,7 +70,9 @@ def run_migrations_online() -> None:
                 context.run_migrations()
             if sqlite:
                 broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
-                connection.rollback()
+                # Commit, not roll back: with `autocommit=False` (tests) Alembic leaves its
+                # version-table DDL open when no revision ran; in legacy mode this is a no-op.
+                connection.commit()
                 if broken:
                     tables = ", ".join(sorted({row[0] for row in broken}))
                     raise RuntimeError(f"Migration left rows breaking foreign keys in: {tables}")

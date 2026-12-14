@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.10] - 2026-12-14
+
+### Added
+- Shared pytest fixtures in `tests/conftest.py`: `app` (one per run, schema created on in-memory
+  SQLite), `db` (every change of a test rolled back afterwards, commits included; foreign keys
+  stay on; Flask-SQLAlchemy's own session joins the test's transaction through SAVEPOINTs) and
+  `client` (always inside `db`, so route commits are rolled back too) (D-025) (LUY-004).
+- `tests/test_fixtures.py`: isolation, foreign keys, recovery after a failed commit, nested app
+  contexts and engine inspection inside a `db` test; each `db` test takes milliseconds
+  (LUY-004).
+- `.claude/rules/python.md`: how to use the fixtures (LUY-004).
+
+### Changed
+- `tests/test_health.py` uses the shared `client` fixture (LUY-004).
+
+### Fixed
+- `migrations/env.py` rolled back after its foreign-key check, which under `autocommit=False`
+  discarded Alembic's version table when no revision ran; it commits now, a no-op in the dev
+  CLI's mode (LUY-004).
+
 ## [0.1.9] - 2026-12-14
 
 ### Added

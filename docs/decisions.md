@@ -209,3 +209,17 @@ Format: `D-NNN · date · decision` — why; alternatives.
   files are ruff-clean on creation (post-write hooks) and named by time. Alternatives: migrations
   at the repo root (lost from the wheel, cwd-dependent); the template `env.py` as generated (the
   bugs above); an absolute local DB path (machine-specific).
+- **D-025 · 2026-12-14 · Test database fixtures: one session-wide app on in-memory SQLite; per
+  test, the app's engine entry points at one connection holding an outer transaction, and
+  Flask-SQLAlchemy's own session joins it with `join_transaction_mode="create_savepoint"`;
+  only that app opens SQLite with `autocommit=False`; `client` always runs inside `db`.** Why:
+  Flask-SQLAlchemy 3.1's `Session.get_bind` ignores a session-level bind, and a plain
+  replacement session differed from production (thread scope instead of app-context scope, no
+  `first_or_404`, closed by nested app contexts); swapping the engine entry keeps the real
+  session and makes `db.engine` the test's connection, so `sa.inspect(db.engine)` no longer
+  rolls back the test's rows and `db.engine.connect()` fails loudly. In SQLite's legacy mode the
+  outermost SAVEPOINT commits on release; `autocommit=False` (PEP 249, Python 3.12+) makes it
+  nest — scoped to the fixture app so migration tests keep the dev CLI's mode. Route commits
+  in `client`-only tests would otherwise persist for the whole run. Alternatives: a fresh
+  database per test (slower, and the schema must be rebuilt); the documented
+  `isolation_level=None` + `BEGIN` event recipe (two engine listeners for the same effect).

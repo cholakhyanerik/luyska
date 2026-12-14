@@ -8,15 +8,9 @@ import pytest
 from flask.testing import FlaskClient
 
 import luyska.version
-from luyska import create_app
 from luyska.version import UNKNOWN, VERSION, installed_version
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-@pytest.fixture
-def client() -> FlaskClient:
-    return create_app({"TESTING": True}).test_client()
 
 
 def test_healthz_reports_status_and_version(client: FlaskClient) -> None:

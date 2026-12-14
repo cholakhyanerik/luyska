@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-004, LUY-005, LUY-006, LUY-104
+- **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-115
 
@@ -17,8 +17,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-004** `test` `S` — pytest fixtures `app`, `client`, `db` (SQLite in-memory, rollback per test)
-  - Done when: an example DB test runs isolated and fast (< 1 s); a row committed inside a test is gone afterwards, and foreign keys stay on. Notes from the database-setup review (D-024): Flask-SQLAlchemy 3.1's `Session.get_bind` ignores `bind=connection` (point the app's engine entry at the outer connection, session with `join_transaction_mode="create_savepoint"`); SQLite releases the outermost SAVEPOINT as a commit unless the connection runs with `isolation_level=None` plus `BEGIN` on the `begin` event.
 - **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
   - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds); never log `app.config` or environment variables (only the environment name).
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)

@@ -32,6 +32,15 @@ def sqlite_file_app(path: Path) -> Flask:
     return create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{path.as_posix()}"})
 
 
+def test_migration_test_apps_run_sqlite_like_the_dev_cli(tmp_path: Path) -> None:
+    """Only the `db` fixture's app uses `autocommit=False`; migrations are tested in SQLite's
+    legacy transaction mode, the one `flask db upgrade` runs in."""
+    app = sqlite_file_app(tmp_path / "mode.db")
+    with app.app_context(), db.engine.connect() as connection:
+        raw = connection.connection.driver_connection
+        assert raw.autocommit == sqlite3.LEGACY_TRANSACTION_CONTROL
+
+
 def test_extensions_are_bound_to_every_app() -> None:
     app = create_app()
     assert {"sqlalchemy", "migrate"} <= app.extensions.keys()

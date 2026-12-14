@@ -4,17 +4,27 @@
 builds any fixture, so session- and module-scoped fixtures get the testing settings too
 (in-memory SQLite, no real tokens) whatever the shell or `.env` sets. A test that needs another
 environment changes it with `monkeypatch.setenv`, which restores `testing` afterwards.
+
+Fixtures: `app` (one per session, schema created; never change its config — build your own with
+`create_app(overrides)`), `db` (the extension; every change of the test rolled back afterwards,
+commits included), `client` (the app's test client, always inside `db`, so route commits are
+rolled back too), `flask_cli`.
 """
 
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+from flask_sqlalchemy import SQLAlchemy
 
+from luyska import create_app
 from luyska.config import ENV_VAR, OPTIONAL_SETTINGS, Environment
+from luyska.extensions import db as _db
 
 os.environ[ENV_VAR] = Environment.TESTING
 
@@ -22,6 +32,59 @@ os.environ[ENV_VAR] = Environment.TESTING
 APP_ENV_KEYS = frozenset({ENV_VAR, "SECRET_KEY", "DATABASE_URL", *OPTIONAL_SETTINGS})
 
 type FlaskCli = Callable[..., subprocess.CompletedProcess[str]]  # re-declared in tests
+
+
+# PEP 249 transactions for the fixture app only: a SAVEPOINT then nests in the test's outer
+# transaction instead of committing on release. Other test apps keep SQLite's legacy mode, the
+# one `flask db upgrade` runs in.
+NESTED_SAVEPOINTS = {"SQLALCHEMY_ENGINE_OPTIONS": {"connect_args": {"autocommit": False}}}
+
+
+@pytest.fixture(scope="session")
+def app() -> Flask:
+    """One app for the whole run, schema created from the models (migrations have their own
+    tests). In-memory SQLite: StaticPool keeps the one connection, so the schema lives on."""
+    application = create_app(NESTED_SAVEPOINTS)
+    with application.app_context():
+        _db.create_all()
+    return application
+
+
+@pytest.fixture
+def db(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Iterator[SQLAlchemy]:
+    """`db` with every change of the test rolled back afterwards, commits included.
+
+    One connection holds an outer transaction, and the app's engine entry points at it for the
+    test, so Flask-SQLAlchemy's own session (scoped per app context, its query class and
+    helpers intact) runs on that connection and turns `commit()` into releasing a SAVEPOINT.
+    `db.engine` is that connection too: `sa.inspect(db.engine)` works, `db.engine.connect()`
+    fails loudly instead of sharing the in-memory database's only connection behind the test's
+    back. Requests through `client` run in the test's app context (Flask reuses it), so they
+    share this session and also `g` — set per-request values on `g` unconditionally.
+    """
+    with app.app_context():
+        connection = _db.engine.connect()
+        outer = connection.begin()
+        monkeypatch.setitem(_db.engines, None, connection)
+        monkeypatch.setitem(
+            _db.session.session_factory.kw, "join_transaction_mode", "create_savepoint"
+        )
+        try:
+            yield _db
+        finally:
+            try:
+                _db.session.remove()
+            finally:
+                try:
+                    outer.rollback()
+                finally:
+                    connection.close()
+
+
+@pytest.fixture
+def client(app: Flask, db: SQLAlchemy) -> FlaskClient:
+    """Inside `db`: a route that commits must not leave rows for later tests."""
+    return app.test_client()
 
 
 @pytest.fixture

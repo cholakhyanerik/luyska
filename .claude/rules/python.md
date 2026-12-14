@@ -38,8 +38,8 @@ paths:
 
 ## Database and migrations
 - `luyska/extensions.py`: `db` (models subclass `db.Model`, typed `Mapped[...]` columns) and
-  `migrate`; both are bound in `create_app()` after the overrides. Never create a second
-  `SQLAlchemy()` or `MetaData`: the naming convention there names every constraint and index
+  `migrate`; both are bound in `create_app()` after the overrides. App code never creates a
+  second `SQLAlchemy()` or `MetaData`: the naming convention there names every constraint and index
   (index names list all their columns), which Alembic and SQLite batch mode need. Give check
   constraints a `name=`. `Mapped[datetime]` is `DateTime(timezone=True)` (the registry's type
   map; with Flask-SQLAlchemy it must live on the registry, not the class).
@@ -54,6 +54,18 @@ paths:
   Local file: relative `sqlite:///` URLs resolve under `app.instance_path` (`src/instance/`).
 - New revision files pass ruff on creation (post-write hooks in `alembic.ini`) and their names
   sort by time (`YYYYMMDD_HHMM_<rev>_<slug>.py`).
+
+## Tests
+- Fixtures in `tests/conftest.py`: `app` (one per run; never change its config — build your
+  own with `create_app(overrides)`), `db` (every change rolled back after the test, commits
+  included; foreign keys on), `client` (always inside `db`), `flask_cli` (a fresh `flask`
+  process, ~0.5 s: keep few).
+- In a `db` test, `db.engine` is the test's connection: `sa.inspect(db.engine)` works,
+  `db.engine.connect()` raises. Requests through `client` share the test's app context, so `g`
+  carries over between them — set per-request values on `g` unconditionally. Test-only tables
+  use their own `DeclarativeBase`/`MetaData`, never `db.Model` (they would be migration drift).
+- Only the fixture app opens SQLite with `autocommit=False` (SAVEPOINTs nest); other test apps
+  and the dev CLI use the legacy mode. Code touching raw SQLite connections must work in both.
 
 ## Optimised code (rule 3)
 - Compile regexes once at module level. Reuse one `httpx.Client` per job, with timeouts.
