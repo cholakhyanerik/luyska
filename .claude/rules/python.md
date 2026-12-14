@@ -49,3 +49,9 @@ When the system Python changes, `uv sync` recreates `.venv`. VS Code's Python/Ru
 keep `.venv/Scripts/python.exe`, `pythonw.exe` and `ruff.exe` open, so deletion fails with
 "Access is denied". Fix without stopping the editor: move those three files to the session
 scratchpad (a running .exe can be moved, not deleted), `rm -rf .venv`, `uv sync`.
+
+## Windows: no BOM in text files
+Windows PowerShell 5.1 `Set-Content` / `Out-File -Encoding utf8` prepend a UTF-8 BOM, which
+lands in `pyproject.toml` diffs and can break TOML/JSON readers. Edit files with the Edit tool,
+`sed` in Git Bash or Python (`write_text(..., encoding="utf-8")`), never by piping through
+PowerShell.

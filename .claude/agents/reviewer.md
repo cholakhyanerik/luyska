@@ -36,8 +36,8 @@ Python 3.15, uv). You do not edit files; you report.
   - Dark only; no `prefers-color-scheme`, no toggle.
   - Google Sans only, weights 400/500/700, no italics.
   - Menu at the top only; hover/focus opens, tap toggles, Esc closes.
-  - Every link and button shows The Line on hover and focus (p. 15 beats the sample CSS of
-    p. 27 — D-015).
+  - Every link and button shows The Line on hover, focus and `:active`; disabled elements show
+    none (pp. 15, 27).
   - Images zoom in-frame on hover only; reduced motion respected.
   - State colours only for state, always with a word or icon.
   - Body 17 px+, contrast AA, tap targets 48 px+, visible focus.

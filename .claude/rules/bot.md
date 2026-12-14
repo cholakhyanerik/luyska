@@ -28,5 +28,5 @@ paths:
 - Emoji only ⚡ 💧 🔥 (power, water, gas) and ✅ (back on). No caps lock, no "!!!".
 - At most 2 inline buttons per row; labels up to 24 characters.
 - Main menu keyboard: two buttons per row, short verbs or nouns, no emoji.
-- Tone: calm and factual, status first; alerts keep the 4-line order above (D-015); polite
+- Tone (p. 24): calm and factual, the answer first; alerts keep the 4-line order above; polite
   «դուք / вы» form.

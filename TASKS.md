@@ -10,7 +10,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **In progress:** —
 - **Next up:** LUY-002, LUY-003, LUY-004, LUY-007, LUY-005
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-110
+- **Next free ID:** LUY-111
 
 ---
 
@@ -97,7 +97,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-033** `feature` `S` — i18n layer: URL prefixes `/hy` `/ru` `/en`, switcher, `<html lang>`, `hreflang`
   - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build.
 - **LUY-034** `feature` `S` — Design tokens `src/luyska/static/css/tokens.css` + base CSS (dark only — no light theme, no toggle)
-  - Done when: `tokens.css` is page 26 of `docs/design-system.pdf` as is, plus tokens for values p. 27 hard-codes (focus offset, menu slide); base CSS covers page 27 (dark `html`, The Line, focus ring, image zoom, dark map tiles) with The Line as on p. 15 (D-015): the same line on hover, `:focus-visible` and `:active`, 2 px for buttons, menu links and the current page, paragraph links turn solid on focus; contrast meets WCAG AA as in the PDF (p. 8) — a test recomputes the ratios from the token hex values.
+  - Done when: `tokens.css` is page 26 of `docs/design-system.pdf` as is, plus tokens for values p. 27 hard-codes (focus offset, menu slide); base CSS covers page 27 (dark `html`, The Line, focus ring, image zoom, dark map tiles) with The Line as on pp. 15 and 27: the same line on hover, `:focus-visible` and `:active`, 2 px for buttons, menu links and the current page, paragraph links turn solid on focus, no line on disabled elements; contrast meets WCAG AA as in the PDF (p. 8) — a test recomputes the ratios from the token hex values.
 - **LUY-107** `chore` `S` — Self-host Google Sans: woff2 subsets latin, latin-ext, cyrillic, armenian × 400/500/700 + `OFL.txt`
   - Done when: files in `static/fonts/` next to `OFL.txt`; one `@font-face` per file (subset × weight) with `unicode-range` and `font-display: swap`; a size-adjusted fallback face avoids layout shift; only the Armenian 400 file is preloaded; no request to a font CDN; licence checked at the source (else the D-014 fallback, Noto Sans + Noto Sans Armenian).
   - Depends: LUY-034
@@ -166,7 +166,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → user inactive
   - Done when: tests with a fake Telegram API cover throttling, retry and blocked users.
 - **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
-  - Done when: the unsubscribe link disables email for that place only (test); dark template as in `docs/design-system.pdf` p. 23 (600 px, inline styles, one button).
+  - Done when: the unsubscribe link disables email for that place only (test); dark template as in `docs/design-system.pdf` p. 23 (600 px, inline styles, one button); body in the bot order — answer · place · when · kind + source (p. 24, D-017).
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
   - Done when: running a slot twice sends each alert once (test).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)

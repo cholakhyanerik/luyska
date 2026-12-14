@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.3 — foundation.** The app starts; no pages yet. Plan: [TASKS.md](TASKS.md).
+> Status: **0.1.4 — foundation.** The app starts; no pages yet. Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.

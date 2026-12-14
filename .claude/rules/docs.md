@@ -44,3 +44,8 @@ pointers. Details → `.claude/rules/*.md` with mandatory `paths:`. No `@import`
 
 ## docs/decisions.md (rule 12)
 One entry per autonomous decision: `D-NNN · date · decision · why · alternatives`.
+
+## Writing files on Windows
+Edit with the Edit tool, `sed` in Git Bash or Python — never through PowerShell 5.1
+`Set-Content` / `Out-File`, which add a UTF-8 BOM that breaks JSON and TOML readers
+(details: `.claude/rules/python.md`).

@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.4] - 2026-12-14
+
+### Added
+- Decision D-016: design system PDF v1.0.1 resolves the contradictions of D-015; D-015 no
+  longer applies (LUY-110).
+- Decision D-017: emails use the bot order — the p. 23 email sample puts the time before the
+  place, against its own caption and p. 24; LUY-061 and the frontend rules follow D-017 (LUY-110).
+- `.claude/rules/frontend.md`: copy order from p. 24 (answer · place · time · source) (LUY-110).
+- `.claude/rules/python.md` and `docs.md`: avoid the UTF-8 BOM that Windows PowerShell 5.1
+  writes (LUY-110).
+
+### Changed
+- `docs/design-system.pdf` replaced with «Dashboard ’69» v1.0.1 (SHA-256 `817b68ab…fac0b`):
+  The Line on hover, `:focus-visible` and `:active` in the sample CSS (p. 27), copy order as in
+  the bot (p. 24), "only tokens" exceptions in the review checklist (p. 28) (LUY-110).
+- `.claude/rules/frontend.md` points to v1.0.1; The Line per pp. 15 and 27 (2 px for menu,
+  current page and buttons; paragraph links solid on focus; no line on disabled elements);
+  the D-015 override is gone, departures from the PDF are still logged as D-entries (LUY-110).
+- `.claude/rules/bot.md`, the reviewer agent and LUY-034 cite the PDF pages instead of D-015;
+  D-015 is marked superseded by D-016 (LUY-110).
+
 ## [0.1.3] - 2026-12-14
 
 ### Added

@@ -7,13 +7,12 @@ paths:
 
 # Frontend and design (rule 15)
 
-**The design system is `docs/design-system.pdf` — «Dashboard ’69» v1.0.** It is mandatory for the
-site, the bot, emails and OG (share) images. When code and the PDF disagree, the PDF wins. Where
-the PDF contradicts itself, the written rules beat its sample CSS (D-015); every departure from
-the PDF is a D-entry in `docs/decisions.md` until the owner issues a new PDF version. The summary
-below covers daily work; open the PDF for components (pp. 17–18), screens (pp. 19–22), channels
-(p. 23), copy (p. 24), contrast tables (p. 8), `tokens.css` (p. 26) and base CSS (p. 27).
-Bot message format: `.claude/rules/bot.md`.
+**The design system is `docs/design-system.pdf` — «Dashboard ’69» v1.0.1.** It is mandatory for
+the site, the bot, emails and OG (share) images. When code and the PDF disagree, the PDF wins;
+every departure from the PDF is a D-entry in `docs/decisions.md` until the owner issues a new PDF
+version. The summary below covers daily work; open the PDF for components (pp. 17–18), screens
+(pp. 19–22), channels (p. 23), copy (p. 24), contrast tables (p. 8), `tokens.css` (p. 26), base
+CSS (p. 27) and the review checklist (p. 28). Bot message format: `.claude/rules/bot.md`.
 
 ## Design system in short
 - **Dark only:** `color-scheme: dark`, no light theme, no toggle, no `prefers-color-scheme`.
@@ -23,10 +22,11 @@ Bot message format: `.claude/rules/bot.md`.
   header, panel drops from the top (`<details>`). Items with panels are `<button aria-expanded>`
   (JS sets `aria-expanded`; without JS the menu still works). No side drawers, no bottom tab
   bars, no nested flyouts.
-- **The Line:** every link and button draws a line under its text on hover and `:focus-visible`
-  (180 ms, left to right; 2 px menu/buttons, 1 px text links). Links inside running text have a
-  dotted line at rest. No colour-only hover, no lift, no shadows. Touch: the line shows on
-  `:active`. The current menu page keeps its 2 px line.
+- **The Line (pp. 15, 27):** every link and button draws a line under its text on hover,
+  `:focus-visible` and `:active` (touch) — 180 ms, left to right. 2 px for menu links, the current
+  menu page (`aria-current="page"`, always shown) and buttons; 1 px for text links. Links inside
+  running text: dotted line at rest, solid on hover, focus and `:active`. Disabled elements never
+  show it. No colour-only hover, no lift, no shadows.
 - **Images:** zoom inside a fixed frame, `scale(1.06)`, 400 ms, only when the pointer is on the
   image itself, only with `(hover: hover) and (pointer: fine)`. Original image at rest. Never
   zoom logos, icons, avatars, the map, charts or the gauge.
@@ -40,14 +40,16 @@ Bot message format: `.claude/rules/bot.md`.
   fails AA.
 - **Only tokens from `tokens.css`.** Body text 17 px or larger, WCAG AA contrast, tap targets
   48 px or larger. Ranges use an en dash (10:00–17:00), dates dd.mm.yyyy, 24-hour time.
-  Exceptions: media-query breakpoints (CSS cannot use variables there); emails and OG images
+  Exceptions (p. 28): media-query breakpoints (CSS cannot use variables there); emails and OG images
   cannot read CSS variables, so they reuse the token values — never new ones.
+- **Copy (p. 24):** calm and factual; one order everywhere — the answer, then place, then time,
+  then source (as in bot alerts).
 - **Minimal:** hairlines, no gradients (the solid `linear-gradient(currentColor …)` that draws
   The Line is not a gradient), no illustrations. The double stripe at most once per screen.
 - Focus ring: 2 px amber outline, offset 3 px, plus The Line. `prefers-reduced-motion`: no
   zoom, no slide; the line and panels appear instantly.
 - Emails: dark, max width 600 px, `<meta name="color-scheme" content="dark">`, inline styles,
-  one button, same content as the bot alert. OG images: 1200 × 630, dark, generated per page in
+  one button, same content and order as the bot alert (D-017). OG images: 1200 × 630, dark, generated per page in
   the page language.
 
 ## Build

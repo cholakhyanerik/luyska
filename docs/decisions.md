@@ -82,3 +82,21 @@ Format: `D-NNN · date · decision` — why; alternatives.
   carry the same content as the alert. Also: "only tokens" excepts media-query breakpoints, and
   emails / OG images reuse the token values because they cannot read CSS variables.
   Alternatives: copy p. 27 as is (ships the focus bugs); wait for a new PDF (blocks LUY-034).
+  *Superseded by D-016.*
+- **D-016 · 2026-12-14 · Design system PDF v1.0.1 resolves the contradictions of D-015; D-015 no
+  longer applies.** The owner issued v1.0.1 (SHA-256
+  `817b68abc2ebbf7cad86a2cedc5f0f6174ab8620640d7b78c7468d1bc06fac0b`), which fixes the PDF
+  itself: p. 27 draws The Line on hover, `:focus-visible` and `:active` — 2 px for menu links, the
+  current page and buttons, paragraph links solid on focus, no line on disabled elements; p. 24
+  uses the bot order (answer · place · time · source); p. 28 lists the "only tokens" exceptions
+  (media-query breakpoints, emails, OG images). Code and rules now cite the PDF pages directly
+  (LUY-034: pp. 15 and 27). Departures found later are still logged here until the next PDF
+  version (one so far: D-017). Alternative: keep D-015 in force — the PDF itself now fixes the
+  conflicts it covered.
+- **D-017 · 2026-12-14 · Emails use the bot order; the p. 23 email sample (v1.0.1) puts the time
+  before the place, and its own caption ("Same order as the bot") and p. 24 win.** Email body:
+  answer · place · when · kind + source. The sample's overline (day · date), dark 600 px layout,
+  one button and per-place unsubscribe footer stay. Why: one order on every channel (p. 24) —
+  people compare the email with the bot alert; the PDF's caption states the rule, the sample only
+  illustrates it. Alternative: copy the sample as is — two orders across channels. Ends when a PDF
+  version with a matching sample is issued.
