@@ -9,7 +9,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **In progress:** —
 - **Next up:** LUY-005, LUY-006, LUY-104, LUY-008
-- **Owner:** LUY-117, LUY-068, LUY-074, LUY-082, LUY-094
+- **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-118
 
 ---
@@ -146,7 +146,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
   - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22) (the bot is already linked to `luyska.com` through `/setdomain`).
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
-  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`; the domain's SPF, DKIM and DMARC records allow the chosen mail provider (they reject all mail until then, LUY-117).
+  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`; the domain's SPF, DKIM and DMARC records allow the chosen mail provider (until then SPF `-all` and DMARC `reject` refuse all mail from the domain).
   - Depends: LUY-113, LUY-114
 - **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
   - Done when: a place added in the bot shows on the site and vice versa (test).
@@ -182,8 +182,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
   - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
-- **LUY-117** `security` `XS` `owner` — Anti-spoofing DNS for `luyska.com` while it sends no mail
-  - Done when: public DNS shows TXT `@` `v=spf1 -all` and TXT `_dmarc` `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` (Cloudflare dashboard → DNS → Records; Claude verifies).
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`

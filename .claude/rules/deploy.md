@@ -21,7 +21,9 @@ paths:
 - **Database:** managed PostgreSQL reached directly with psycopg (PlanetScale Postgres billed via
   Cloudflare, or Neon). Container disk is wiped on restart — store nothing locally.
 - **Domain:** `luyska.com` on Cloudflare Registrar (D-026; registered 2026-12-14, auto-renew,
-  DNSSEC on): registrar and DNS in one account, no nameserver switch. `.am` is not sold there; `luyska.am` stays optional
+  DNSSEC on): registrar and DNS in one account, no nameserver switch. Until the app sends mail,
+  SPF `v=spf1 -all` and DMARC `p=reject` stop anyone sending as `@luyska.com`; LUY-055 changes
+  them for the mail provider. `.am` is not sold there; `luyska.am` stays optional
   (a later redirect to `.com`, bought at an Armenian registrar).
 - **Analytics:** Cloudflare Web Analytics (cookieless). Errors: Sentry free tier.
 - Secrets via `wrangler secret put`, never in `wrangler.jsonc`.

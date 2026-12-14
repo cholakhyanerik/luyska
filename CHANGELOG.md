@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.15] - 2026-12-14
+
+### Security
+- `luyska.com` refuses forged mail: TXT `v=spf1 -all` and `_dmarc` `v=DMARC1; p=reject; sp=reject;
+  adkim=s; aspf=s`, added by the owner and verified in public DNS (LUY-117).
+
 ## [0.1.14] - 2026-12-14
 
 ### Added
