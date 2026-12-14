@@ -29,9 +29,10 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
 def _register_blueprints(app: Flask) -> None:
     # Imported here, not at module level: blueprints will import models and extensions, which
     # must not run while this package is still initialising (circular import).
+    from luyska.health import bp as health
     from luyska.web import bp as web
 
-    for blueprint in (web,):
+    for blueprint in (health, web):
         app.register_blueprint(blueprint)
 
 

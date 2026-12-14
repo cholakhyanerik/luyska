@@ -27,8 +27,10 @@ paths:
 - **Personal data (RA law on personal data protection):** collect the minimum (no apartment,
   no phone), get consent at subscription, publish a privacy policy, support account deletion,
   keep personal data out of logs and Sentry.
-- **Supply chain:** `uvx pip-audit` during `/update-deps`; GitHub Actions pinned to commit SHAs,
-  `permissions: contents: read`, never `pull_request_target` with PR code checkout.
+- **Supply chain:** `uv audit --frozen --preview-features audit-command` during `/update-deps`
+  (the whole `uv.lock`; never a bare `uvx pip-audit`, which audits only itself — D-022); GitHub
+  Actions pinned to commit SHAs, `permissions: contents: read`, never `pull_request_target` with
+  PR code checkout.
 - **Public repo (D-011):** never check out or run code from someone else's PR, fork or patch
   locally or in a Claude session: `.claude/hooks/*.py` run on every Bash call and `pytest` runs
   `tests/`, all with the owner's SSH key and `gh` token. Review such diffs on GitHub only.

@@ -15,7 +15,7 @@ def test_create_app_applies_config_and_registers_blueprints() -> None:
     app = create_app({"TESTING": True})
     assert isinstance(app, Flask)
     assert app.testing
-    assert "web" in app.blueprints
+    assert {"health", "web"} <= app.blueprints.keys()
 
 
 def test_each_call_builds_an_independent_app() -> None:

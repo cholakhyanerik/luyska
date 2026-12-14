@@ -2,7 +2,8 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.6 — foundation.** The app starts; no pages yet. Plan: [TASKS.md](TASKS.md).
+> Status: **0.1.7 — foundation.** The app starts and answers `GET /healthz`; no pages yet.
+> Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -28,6 +29,7 @@ Per-address alerts about **power, water and gas outages in Armenia** — a websi
 uv sync                 # install from uv.lock
 cp .env.example .env    # local settings
 uv run flask --app luyska run --debug   # local site, http://127.0.0.1:5000
+curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests
 uv run ruff check .     # lint
 ```

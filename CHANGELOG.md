@@ -3,6 +3,36 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.7] - 2026-12-14
+
+### Added
+- `GET /healthz` → `200` JSON `{"status": "ok", "version": …}` with `Cache-Control: no-store`:
+  a liveness check in its own `health` blueprint without a URL prefix, no database or network
+  calls (D-021) (LUY-002).
+- `luyska.version.VERSION`: the package version, read once from its metadata (`0+unknown` when
+  the project is not installed) (LUY-002).
+- Decision D-021 (`/healthz` design, accepted risk of showing the running version) and D-022
+  (dependency audit command) (LUY-002).
+- Constraints for later tasks found in the review: `/healthz` logged at DEBUG only (LUY-005),
+  rate limits keyed on the real client IP with `/healthz` exempt (LUY-037), security headers
+  app-wide and HTTPS at the edge (LUY-043), the real version and a stdlib `HEALTHCHECK` in the
+  image (LUY-065), no Worker answer or cache for `/healthz` (LUY-066), security fixes live within
+  the hour (LUY-071), uptime check on `"status": "ok"` (LUY-072) (LUY-002).
+
+### Changed
+- `.claude/rules/python.md`: the app version comes only from `luyska.version.VERSION`;
+  `/healthz` stays a liveness check (LUY-002).
+
+### Fixed
+- Security: the documented dependency audit (`uvx pip-audit` in `/update-deps`,
+  `.claude/rules/security.md` and the `security-auditor` agent) audited pip-audit's own
+  environment, never the project's packages. It is now `uv audit --frozen` over the whole
+  `uv.lock`, with an export + `pip-audit -r` fallback in the skill; all 44 locked packages are
+  clean (D-022) (LUY-002).
+- `.claude/rules/python.md` and `docs.md` recommended `write_text(..., encoding="utf-8")`, which
+  writes CRLF on Windows; they now require `newline="\n"` and explain that Git Bash's `grep`
+  hides CR bytes (LUY-002).
+
 ## [0.1.6] - 2026-12-14
 
 ### Added

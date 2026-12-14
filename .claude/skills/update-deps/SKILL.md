@@ -16,7 +16,14 @@ description: Update Luyska's toolchain and dependencies (uv, Python packages, Gi
 4. **Read before adapting.** For every MAJOR bump (and any MINOR bump of Flask, SQLAlchemy,
    Flask-SQLAlchemy, pyTelegramBotAPI, httpx), read the upstream changelog / migration guide,
    then adapt the code: deprecations, renamed APIs, new defaults.
-5. **Security.** `uvx pip-audit` — upgrade or replace anything vulnerable.
+5. **Security.** `uv audit --frozen --preview-features audit-command` — checks every package in
+   `uv.lock` (all platforms and groups) against OSV; upgrade or replace anything vulnerable.
+   Never a bare `uvx pip-audit`: it audits its own tool environment, not the project (D-022).
+   If `uv audit` is gone or broken, export the lock and audit that instead:
+   `uv export --frozen --all-groups --no-emit-project --no-hashes --format requirements-txt
+   | sed 's/ *;.*$//' > <scratchpad>/req.txt`, then
+   `uvx pip-audit -r <scratchpad>/req.txt --no-deps --disable-pip` (the `sed` drops platform
+   markers, so Linux-only packages such as gunicorn are checked on Windows too).
 6. **GitHub Actions.** For each action in `.github/workflows/*.yml`:
    `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then
    `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`; update the pinned SHA and the

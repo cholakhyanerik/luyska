@@ -31,12 +31,13 @@ If asked for an area, audit that area across the codebase.
 - **SSRF / fetchers:** scrapers only hit allow-listed hosts, with timeouts and size limits.
 - **Privacy (RA personal data law):** minimum data (street + house, no apartment, no phone),
   consent, account deletion, no personal data in logs or error reports.
-- **Supply chain:** run `uvx pip-audit` (report vulnerable packages); GitHub Actions pinned to
-  commit SHAs with `permissions: contents: read`; no `pull_request_target` with checkout of PR code.
+- **Supply chain:** run `uv audit --frozen --preview-features audit-command` — it checks every package in `uv.lock`, all
+  platforms and groups; a bare `uvx pip-audit` checks only its own tool environment (D-022).
+  GitHub Actions pinned to commit SHAs with `permissions: contents: read`; no `pull_request_target` with checkout of PR code.
 - **Deployment:** Cloudflare secrets via `wrangler secret`, never in `wrangler` config files;
   the cron endpoint requires a secret; containers run as non-root.
 
 ## Report
 
 Findings ranked by severity (critical / high / medium / low). For each: `file:line`, the weakness,
-how an attacker would exploit it, and the fix. Finish with the `pip-audit` result.
+how an attacker would exploit it, and the fix. Finish with the `uv audit` result.

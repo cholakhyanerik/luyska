@@ -148,3 +148,26 @@ Format: `D-NNN · date · decision` — why; alternatives.
   states the precedence that D-015, D-017 and D-019 had to settle case by case, so this log keeps
   only real departures. Alternative: keep one entry per mockup/rule difference — noise that each
   new PDF version would retire again.
+- **D-021 · 2026-12-14 · `/healthz` is a liveness check in its own blueprint without a URL
+  prefix; it touches no database or network, sends `Cache-Control: no-store`, and reports the
+  version from package metadata (`0+unknown` if the project is not installed).** Why: the
+  container healthcheck, the Worker and the uptime monitor (LUY-065, LUY-066, LUY-072) need a
+  stable, cheap path that the site's language prefixes (LUY-033) never move; a database ping
+  would make the platform restart a healthy process whenever Postgres hiccups; an edge-cached
+  answer would hide a dead container; the fallback keeps the check answering when run from a
+  bare source tree, and LUY-065 asserts the real version in the image. Accepted risk: the
+  version is public anyway (D-011), but `/healthz` shows which one is *running*, so a pushed
+  security fix is visible before it is live — LUY-071 keeps that gap under an hour; no caller
+  needs the version, so drop it from the body if the gap cannot be kept short. Alternatives: a route on the `web` blueprint (moves with the
+  language prefixes); a readiness check with a DB ping — add a separate `/readyz` if a caller
+  ever needs one.
+- **D-022 · 2026-12-14 · Dependency audit = `uv audit --frozen --preview-features audit-command`;
+  never a bare `uvx pip-audit`.** The security audit of LUY-002 found that the documented
+  `uvx pip-audit` audits pip-audit's own tool environment (28 packages, none of Flask, psycopg
+  or pyTelegramBotAPI), so it never checked the project. `uv audit` (uv 0.13) reads `uv.lock`
+  and checks all 44 locked packages on every platform at once (Windows-only colorama and
+  non-Windows gunicorn alike) against OSV, with no export step. It is marked experimental;
+  the `/update-deps` skill keeps a fallback: `uv export` → strip platform markers →
+  `uvx pip-audit -r … --no-deps --disable-pip`, which gave the same result (0 vulnerabilities,
+  44 packages). Alternatives: only the export pipeline (more steps, two tools); `pip-audit
+  --path .venv/…` (Windows venv, misses gunicorn).

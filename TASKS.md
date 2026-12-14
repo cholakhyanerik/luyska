@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-002, LUY-003, LUY-004, LUY-007, LUY-005
+- **Next up:** LUY-003, LUY-004, LUY-007, LUY-005, LUY-006
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-113
 
@@ -17,14 +17,12 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-002** `feature` `XS` — `GET /healthz` → `200` JSON `{status, version}`
-  - Done when: test passes; version comes from `importlib.metadata`.
 - **LUY-003** `chore` `S` — `config.py`: Dev / Test / Prod settings from env vars
   - Done when: prod refuses to start without `SECRET_KEY` / `DATABASE_URL`; local `.env` is read; tests cover each config.
 - **LUY-004** `test` `S` — pytest fixtures `app`, `client`, `db` (SQLite in-memory, rollback per test)
   - Done when: an example DB test runs isolated and fast (< 1 s).
 - **LUY-005** `chore` `XS` — Logging to stdout, level from `LOG_LEVEL`, no personal data
-  - Done when: request log line has method, path, status, duration; no emails or Telegram ids.
+  - Done when: request log line has method, path, status, duration; no emails or Telegram ids; `/healthz` requests log at DEBUG only (healthchecks poll it every few seconds).
 - **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
   - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
 - **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
@@ -109,7 +107,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-036** `feature` `S` — Home page: hero "Power at your address" + address form that works without JS
   - Done when: submitting the form without JS reaches the result page (test); the form's «Ստուգել» is the only primary button on the page and the hero address field is 64 px (`docs/design-system.pdf` pp. 13, 17).
 - **LUY-037** `feature` `S` — Street autocomplete (vanilla JS, debounce) on `GET /api/streets?q=` (rate-limited)
-  - Done when: API returns ≤ 10 ranked matches in < 50 ms; excess requests get 429.
+  - Done when: API returns ≤ 10 ranked matches in < 50 ms; excess requests get 429; limits key on the real client IP (the Worker overwrites `X-Forwarded-For` with `CF-Connecting-IP`, the app uses `ProxyFix`), and `/healthz` is exempt.
 - **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
   - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones; on phones Follow sits in the bottom action bar as a 56 px primary with the short label `place.follow_short` (pp. 21, 24); Report joins the bar with LUY-084.
 - **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)
@@ -124,7 +122,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: dark image with wordmark, overline (place · date), status, time, stripe and domain in the page language; colours are the token values; cached until the data changes; test checks size, language and cache hit.
   - Depends: LUY-038, LUY-039, LUY-042, LUY-107
 - **LUY-043** `security` `S` — Security headers (CSP, HSTS, nosniff, referrer, frame-ancestors) + CSRF
-  - Done when: tests assert headers; POST without token → 400.
+  - Done when: tests assert headers, `/healthz` included (set app-wide, not per blueprint); POST without token → 400; HTTPS is enforced at the Cloudflare edge, not by an in-app redirect (the container healthcheck uses plain HTTP).
 - **LUY-044** `feature` `XS` — 404 / 500 pages in three languages
   - Done when: tests hit an unknown URL and a forced error in each language.
 - **LUY-045** `test` `S` — Accessibility + Lighthouse pass on home and street pages
@@ -177,9 +175,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.8.0 — Cloudflare deploy and closed beta
 
 - **LUY-065** `ops` `S` — Dockerfile (python:3.15-slim, uv, gunicorn, non-root, healthcheck) + `.dockerignore`
-  - Done when: image < 200 MB; `docker run` serves `/healthz`; `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`.
+  - Done when: image < 200 MB; `docker run` serves `/healthz` with the real version (not `0+unknown`, which means the project was not installed); `.dockerignore` excludes `.env*`, `.venv`, `instance/`, `*.db`; `HEALTHCHECK` uses the Python stdlib (no curl in the image); debug is off.
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
-  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally.
+  - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself.
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
   - Done when: crons defined in config; endpoint rejects calls without the secret (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
@@ -191,9 +189,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-105** `ops` `XS` `owner` — Reserve the GitHub organisation `luyska-am` (named in the public spec)
   - Done when: the organisation exists and the owner controls it; moving the repo there is optional (update CLAUDE.md, D-001).
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
-  - Done when: decision recorded; one command deploys; README documents it.
+  - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`
-  - Done when: a test error reaches Sentry without personal data; analytics shows visits.
+  - Done when: a test error reaches Sentry without personal data; analytics shows visits; the uptime check requires 200 and `"status": "ok"`; `/healthz` is left out of Sentry traces.
 - **LUY-073** `ops` `S` — Database backups (provider PITR or nightly dump to R2) + restore test
   - Done when: a restore into a scratch DB succeeds and is documented.
 - **LUY-074** `ops` `XS` `owner` — Closed beta: invite 50 people
@@ -261,7 +259,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: one test covers the full path for power, water and gas.
 - **LUY-098** `test` `S` — Load test: 2 000 users per notification slot
   - Done when: a slot completes in < 2 min; cached page TTFB < 300 ms.
-- **LUY-099** `security` `S` — Full audit (`security-auditor` agent) + clean `pip-audit`
+- **LUY-099** `security` `S` — Full audit (`security-auditor` agent) + clean `uv audit`
   - Done when: no open critical or high findings.
 - **LUY-100** `docs` `S` — Help / FAQ page in hy/ru/en
   - Done when: page live and linked from the footer and the bot menu.

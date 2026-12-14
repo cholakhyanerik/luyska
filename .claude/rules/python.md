@@ -22,6 +22,9 @@ paths:
 - New blueprint: import it inside `_register_blueprints()` and add it to the tuple there.
   Blueprint, model and service modules import from submodules, never from the `luyska` package
   itself (circular import while `luyska/__init__.py` is still loading).
+- The app version is `luyska.version.VERSION` (package metadata, read once at import);
+  never parse `pyproject.toml` at runtime. `/healthz` (blueprint `health`, no URL prefix)
+  stays a liveness check: no database or network calls (D-021).
 - CLI commands are Flask CLI commands (`flask --app luyska <cmd>`); the `luyska` console
   script only prints a pointer (D-013).
 
@@ -50,8 +53,10 @@ keep `.venv/Scripts/python.exe`, `pythonw.exe` and `ruff.exe` open, so deletion 
 "Access is denied". Fix without stopping the editor: move those three files to the session
 scratchpad (a running .exe can be moved, not deleted), `rm -rf .venv`, `uv sync`.
 
-## Windows: no BOM in text files
+## Windows: no BOM, no CRLF in text files
 Windows PowerShell 5.1 `Set-Content` / `Out-File -Encoding utf8` prepend a UTF-8 BOM, which
 lands in `pyproject.toml` diffs and can break TOML/JSON readers. Edit files with the Edit tool,
-`sed` in Git Bash or Python (`write_text(..., encoding="utf-8")`), never by piping through
-PowerShell.
+`sed` in Git Bash or Python, never by piping through PowerShell. Python on Windows writes CRLF
+unless told otherwise: always `write_text(..., encoding="utf-8", newline="\n")` (the repo is
+LF, `.gitattributes`). Check with `tr -cd '\r' < file | wc -c`, not `grep $'\r'`: Git Bash's
+grep drops the CR and reports a CRLF file as clean.
