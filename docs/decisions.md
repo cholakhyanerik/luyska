@@ -99,4 +99,28 @@ Format: `D-NNN · date · decision` — why; alternatives.
   one button and per-place unsubscribe footer stay. Why: one order on every channel (p. 24) —
   people compare the email with the bot alert; the PDF's caption states the rule, the sample only
   illustrates it. Alternative: copy the sample as is — two orders across channels. Ends when a PDF
-  version with a matching sample is issued.
+  version with a matching sample is issued. *Superseded by D-018.*
+- **D-018 · 2026-12-14 · Design system PDF v1.0.2 resolves D-017 and six more inconsistencies;
+  D-017 no longer applies.** The owner issued v1.0.2 (SHA-256
+  `4a9493c5f29299e7b4b381d62dd60bb2bc2ec28b63c4c8069213ade0fa9b87e4`; p. 2 lists six of the
+  changes, the «ՀԷՑ» chip removal shows only on p. 20 itself):
+  (1) p. 23 — the email sample uses the bot order (answer · place · time · kind + source), which
+  ends D-017; (2) p. 24 — that order is binding for alerts (bot and email), not for every text;
+  pages lead with the answer; (3) pp. 13, 20 — one primary button per screen; the header's
+  «Ստուգել հասցեն» is a secondary (outline) button, optional, absent on the home page; (4) p. 20
+  — the «ՀԷՑ» chip is gone, so the Restored chip style means only a state (the source stays
+  text); (5) p. 21 — the phone gauge is 220 px; (6) p. 10 — uppercase only for short labels of at
+  most four words (was three); (7) p. 12 — the wordmark's minimum is a 16 px font size (was
+  "15 px tall"). Why: the PDF wins over code (rule 15), so the repo follows each new version at
+  once; rules, the reviewer agent and tasks (LUY-035, LUY-036, LUY-038, LUY-061) now cite the PDF
+  pages directly; one departure stays open (D-019). Alternative: keep D-017 as a standing
+  override — the PDF itself now says the same, two sources would only drift.
+- **D-019 · 2026-12-14 · No «Ստուգել հասցեն» header button on the home page, although the
+  v1.0.2 menu samples show one.** The p. 13 desktop sample (`luyska.am/hy`, home hero) and the
+  p. 14 phone menu panel over the home screen end the header with «ՍՏՈՒԳԵԼ ՀԱՍՑԵՆ»; the p. 13
+  text ("pages other than home may add a secondary «Ստուգել հասցեն» button") and p. 19 ("No CTA
+  here: the hero field is the CTA") say the home page has none. The written rule wins: one
+  primary action per screen, and on home that is the address form (LUY-035, LUY-036, LUY-108).
+  Why: the samples only illustrate the menu, the text states the rule, and the v1.0.2 change log
+  (p. 2) names exactly this rule. Alternative: copy the samples — two "check address" actions on
+  one screen. Ends when a PDF version with matching samples is issued.

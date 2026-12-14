@@ -7,7 +7,7 @@ paths:
 
 # Frontend and design (rule 15)
 
-**The design system is `docs/design-system.pdf` — «Dashboard ’69» v1.0.1.** It is mandatory for
+**The design system is `docs/design-system.pdf` — «Dashboard ’69» v1.0.2.** It is mandatory for
 the site, the bot, emails and OG (share) images. When code and the PDF disagree, the PDF wins;
 every departure from the PDF is a D-entry in `docs/decisions.md` until the owner issues a new PDF
 version. The summary below covers daily work; open the PDF for components (pp. 17–18), screens
@@ -34,23 +34,32 @@ CSS (p. 27) and the review checklist (p. 28). Bot message format: `.claude/rules
   armenian) with `OFL.txt`. No italics, no second font. Times use `tabular-nums`. Google Sans
   has no Armenian ․ (U+2024): write abbreviations with a period (պող., փ.).
 - **Colour means state:** amber `#F0B340` = planned + focus ring, red `#F0634B` = emergency,
-  green `#8CBF7B` = all clear. Never decoration, always paired with a word or icon. Primary
-  button: ivory fill, dark text. Amber is never a button fill; red marks only the "I have no
-  power" button and destructive actions; red fills carry dark (Asphalt) text — ivory on red
-  fails AA.
+  green `#8CBF7B` = all clear. Never decoration, always paired with a word or icon. Amber is
+  never a button fill; red marks only the "I have no power" button and destructive actions; red
+  fills carry dark (Asphalt) text — ivory on red fails AA.
+- **One primary button per screen (pp. 13, 17, 20):** the main action (Check, Follow) — ivory
+  fill, Asphalt label. Alternatives are secondary (Control border, ivory label) or text buttons.
+  The header's «Ստուգել հասցեն» is secondary (outline) and optional; the home page has none —
+  its primary is the address form's «Ստուգել» (p. 19; the pp. 13–14 samples that show it: D-019).
+- **Chips show state only (pp. 17, 20):** planned, emergency, no outage, possibly yours,
+  restored. The source is text («Աղբյուր՝ ena.am»), never a chip.
+- **UPPERCASE (p. 10)** only for overlines, menu items, buttons and chips — short labels of at
+  most four words. Headings in sentence case; no full stops in headings and buttons.
+- **Brand marks (pp. 12, 21):** wordmark «ԼՈՒՅՍ ԿԱ՞» at a font size of 16 px or more. The 24-hour
+  gauge only on a single address result and share images, 220 px on phones; lists use the ruler.
 - **Only tokens from `tokens.css`.** Body text 17 px or larger, WCAG AA contrast, tap targets
   48 px or larger. Ranges use an en dash (10:00–17:00), dates dd.mm.yyyy, 24-hour time.
   Exceptions (p. 28): media-query breakpoints (CSS cannot use variables there); emails and OG images
   cannot read CSS variables, so they reuse the token values — never new ones.
-- **Copy (p. 24):** calm and factual; one order everywhere — the answer, then place, then time,
-  then source (as in bot alerts).
+- **Copy (p. 24):** calm and factual. Alerts (bot and email) always use one order — the answer,
+  then place, then time, then kind + source (p. 23); pages lead with the answer too.
 - **Minimal:** hairlines, no gradients (the solid `linear-gradient(currentColor …)` that draws
   The Line is not a gradient), no illustrations. The double stripe at most once per screen.
 - Focus ring: 2 px amber outline, offset 3 px, plus The Line. `prefers-reduced-motion`: no
   zoom, no slide; the line and panels appear instantly.
-- Emails: dark, max width 600 px, `<meta name="color-scheme" content="dark">`, inline styles,
-  one button, same content and order as the bot alert (D-017). OG images: 1200 × 630, dark, generated per page in
-  the page language.
+- Emails (p. 23): dark, max width 600 px, `<meta name="color-scheme" content="dark">`, inline
+  styles, body in the bot order as the p. 23 email sample shows, one button, unsubscribe per
+  place. OG images: 1200 × 630, dark, generated per page in the page language.
 
 ## Build
 - No frameworks, no bundlers: Jinja server-side rendering, plain HTML, CSS and ES modules in

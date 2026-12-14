@@ -10,7 +10,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **In progress:** —
 - **Next up:** LUY-002, LUY-003, LUY-004, LUY-007, LUY-005
 - **Owner:** LUY-046, LUY-070, LUY-105 (urgent: the names are public, claim them first), LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-111
+- **Next free ID:** LUY-112
 
 ---
 
@@ -102,16 +102,16 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: files in `static/fonts/` next to `OFL.txt`; one `@font-face` per file (subset × weight) with `unicode-range` and `font-display: swap`; a size-adjusted fallback face avoids layout shift; only the Armenian 400 file is preloaded; no request to a font CDN; licence checked at the source (else the D-014 fallback, Noto Sans + Noto Sans Armenian).
   - Depends: LUY-034
 - **LUY-035** `feature` `S` — Base layout: header (wordmark «ԼՈՒՅՍ ԿԱ՞», language switch), footer (sources, privacy, contact, reference-only disclaimer)
-  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; snapshot test of key elements.
+  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; wordmark font size ≥ 16 px (p. 12); the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); snapshot test of key elements.
 - **LUY-108** `feature` `S` — Top menu (`docs/design-system.pdf` pp. 13–14): hover panels on desktop, «ՄԵՆՅՈՒ» `<details>` panel on phones
-  - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`.
+  - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`; no «Ստուգել հասցեն» in the header or menu panel on the home page — the p. 13 text and p. 19 win over the pp. 13–14 samples (D-019).
   - Depends: LUY-035
 - **LUY-036** `feature` `S` — Home page: hero "Power at your address" + address form that works without JS
-  - Done when: submitting the form without JS reaches the result page (test).
+  - Done when: submitting the form without JS reaches the result page (test); the form's «Ստուգել» is the only primary button on the page (`docs/design-system.pdf` pp. 13, 17).
 - **LUY-037** `feature` `S` — Street autocomplete (vanilla JS, debounce) on `GET /api/streets?q=` (rate-limited)
   - Done when: API returns ≤ 10 ranked matches in < 50 ms; excess requests get 429.
 - **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
-  - Done when: fixture-backed test shows the right outages for a house inside and outside a range.
+  - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones.
 - **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)
   - Done when: every street has a page per language with canonical + `hreflang`.
 - **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
@@ -166,7 +166,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → user inactive
   - Done when: tests with a fake Telegram API cover throttling, retry and blocked users.
 - **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
-  - Done when: the unsubscribe link disables email for that place only (test); dark template as in `docs/design-system.pdf` p. 23 (600 px, inline styles, one button); body in the bot order — answer · place · when · kind + source (p. 24, D-017).
+  - Done when: the unsubscribe link disables email for that place only (test); template and body as the email sample on `docs/design-system.pdf` p. 23 — dark, 600 px, inline styles, bot order (answer · place · time · kind + source), one button, unsubscribe per place.
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
   - Done when: running a slot twice sends each alert once (test).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)

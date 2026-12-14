@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.5] - 2026-12-14
+
+### Added
+- Decision D-018: design system PDF v1.0.2 resolves D-017 and six more inconsistencies; D-017
+  is marked superseded (LUY-111).
+- Decision D-019: no «Ստուգել հասցեն» header button on the home page — the p. 13 text and p. 19
+  win over the pp. 13–14 menu samples that still show it; LUY-108 follows D-019 (LUY-111).
+- `.claude/rules/frontend.md`: one primary button per screen (header «Ստուգել հասցեն» secondary,
+  none on home), chips for state only, uppercase for labels of up to four words, wordmark
+  ≥ 16 px, 220 px phone gauge (LUY-111).
+- Reviewer agent: checks for one primary button, state-only chips and short caps labels;
+  emails follow the bot format (LUY-111).
+
+### Changed
+- `docs/design-system.pdf` replaced with «Dashboard ’69» v1.0.2 (SHA-256 `4a9493c5…fa9b87e4`):
+  email sample in bot order (p. 23), alert order scoped to bot and email (p. 24), secondary
+  header button (pp. 13, 20), no «ՀԷՑ» chip (p. 20), 220 px phone gauge (p. 21), caps up to
+  four words (p. 10), wordmark minimum 16 px (p. 12) (LUY-111).
+- `.claude/rules/frontend.md` points to v1.0.2; the copy order applies to alerts (bot and
+  email), pages lead with the answer (LUY-111).
+- `.claude/rules/bot.md`: emails use the alert order of the p. 23 sample (LUY-111).
+- LUY-061 cites the p. 23 email sample instead of D-017; LUY-035, LUY-036, LUY-038 and LUY-108
+  gain the header, primary-button, chip and gauge criteria of v1.0.2 (LUY-111).
+
+### Fixed
+- README status line showed 0.1.4 after the 0.1.4 → 0.1.5 bump (LUY-111).
+
 ## [0.1.4] - 2026-12-14
 
 ### Added

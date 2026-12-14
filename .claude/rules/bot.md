@@ -30,3 +30,4 @@ paths:
 - Main menu keyboard: two buttons per row, short verbs or nouns, no emoji.
 - Tone (p. 24): calm and factual, the answer first; alerts keep the 4-line order above; polite
   «դուք / вы» form.
+- Emails use the same order (the p. 23 email sample); one button, unsubscribe per place.

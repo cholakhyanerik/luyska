@@ -44,8 +44,11 @@ Python 3.15, uv). You do not edit files; you report.
   - Times tabular, ranges with –, dates dd.mm.yyyy, «կա՞» mark placed right.
   - Every string in hy, ru, en; source and "updated" shown.
   - Address check and follow work without JS; no layout shift.
-  - Bot alerts follow the format in `.claude/rules/bot.md` (answer · place · when · kind +
-    source; emoji only ⚡ 💧 🔥 ✅; ≤ 2 inline buttons per row).
+  - One primary button per screen; the header's «Ստուգել հասցեն» is secondary and absent on
+    the home page (pp. 13, 19, 20; D-019). Chips show state only. Uppercase only for overlines,
+    menu items, buttons and chips, at most four words; headings in sentence case (p. 10).
+  - Bot alerts and emails follow the format in `.claude/rules/bot.md` (answer · place · when ·
+    kind + source; emoji only ⚡ 💧 🔥 ✅; ≤ 2 inline buttons per row) — p. 23.
 - **Security basics (rule 9):** secrets in code, raw SQL with string formatting, `|safe` on user
   data, missing CSRF or webhook-secret checks. Flag for the `security-auditor` agent when the
   change touches auth, input handling, fetchers or deployment.
