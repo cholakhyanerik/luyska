@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Domain plan: `luyska.com` on Cloudflare Registrar instead of `luyska.am` (owner's decision,
+  D-026); LUY-070 and `.claude/rules/deploy.md` updated (LUY-070).
+
 ## [0.1.10] - 2026-12-14
 
 ### Added

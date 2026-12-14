@@ -20,8 +20,9 @@ paths:
   (`0 15 * * *` and `0 3 * * *` UTC). No in-process schedulers.
 - **Database:** managed PostgreSQL reached directly with psycopg (PlanetScale Postgres billed via
   Cloudflare, or Neon). Container disk is wiped on restart — store nothing locally.
-- **Domain:** `.am` is not sold by Cloudflare Registrar. Buy `luyska.am` at an Armenian registrar
-  (`owner` task), then move DNS to Cloudflare (disable DNSSEC there, switch nameservers).
+- **Domain:** `luyska.com` on Cloudflare Registrar (D-026, `owner` task LUY-070): registrar and
+  DNS in one account, no nameserver switch. `.am` is not sold there; `luyska.am` stays optional
+  (a later redirect to `.com`, bought at an Armenian registrar).
 - **Analytics:** Cloudflare Web Analytics (cookieless). Errors: Sentry free tier.
 - Secrets via `wrangler secret put`, never in `wrangler.jsonc`.
 - Rejected for now: Python Workers + D1 (Python 3.14 only, no psycopg/C extensions, 128 MB

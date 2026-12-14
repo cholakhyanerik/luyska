@@ -223,3 +223,11 @@ Format: `D-NNN · date · decision` — why; alternatives.
   in `client`-only tests would otherwise persist for the whole run. Alternatives: a fresh
   database per test (slower, and the schema must be rebuilt); the documented
   `isolation_level=None` + `BEGIN` event recipe (two engine listeners for the same effect).
+- **D-026 · 2026-12-14 · Domain `luyska.com` on Cloudflare Registrar instead of `luyska.am`.** The
+  owner's decision. Registrar, DNS and hosting stay in one Cloudflare account at cost price, with
+  no Armenian registrar, nameserver switch or DNSSEC hand-over. `luyska.com`, `.net` and `.org`
+  were unregistered on 2026-12-14 (RDAP 404). Supersedes the domain part of D-007. Trade-off:
+  `.am` signals a local service; the site still speaks Armenian first. Mockups in the design
+  system show `luyska.am` — sample data, not a rule (D-020), so code uses the configured domain.
+  Alternatives: `luyska.am` (the original plan; can still be added later as a redirect); both
+  at once (more cost and renewals before there are users).

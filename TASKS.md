@@ -184,8 +184,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
   - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
-- **LUY-070** `ops` `XS` `owner` — Buy `luyska.am` at an Armenian registrar; switch nameservers to Cloudflare
-  - Done when: the zone is active on Cloudflare with TLS.
+- **LUY-070** `ops` `XS` `owner` — Buy `luyska.com` on Cloudflare Registrar (D-026)
+  - Done when: the domain is registered with auto-renew on; the zone is active on Cloudflare with TLS.
 - **LUY-105** `ops` `XS` `owner` — Reserve the GitHub organisation `luyska-am` (named in the public spec)
   - Done when: the organisation exists and the owner controls it; moving the repo there is optional (update CLAUDE.md, D-001).
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
