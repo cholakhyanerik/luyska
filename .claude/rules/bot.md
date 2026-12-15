@@ -15,7 +15,9 @@ paths:
 - Commands are a public contract: `/start`, `/places`, `/today`, `/check <address>`. Keep them
   backward compatible (rule 4).
 - Sending: ≤ 30 messages/s globally, ≤ 1/s per chat; on 429 wait `retry_after`; on 403 (user
-  blocked the bot) mark the user inactive.
+  blocked the bot) mark the user's Telegram as blocked — never `User.active`, the account-wide
+  switch, or their email alerts stop too (D-034); `/start` clears the mark. A 400 is not a block.
+- User text (place labels, houses) is stored raw: escape it for the message's parse mode.
 - Language per user (hy/ru/en); all texts through the i18n layer.
 - Minimal personal data: Telegram id, language, places (street + house, never apartment).
 - The bot cannot be registered from code: creating it in @BotFather is an `owner` task. Develop

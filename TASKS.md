@@ -8,9 +8,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-010, LUY-011, LUY-120, LUY-013
+- **Next up:** LUY-011, LUY-120, LUY-013, LUY-014
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-121
+- **Next free ID:** LUY-122
 
 ---
 
@@ -19,12 +19,10 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ### Data model
 Each model task ships its own migration; `test_every_migration_reverts_exactly_what_it_applied`
 and `flask db check` cover it (D-032).
-- **LUY-010** `feature` `S` — Models `User` and `Place`
-  - Done when: user has `telegram_id`, email, language, plan, active flag; place has label, level (city/district/street/house), house, utilities, evening/morning flags.
-- **LUY-011** `feature` `XS` — Models `Notification` (unique user+place+outage+channel), `Report`, `Complaint`, `UnparsedLine`
-  - Done when: uniqueness enforced by a DB constraint; tests pass.
+- **LUY-011** `feature` `XS` — Models `Notification` (unique place+outage+channel+slot), `Report`, `Complaint`, `UnparsedLine`
+  - Done when: uniqueness enforced by a DB constraint, with the slot in the key (evening, morning, instant, back on: the evening and morning alerts of one outage are two rows); every foreign key to `user_account` and `place` cascades on delete, or sets NULL on a row that keeps no personal data (`test_every_reference_to_a_user_goes_when_the_user_goes`); tests pass.
 - **LUY-120** `test` `S` — Run the migration and model tests on a real PostgreSQL
-  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address and outage model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
+  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address, outage and user model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
 
 ## 0.3.0 — Address directory (Yerevan)
 
@@ -121,9 +119,10 @@ and `flask db check` cover it (D-032).
 - **LUY-047** `feature` `S` — `/telegram/webhook` with secret-token check + `flask set-webhook` CLI
   - Done when: wrong or missing secret → 403 (test); with the bot module imported, `TeleBot` records are printed once, masked (`remove_library_handlers`, D-028; test); update bodies and message texts are never logged.
 - **LUY-048** `feature` `S` — `/start`: language choice (hy/ru/en) → main menu; user upserted
-  - Done when: handler tests for new and returning users in each language; `/start` asks for the language outright (Telegram has no Armenian interface, so `language_code` is rarely `hy`); the profile texts of `scripts/set_bot_profile.py` move into the i18n catalogue.
+  - Done when: handler tests for new and returning users in each language; `/start` asks for the language outright (Telegram has no Armenian interface, so `language_code` is rarely `hy`); the profile texts of `scripts/set_bot_profile.py` move into the i18n catalogue; a returning `/start` clears the user's Telegram-blocked mark (LUY-060).
 - **LUY-049** `feature` `M` — Add-place dialog: city → district → street (prefix search) → house / whole street → utilities → time
-  - Done when: dialog state stored in DB (survives restarts); handler tests for each step.
+  - Done when: dialog state stored in DB (survives restarts); handler tests for each step; one add-place service, shared with the site (LUY-056), refuses a street or district outside the place's city, an exact duplicate of a place the user follows, and a house LUY-020's parser cannot read (it offers the whole street instead).
+  - Depends: LUY-020
 - **LUY-050** `feature` `S` — Location share → nearest street via Nominatim reverse geocoding (≤ 1 req/s, cached)
   - Done when: mocked Nominatim test resolves a point to the right street; cache hit skips the request.
 - **LUY-051** `feature` `S` — `/places`: list, rename, edit, delete
@@ -131,27 +130,27 @@ and `flask db check` cover it (D-032).
 - **LUY-052** `feature` `S` — `/today` and `/check <address>`
   - Done when: fixture-backed tests return outages for a saved place and a one-off address.
 - **LUY-053** `feature` `XS` — Free limit of 3 places with a clear message
-  - Done when: the fourth place is refused in bot and site (tests).
+  - Done when: the fourth place is refused in bot and site (tests); the count and the insert run under a lock on the user row (`with_for_update()`), so the bot and the site cannot race to a fourth place.
 - **LUY-054** `security` `S` — Site login with the Telegram Login Widget (hash + `auth_date` check)
   - Done when: tampered hash or stale `auth_date` → rejected (tests); sign-in «Մուտք» shows in every desktop header and at the end of the phone menu panel (`docs/design-system.pdf` pp. 13–14, 22) (the bot is already linked to `luyska.com` through `/setdomain`).
 - **LUY-055** `security` `S` — Site login by email magic link (signed, 15 min, single use) + SMTP sender
-  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`; the domain's SPF, DKIM and DMARC records allow the chosen mail provider (until then SPF `-all` and DMARC `reject` refuse all mail from the domain).
+  - Done when: expired and reused links are rejected (tests); SMTP mocked; links built from `SITE_URL`, never from `Host`; the domain's SPF, DKIM and DMARC records allow the chosen mail provider (until then SPF `-all` and DMARC `reject` refuse all mail from the domain); `User.email` is written only when a link is clicked (the signed payload carries `normalize_email`'s form, plus the account id when linking) and mail goes to the stored address, never the typed text (D-034); a link request gets the same answer whether the address has an account or not (tests).
   - Depends: LUY-113, LUY-114
 - **LUY-056** `feature` `S` — "My places" page; one account across site and bot (link Telegram + email)
-  - Done when: a place added in the bot shows on the site and vice versa (test).
+  - Done when: a place added in the bot shows on the site and vice versa (test); linking an email that another account holds is refused (test); place queries filter by the signed-in user (`Place.user_id`), never `db.session.get(Place, id)` alone (test with a second user).
 - **LUY-057** `feature` `S` — Delete account and all data (site button + bot command)
-  - Done when: after deletion no rows reference the user (test).
+  - Done when: after deletion no rows reference the user (test); a session of the deleted account stops working (test).
 
 ## 0.7.0 — Notifications
 
 - **LUY-058** `feature` `M` — Matching service: `OutageTarget` ↔ `Place` at house / street / district / city level
-  - Done when: partial matches are flagged "possibly your address", and so are house texts with a letter or slash («30Ա» stored as 30–30 also matches 30 and 30Բ); table-driven tests.
+  - Done when: partial matches are flagged "possibly your address", and so are house texts with a letter or slash («30Ա» stored as 30–30 also matches 30 and 30Բ); a place's house is parsed by LUY-020's parser and compared in Python after the indexed `street_id` lookup, and one it cannot parse matches at street level as "possibly your address"; a place's district is display only for street and house places (streets cross districts), and district targets reach street places through `street_district`; table-driven tests.
 - **LUY-059** `feature` `S` — Notification composer in hy/ru/en: utility, time, address, source link, share buttons
-  - Done when: snapshot tests of the text in three languages, an open-ended outage ("from 09:00") included; format as in `.claude/rules/bot.md` (answer · place · when · kind + source, ≤ 2 inline buttons per row).
-- **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → user inactive
-  - Done when: tests with a fake Telegram API cover throttling, retry and blocked users.
+  - Done when: snapshot tests of the text in three languages, an open-ended outage ("from 09:00") included; format as in `.claude/rules/bot.md` (answer · place · when · kind + source, ≤ 2 inline buttons per row); labels and houses escaped for the chosen parse mode (snapshot with `< & * _` in a label); one message per user, outage and channel lists every place it hits.
+- **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → Telegram blocked
+  - Done when: tests with a fake Telegram API cover throttling, retry and blocked users; a 403 sets a Telegram-only mark (additive column on `user_account`), never `active`, so email alerts go on (D-034); a 400 is an error, not a block.
 - **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
-  - Done when: the unsubscribe link disables email for that place only (test); template and body as the email sample on `docs/design-system.pdf` p. 23 — dark, 600 px, inline styles, bot order (answer · place · time · kind + source), one button, unsubscribe per place.
+  - Done when: the unsubscribe link disables email for that place only (test); template and body as the email sample on `docs/design-system.pdf` p. 23 — dark, 600 px, inline styles, bot order (answer · place · time · kind + source), one button, unsubscribe per place; an email subscription stores the address only after its magic link is clicked (D-034).
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
   - Done when: running a slot twice sends each alert once (test).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)
@@ -195,7 +194,10 @@ and `flask db check` cover it (D-032).
 - **LUY-080** `research` `XS` — Capabilities of @anjatumbot and the Veolia Jur bot
   - Done when: `docs/market.md` updated with what each does (or "unverifiable" with the reason).
 - **LUY-081** `docs` `S` — Privacy policy + terms (reference info; official sources) in hy/ru/en; consent at first subscription
-  - Done when: pages published; subscription is impossible without consent (test).
+  - Done when: pages published; subscription is impossible without consent (test); the consent time and policy version are stored (additive columns on `user_account`); the policy states how long accounts that cannot be reached and backups are kept.
+- **LUY-121** `feature` `XS` — Delete accounts that stayed unreachable past the retention period
+  - Done when: a cron task deletes, with their places, accounts whose bot is blocked and that have no email, once the period LUY-081's policy states has passed (test); period recorded in `docs/decisions.md`.
+  - Depends: LUY-060, LUY-081
 - **LUY-082** `ops` `XS` `owner` — Contact the «Армения ЖКХ» channel admin about cross-promotion; posts in district chats
   - Done when: outcome noted in `docs/market.md`.
 - **LUY-083** `feature` `XS` — Cookieless referral tracking for launch channels (`?ref=`), aggregated only

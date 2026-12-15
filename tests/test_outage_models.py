@@ -275,7 +275,7 @@ def test_house_text_without_a_range_is_a_whole_street(
 
 def test_a_target_needs_a_city(db: SQLAlchemy) -> None:
     db.session.add(make_outage(targets=[OutageTarget()]))
-    with pytest.raises(IntegrityError, match=r"(?i)not null"):
+    with pytest.raises(IntegrityError, match=r"(?i)not[ -]null"):  # PostgreSQL: not-null
         db.session.flush()
     db.session.rollback()
 

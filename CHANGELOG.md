@@ -3,6 +3,42 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.23] - 2026-12-15
+
+### Added
+- `User` (table `user_account`): sign-in by Telegram id, email or both (at least one; each
+  unique), language (default Armenian), plan (free, business), an account-wide `active`
+  switch and the creation time; migration included (LUY-010).
+- `Place`: an address a user follows — a city, optionally a district, a street and the
+  user's house text («30Ա») — with an optional label, the utilities followed (power, water,
+  gas; at least one) and the evening and morning alert slots; `level` (city, district,
+  street, house) is derived from what is set and works in Python and in queries (LUY-010).
+- Indexes for sign-in by Telegram id and email and for places by user, city, district and
+  street; deleting a user deletes their places, and a test checks that every foreign key to
+  `user_account` cascades (LUY-010).
+- Tasks: LUY-121 (delete accounts that stay unreachable past the retention period); review
+  notes added to LUY-011, LUY-048, LUY-049, LUY-053, LUY-055 to LUY-061 and LUY-081.
+
+### Changed
+- `.claude/rules`: a blocked bot marks Telegram only, never the account (bot); user text is
+  escaped for the parse mode (bot); verified emails and owner-filtered queries (security);
+  email writes (python) (D-034).
+
+### Fixed
+- Model tests match PostgreSQL's `not-null` wording as well as SQLite's `NOT NULL`, so they
+  can run on PostgreSQL (LUY-120) (LUY-010).
+
+### Security
+- Emails are ASCII `local@domain.tld` with LDH domain labels and are lower-cased; characters
+  that split a recipient list (`,` `;` `<>` quotes), look-alikes and case mappings onto
+  another address (the Kelvin sign) are refused, and a CHECK keeps stored emails lower case
+  (LUY-010).
+- Log masking covers every local-part character an email may hold (`o'brien@…`, `a!b@…`
+  were printed in part) (LUY-010).
+- Place labels and houses stay one line: control characters become spaces, and invisible and
+  direction-changing characters are removed, so a label cannot reorder an alert line and
+  «21» followed by a zero-width space is still house 21 (LUY-010).
+
 ## [0.1.22] - 2026-12-15
 
 ### Added

@@ -14,6 +14,7 @@ from luyska.models.address import (
     street_district,
 )
 from luyska.models.outage import Outage, OutageKind, OutageTarget, Utility
+from luyska.models.user import Place, PlaceLevel, Plan, User, normalize_email
 
 __all__ = [
     "AliasSource",
@@ -23,10 +24,15 @@ __all__ = [
     "Outage",
     "OutageKind",
     "OutageTarget",
+    "Place",
+    "PlaceLevel",
+    "Plan",
     "SettlementKind",
     "Street",
     "StreetAlias",
+    "User",
     "Utility",
     "name_columns",
+    "normalize_email",
     "street_district",
 ]

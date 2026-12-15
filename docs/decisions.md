@@ -413,3 +413,36 @@ Format: `D-NNN · date · decision` — why; alternatives.
   the rule now says how to query and show them, and LUY-024 decides when they expire (ENA never
   publishes an end). A house text also needs a street: a resolver that lost the street would
   otherwise alert the whole city.
+- **D-034 · 2026-12-15 · Accounts (LUY-010): table `user_account` (model `User`) with
+  `telegram_id` (BIGINT) and `email`, both unique and nullable, at least one set; emails ASCII
+  only (WHATWG local-part characters minus `/` and `=`, LDH domain labels, an IDN domain in
+  punycode), lower-cased by `normalize_email` on every ORM write and lookup, backed by
+  `CHECK (email = lower(email))`; an email is stored only once its owner clicked a magic link,
+  and mail goes to the stored address; `active` is the account-wide alert switch, and a
+  blocked bot is a separate Telegram-only mark (LUY-060); `Place` derives its level (city,
+  district, street, house) from the columns set, as `OutageTarget` does, keeps `house` as the
+  user's text, has one boolean column per `Utility` (at least one set) and the `evening` /
+  `morning` slot flags; labels are 24 characters, one line, without invisible or
+  direction-changing characters; every foreign key to `user_account` cascades.** Why: `user`
+  is reserved in PostgreSQL, where `SELECT … FROM user` silently reads the session user. Telegram
+  ids pass 2³¹. Sign-in by Telegram, email or both on one row is LUY-056's single account. The
+  security-auditor agent showed that the first email check (anything without spaces around one
+  "@") let `x,victim@…` and `a<victim@…>.com` reach a `To:` header as other recipients, let
+  the Kelvin sign lower-case onto `kate@…` (another account's key) and let look-alikes create
+  twin accounts; ASCII makes `lower()` the same on SQLite and PostgreSQL, so a CHECK can back
+  it, and the log masking (`luyska.logs`) now covers exactly the accepted characters. An
+  unverified stored email would let a stranger pre-claim an address: the unique constraint
+  then routes the owner's sign-in links into the stranger's account. The reviewer agent showed
+  that clearing `active` on a Telegram 403 would also stop email alerts of a linked account,
+  with nothing to turn them back on — a silent missed outage. A stored level would repeat what
+  `street_id` and `house` say (D-033); house numbers are compared in Python after the indexed
+  street lookup (few places per street), so parser fixes (LUY-020) apply without a data
+  migration. Booleans per utility are portable, indexable and typed; a test fails when a new
+  `Utility` member has no column. Inline button labels are at most 24 characters (bot rules,
+  design system p. 23); widening later is additive, shrinking is not. An RLO in a label
+  reorders the alert line, and «21​» would never match house 21. Alternatives: table
+  `users` (breaks the singular convention) or a quoted `user`; a `place_utility` association
+  table (a join per match); a bitmask (opaque in SQL); Unicode emails with IDNA (look-alikes,
+  differing `lower()`); an `email_verified_at` column (stores third-party addresses, worse for
+  data minimisation); a stored `level` enum; a numeric `house_number` column now (added
+  additively if matching needs it).

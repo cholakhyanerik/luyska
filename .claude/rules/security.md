@@ -24,7 +24,10 @@ paths:
 - **Forms:** CSRF tokens on every state-changing request; cookies `Secure`, `HttpOnly`,
   `SameSite=Lax`.
 - **Auth:** Telegram Login Widget — verify the HMAC-SHA256 hash and `auth_date` freshness.
-  Magic links — signed (itsdangerous), ≤ 15 min, single use. Users touch only their own data.
+  Magic links — signed (itsdangerous), ≤ 15 min, single use. `User.email` holds only an address
+  proven by a link click; mail goes to the stored address, never the typed text (D-034).
+  Users touch only their own data: queries filter by the owner (`Place.user_id`), never
+  `db.session.get(Model, id)` alone; tests use a second user.
 - **Webhook and cron endpoints** require a secret header compared with `hmac.compare_digest`.
 - **Abuse:** rate-limit login, `/check` and "no power" reports; a report shows on the map only
   after 3+ reports from one street; 1 report per account per hour.

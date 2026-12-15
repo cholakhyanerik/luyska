@@ -75,6 +75,11 @@ _PG_KEY_ENDING: Final = re.compile(
 )
 
 
+# A character of an email's local part: every one `luyska.models.normalize_email` accepts
+# (o'brien, a!b, a#b), or part of a stored address would be printed.
+_EMAIL_LOCAL: Final = r"[\w.!#$%&'*+?^`{|}~-]"
+
+
 def _mask_pg_key(match: re.Match[str]) -> str:
     ending = _PG_KEY_ENDING.search(match[2])
     return f"{match[1]}(…){ending[0] if ending else ''}"
@@ -90,7 +95,11 @@ _REDACTIONS: Final[tuple[tuple[str, re.Pattern[str], Replacement], ...]] = (
     # Telegram bot token <bot id>:<secret>, also inside /bot<token>/sendMessage
     (":", re.compile(r"(?<!\d)\d{5,}:[\w-]{30,}"), "<bot-token>"),
     # the lookbehind starts each try at the beginning of a run: linear, also for long runs
-    ("@", re.compile(r"(?<![\w.%+-])[\w.%+-]+@[\w-]{1,63}(?:\.[\w-]{1,63})+"), "<email>"),
+    (
+        "@",
+        re.compile(rf"(?<!{_EMAIL_LOCAL}){_EMAIL_LOCAL}+@[\w-]{{1,63}}(?:\.[\w-]{{1,63}})+"),
+        "<email>",
+    ),
     ("ey (", _PG_KEY, _mask_pg_key),
     # NOT NULL / CHECK violations print the whole row
     ("Failing row", re.compile(r"(Failing row contains )\([^\n]*"), r"\1(…)"),

@@ -459,6 +459,10 @@ def test_lone_surrogates_are_printed_as_escapes(capsys: pytest.CaptureFixture[st
         ("Ani.P+alerts@mail.example.am, ok", "<email>, ok"),
         (f"mailto:{EMAIL}", "mailto:<email>"),
         ("to session_" + "f" * 56 + ".anush@example.com", "to <email>"),  # long local part
+        # every local-part character `normalize_email` accepts is masked with the rest
+        ("from o'brien@example.com", "from <email>"),
+        ("a!b#c$d&e'f*g?h^i`j{k|l}m~n@example.com x", "<email> x"),
+        ("GET /unsubscribe/anna@example.com 404", "GET /unsubscribe/<email> 404"),
         (
             "Could not parse URL 'postgresql+psycopg://luyska:" + DB_PASSWORD + "@db/luyska'",
             "Could not parse URL 'postgresql+psycopg://<userinfo>@db/luyska'",
@@ -536,6 +540,7 @@ def test_redact(text: str, expected: str) -> None:
     "hostile",
     [
         "a" * 200_000 + "!@",  # the first email pattern rescanned the run from every start
+        "!#$&'*" * 40_000 + "@",
         "@" + "a." * 100_000,
         "Key (" * 40_000,
         "Key (a)=(" * 20_000,
