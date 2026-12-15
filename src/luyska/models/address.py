@@ -29,7 +29,7 @@ street names.
   admin entries; the street's own names are not repeated there. One alias per normalised form.
 - Deleting a street deletes its aliases and district links (database cascade); deleting a
   district deletes its links; a city that still has districts or streets cannot be deleted
-  (foreign key, also through the ORM).
+  (foreign key, also through the ORM), nor can a place that outage targets refer to.
 - Relationships load lazily: queries that walk them for many rows use `selectinload`.
 """
 

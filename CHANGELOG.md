@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.22] - 2026-12-15
+
+### Added
+- `Outage`: utility (power, water, gas), kind (planned, emergency), start and end in UTC (no
+  end while ENA's emergency log gives none), the original text with its language and source
+  URL, a unique content hash, created and updated times; migration included (LUY-009).
+- `OutageTarget`: the places an outage hits — a city or village, optionally a district, a
+  street and an inclusive house range with the announcement's own house text («30Ա») — plus
+  a partial flag; `whole_street` works in Python and in queries (LUY-009).
+- Indexes for the address, district and map lookups (targets by street, district, city and
+  outage; outages by start, end and content hash) (LUY-009).
+- Constraints: an end after the start, non-blank original text, house numbers or house text
+  only with a street, complete and ordered house ranges, `house_text` length checked in Python
+  as well, so SQLite tests fail where PostgreSQL would (LUY-009).
+- Time rules: how to query and show open-ended outages, which the plain overlap test drops
+  (LUY-009).
+
+### Security
+- An outage's source URL is rendered as a link, so only `http://` and `https://` URLs are
+  stored: the model refuses others and a CHECK constraint backs it on both databases
+  (LUY-009).
+
 ## [0.1.21] - 2026-12-15
 
 ### Added

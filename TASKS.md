@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-009, LUY-010, LUY-011, LUY-120
+- **Next up:** LUY-010, LUY-011, LUY-120, LUY-013
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-121
 
@@ -19,14 +19,12 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ### Data model
 Each model task ships its own migration; `test_every_migration_reverts_exactly_what_it_applied`
 and `flask db check` cover it (D-032).
-- **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`
-  - Done when: utility (power/water/gas), kind (planned/emergency), start/end in UTC, `source_url`, `raw_text`, unique `content_hash`; target holds city/district/street, house from–to, whole street, partial flag.
 - **LUY-010** `feature` `S` — Models `User` and `Place`
   - Done when: user has `telegram_id`, email, language, plan, active flag; place has label, level (city/district/street/house), house, utilities, evening/morning flags.
 - **LUY-011** `feature` `XS` — Models `Notification` (unique user+place+outage+channel), `Report`, `Complaint`, `UnparsedLine`
   - Done when: uniqueness enforced by a DB constraint; tests pass.
 - **LUY-120** `test` `S` — Run the migration and model tests on a real PostgreSQL
-  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
+  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address and outage model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
 
 ## 0.3.0 — Address directory (Yerevan)
 
@@ -45,7 +43,7 @@ and `flask db check` cover it (D-032).
 - **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
   - Done when: ≥ 98 % correct on 100 real street spellings from ENA pages; ambiguous names return candidates.
 - **LUY-020** `feature` `S` — House-number parser
-  - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → ranges or whole street; tests pass.
+  - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → `OutageTarget` ranges (`house_from`–`house_to` + `house_text`) or whole street; odd/even sides decided from the fixtures (additive column if needed, D-033); tests pass.
 - **LUY-021** `feature` `S` — Prefix search service across three scripts
   - Done when: «Баг» → Баграмяна first; < 20 ms over the full directory (an in-memory index: the `norm_*` B-tree indexes serve equality only).
 
@@ -56,16 +54,16 @@ and `flask db check` cover it (D-032).
 - **LUY-023** `test` `S` — ENA fixtures: hy + ru pages (planned + emergency), incl. older Wayback Machine snapshots
   - Done when: ≥ 30 planned announcements saved under `tests/fixtures/ena/`; `scripts/save_fixture.py` exists.
 - **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
-  - Done when: every row of the fixtures parses; malformed rows go to `UnparsedLine`.
+  - Done when: every row of the fixtures parses; malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window); a subscriber-count column only if the map needs it.
 - **LUY-025** `feature` `S` — Align hy/ru emergency rows → `StreetAlias` pairs
   - Done when: aliases learned from fixtures improve matcher accuracy (measured in a test).
 - **LUY-026** `feature` `M` — Planned-outage text parser
-  - Done when: day (year inferred), district blocks, time ranges, street + house lists, «մասնակի» partial flag, non-residential notes extracted from all fixtures.
+  - Done when: day (year inferred), district blocks, time ranges (an end past midnight, `24:00` included, lies on the next day), street + house lists, «մասնակի» partial flag, non-residential notes extracted from all fixtures.
 - **LUY-027** `feature` `S` — Resolver: parsed addresses → `OutageTarget`; unresolved → `UnparsedLine` with reason
   - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one.
   - Depends: LUY-019, LUY-020
 - **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
-  - Done when: three repeated runs on the same page create no duplicates.
+  - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`).
 - **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
   - Done when: end-to-end test on fixtures.
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
@@ -99,7 +97,7 @@ and `flask db check` cover it (D-032).
   - Done when: every street has a page per language with canonical + `hreflang` built from `SITE_URL`.
   - Depends: LUY-113
 - **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
-  - Done when: pages list current outages and show the last update time.
+  - Done when: pages list current outages, open-ended ones included, and show the last update time (of the parse run: `Outage.updated_at` misses target-only changes).
 - **LUY-041** `feature` `XS` — `sitemap.xml` (all languages) + `robots.txt`
   - Done when: sitemap lists all street/district pages; validated against the sitemap schema in a test.
 - **LUY-042** `feature` `XS` — Meta + OpenGraph tags; JSON-LD where useful
@@ -147,9 +145,9 @@ and `flask db check` cover it (D-032).
 ## 0.7.0 — Notifications
 
 - **LUY-058** `feature` `M` — Matching service: `OutageTarget` ↔ `Place` at house / street / district / city level
-  - Done when: partial matches are flagged "possibly your address"; table-driven tests.
+  - Done when: partial matches are flagged "possibly your address", and so are house texts with a letter or slash («30Ա» stored as 30–30 also matches 30 and 30Բ); table-driven tests.
 - **LUY-059** `feature` `S` — Notification composer in hy/ru/en: utility, time, address, source link, share buttons
-  - Done when: snapshot tests of the text in three languages; format as in `.claude/rules/bot.md` (answer · place · when · kind + source, ≤ 2 inline buttons per row).
+  - Done when: snapshot tests of the text in three languages, an open-ended outage ("from 09:00") included; format as in `.claude/rules/bot.md` (answer · place · when · kind + source, ≤ 2 inline buttons per row).
 - **LUY-060** `feature` `S` — Telegram sender: ≤ 30 msg/s, 429 retry, 403 → user inactive
   - Done when: tests with a fake Telegram API cover throttling, retry and blocked users.
 - **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
@@ -157,7 +155,7 @@ and `flask db check` cover it (D-032).
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
   - Done when: running a slot twice sends each alert once (test).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)
-  - Done when: a new emergency row for a subscribed street triggers one alert (test).
+  - Done when: a new emergency row for a subscribed street triggers one alert (test); "new" found by an indexed query (a `starts_at` window, or an index on `created_at`).
 - **LUY-064** `feature` `XS` — "Share with neighbours" / "Add parents' address" deep links in every alert
   - Done when: links open the bot with a prefilled street (test of link format).
 

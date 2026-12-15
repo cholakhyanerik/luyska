@@ -392,3 +392,24 @@ Format: `D-NNN · date · decision` — why; alternatives.
   to keep in sync); norms only in memory (no database lookups for the admin page and seed);
   native enums; a street-type column (deferred: names keep the type word, LUY-017 strips it for
   matching).
+- **D-033 · 2026-12-15 · Outage schema (LUY-009): `ends_at` optional (after `starts_at` when
+  set); house ranges as inclusive integers `house_from`–`house_to` plus the announcement's text
+  in `house_text`; the target level follows from the columns that are set (city always,
+  district, street, houses), with `whole_street` derived, not stored; `source_url` limited to
+  `http(s)://` by the ORM and a `substr()` CHECK; `raw_text` keeps its `language`;
+  `created_at` / `updated_at`.** Why: ENA's emergency log gives only a start time, so a
+  required end would force an invented one. Range matching ("is house 12 inside 1–15?",
+  LUY-038) needs numbers, while «30Ա» or «1/2» need the original form; parity of ranges
+  (odd/even sides) is left to the house-number parser (LUY-020), as an additive column if the
+  announcements need it. A stored `whole_street` or `level` would repeat what `street_id` and
+  `house_from` already say; CHECKs refuse the impossible combinations instead. The site renders
+  `source_url` as a link, and Jinja's escaping does not stop a `javascript:` URL; LIKE was
+  avoided because SQLite's LIKE ignores case and psycopg doubles `%` in DDL. ENA publishes hy
+  and ru pages, so the language says which one `raw_text` is. District pages show the last
+  update time (LUY-040) and upserts change times (LUY-028). Alternatives: text house numbers
+  only (no range matching); a `level` enum column (redundant, could disagree); one target row
+  per house (lists such as «1-15» would explode and lose their wording). The reviewer agent
+  found that the documented day query (`end > start_of_day`) silently drops open-ended outages;
+  the rule now says how to query and show them, and LUY-024 decides when they expire (ENA never
+  publishes an end). A house text also needs a street: a resolver that lost the street would
+  otherwise alert the whole city.

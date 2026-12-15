@@ -43,6 +43,13 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   names from `name_columns()`, never raw strings; linking a street to a district checks that
   both are in the same city (nothing in the database does).
 
+## Outages (D-033)
+- `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original
+  text + language + source URL, unique `content_hash`) and `OutageTarget` (city; optional
+  district, street, inclusive `house_from`–`house_to` with `house_text`; `partial`). Times go in
+  through `yerevan_moment()`; `source_url` must be `http(s)://` (it is rendered as a link).
+- The resolver keeps a target's street and district inside its city; nothing else checks it.
+
 ## Parsing rules
 - Store the raw text + source URL always. Never drop an unparsed line: save it with a reason
   and alert when the unparsed share grows.
