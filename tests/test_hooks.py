@@ -330,12 +330,12 @@ def test_security_report_offline_or_without_access() -> None:
 
 
 def test_security_report_names_pinned_actions_it_could_not_check() -> None:
-    pinned = {"actions/checkout@7.0.1": [], "astral-sh/setup-uv": None}
-    lines = session_start.security_report([], [], pinned, not_understood=2)
+    unchecked = ["astral-sh/setup-uv (no `# vX.Y.Z` comment)", "2 `uses:` line(s) unreadable"]
+    lines = session_start.security_report([], [], {"actions/checkout@7.0.1": []}, unchecked)
     assert "advisories against pinned Actions: ?;" in lines[0]
     assert lines[1] == (
-        "Rule 9: pinned Actions not checked; pin by SHA with a `# vX.Y.Z` comment: "
-        "astral-sh/setup-uv; 2 `uses:` line(s) not pinned by SHA or not readable"
+        "Rule 9: pinned Actions not checked; pin each by SHA with a `# vX.Y.Z` comment naming "
+        "that SHA's tag: astral-sh/setup-uv (no `# vX.Y.Z` comment); 2 `uses:` line(s) unreadable"
     )
 
 
@@ -365,15 +365,15 @@ def test_pinned_actions_reads_the_version_comment() -> None:
     """
     pins, not_understood = session_start.pinned_actions(workflow)
     assert pins == {
-        ("actions/checkout", "7.0.1"),
-        ("astral-sh/setup-uv", "10"),
-        ("github/codeql-action", "3.29.5"),
-        ("owner/trailing", "2.0.0"),
-        ("owner/no-comment", None),
-        ("owner/odd-comment", None),
-        ("owner/double", "1.1.0"),
-        ("owner/single", None),
-        ("owner/flow", "5"),
+        ("actions/checkout", SHA, "7.0.1"),
+        ("astral-sh/setup-uv", SHA, "10"),
+        ("github/codeql-action", SHA, "3.29.5"),
+        ("owner/trailing", SHA, "2.0.0"),
+        ("owner/no-comment", SHA, None),
+        ("owner/odd-comment", SHA, None),
+        ("owner/double", SHA, "1.1.0"),
+        ("owner/single", SHA, None),
+        ("owner/flow", SHA, "5"),  # an upper-case SHA is compared in lower case
     }
     assert not_understood == 0
 
@@ -397,7 +397,10 @@ def test_the_same_action_at_two_versions_is_checked_twice(
 ) -> None:
     """Regression (LUY-104 audit): pins were keyed by Action, so one version was never
     looked up and the report could say 0 for an affected pin."""
-    pins = {("tj-actions/changed-files", "45.0.7"), ("tj-actions/changed-files", "46.0.1")}
+    pins = {
+        ("tj-actions/changed-files", SHA, "45.0.7"),
+        ("tj-actions/changed-files", SHA, "46.0.1"),
+    }
     monkeypatch.setattr(session_start, "workflow_actions", lambda: (pins, 0))
     asked = fake_github(monkeypatch, {"advisories?ecosystem=actions&affects=tj-actions": []})
     session_start.security_notes()
@@ -410,7 +413,7 @@ def test_the_repository_workflows_pin_every_action_with_a_version() -> None:
     and every `uses:` line is one the report can read."""
     pins, not_understood = session_start.workflow_actions()
     assert pins
-    assert all(version is not None for _, version in pins), pins
+    assert all(version is not None for _, _, version in pins), pins
     assert not_understood == 0
 
 
@@ -467,19 +470,35 @@ def test_jq_filters_keep_outsider_text_inside_gh() -> None:
 
 
 def fake_github(
-    monkeypatch: pytest.MonkeyPatch, answers: dict[str, list[dict[str, object]] | None]
+    monkeypatch: pytest.MonkeyPatch,
+    answers: dict[str, list[dict[str, object]] | None],
+    tags: dict[str, str | None] | None = None,
 ) -> list[str]:
-    """Replace every GitHub call with `answers` (by endpoint prefix); returns the endpoints."""
+    """Replace every GitHub call: list endpoints answer from `answers` (by prefix), tag lookups
+    from `tags` (`owner/repo@tag` -> SHA, "" = no such tag; unknown -> None). Returns what was
+    asked, tag lookups as `tag:owner/repo@tag`."""
     asked: list[str] = []
 
     def fake(endpoint: str, _fields: str) -> list[dict[str, object]] | None:
         asked.append(endpoint)
         return next((v for k, v in answers.items() if endpoint.startswith(k)), None)
 
+    def fake_tag(action: str, tag: str) -> str | None:
+        asked.append(f"tag:{action}@{tag}")
+        return (tags or {}).get(f"{action}@{tag}")
+
     monkeypatch.setattr(session_start, "gh_api_items", fake)
+    monkeypatch.setattr(session_start, "tag_commit", fake_tag)
     monkeypatch.setattr(session_start, "run", lambda *_args, **_kwargs: "")
     monkeypatch.setattr(session_start, "latest_uv", lambda: "")
     return asked
+
+
+def tag_answers() -> dict[str, str | None]:
+    """GitHub's answer for the tag of every real pin: the pinned SHA (they match)."""
+    return {
+        f"{action}@v{version}": sha for action, sha, version in session_start.workflow_actions()[0]
+    }
 
 
 def test_session_report_offline(
@@ -506,6 +525,7 @@ def test_session_report_puts_open_items_before_next_up(
             "repos/{owner}/{repo}": [{"admin": True}],
             "advisories?": [],
         },
+        tag_answers(),
     )
     session_start.main()
     lines = capsys.readouterr().out.splitlines()
@@ -515,8 +535,10 @@ def test_session_report_puts_open_items_before_next_up(
     assert lines[2].startswith("Rule 9: fix open Dependabot alerts first")
     assert lines[3].startswith("Rule 9: private vulnerability reports await triage")
     assert lines[4].startswith("Next up (TASKS.md): ")
-    for action, version in session_start.workflow_actions()[0]:
+    for action, _, version in session_start.workflow_actions()[0]:
         assert f"advisories?ecosystem=actions&affects={action}@{version}&per_page=100" in asked
+        for tag in (f"v{version}", str(version)):  # both spellings of the tag, in parallel
+            assert f"tag:{action}@{tag}" in asked
 
 
 def test_without_admin_rights_reports_are_unknown_not_zero(
@@ -532,6 +554,7 @@ def test_without_admin_rights_reports_are_unknown_not_zero(
             "repos/{owner}/{repo}": [{"admin": False}],
             "advisories?": [],
         },
+        tag_answers(),
     )
     session_start.main()
     assert "private vulnerability reports awaiting triage: ?" in capsys.readouterr().out
@@ -575,3 +598,143 @@ def test_an_unreadable_workflow_leaves_the_rest_of_the_report(
     assert lines[0].startswith("[luyska] Python ")
     assert lines[1] == "Security: check failed (UnicodeDecodeError)."
     assert lines[2].startswith("Next up (TASKS.md): ")
+
+
+OTHER_SHA = "36300bab3f61b84e19f32b6bd26b7897f3c7e951"
+PIN = ("actions/checkout", SHA, "7.0.1")
+RELEASE = ("actions/checkout", "7.0.1")
+AT = f"actions/checkout@7.0.1 at {SHA[:7]}"
+
+
+@pytest.mark.parametrize(
+    ("answers", "advisories", "unchecked"),
+    [
+        ([SHA, ""], [], []),  # `v7.0.1` points at the pinned SHA
+        (["", SHA], [], []),  # the tag has no `v`
+        ([OTHER_SHA, ""], None, [f"({session_start.MOVED_TAG})"]),
+        (["", ""], None, ["(no tag v7.0.1 or 7.0.1)"]),  # GitHub: 404/422 for both
+        ([None, ""], None, []),  # `v7.0.1` unanswered (timeout): unknown, not "no tag"
+        ([None, None], None, []),  # offline
+    ],
+)
+def test_verify_pins_trusts_a_pin_only_when_its_sha_is_the_tag(
+    answers: list[str | None], advisories: list[object] | None, unchecked: list[str]
+) -> None:
+    """LUY-119: with a stale `# vX.Y.Z` comment the advisory lookup is for another version,
+    so a mismatch is "not checked", never a clean 0; an unanswered lookup is only `?`."""
+    trusted, found = session_start.verify_pins(
+        {PIN}, {"actions/checkout@7.0.1": []}, {RELEASE: answers}
+    )
+    assert trusted == {"actions/checkout@7.0.1": advisories}
+    assert found == [f"{AT} {reason}" for reason in unchecked]
+
+
+def test_verify_pins_names_pins_without_a_full_version() -> None:
+    """A `# v3` or `# v3.28` tag moves, and GitHub reads it as 3.0.0 / 3.28.0: advisories for
+    the release actually pinned would be missed (LUY-119 audit)."""
+    pins = {("owner/x", SHA, None), ("github/codeql-action", SHA, "3"), ("owner/y", SHA, "3.28")}
+    trusted, found = session_start.verify_pins(pins, {}, {})
+    assert found == [
+        f"github/codeql-action@3 at {SHA[:7]} (a moving tag: name the release, `# vX.Y.Z`)",
+        f"owner/x at {SHA[:7]} (no `# vX.Y.Z` comment)",
+        f"owner/y@3.28 at {SHA[:7]} (a moving tag: name the release, `# vX.Y.Z`)",
+    ]
+    assert trusted == {"github/codeql-action@3": None, "owner/y@3.28": None}
+
+
+def test_a_stale_pin_does_not_hide_a_verified_pins_advisories() -> None:
+    """Regression (LUY-119 review): the reset was keyed by release, so one stale pin of the
+    same release hid a real advisory against the correct pin."""
+    stale = ("actions/checkout", OTHER_SHA, "7.0.1")
+    found_advisory = [advisory("GHSA-2222-3333-4444")]
+    trusted, found = session_start.verify_pins(
+        {PIN, stale}, {"actions/checkout@7.0.1": found_advisory}, {RELEASE: [SHA, ""]}
+    )
+    assert trusted == {"actions/checkout@7.0.1": found_advisory}
+    assert found == [f"actions/checkout@7.0.1 at {OTHER_SHA[:7]} ({session_start.MOVED_TAG})"]
+
+
+def test_a_stale_comment_makes_the_count_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(session_start, "workflow_actions", lambda: ({PIN}, 0))
+    asked = fake_github(
+        monkeypatch,
+        {
+            "repos/{owner}/{repo}/dependabot/": [],
+            "repos/{owner}/{repo}/security-advisories": [],
+            "repos/{owner}/{repo}": [{"admin": True}],
+            "advisories?": [],
+        },
+        {"actions/checkout@v7.0.1": OTHER_SHA, "actions/checkout@7.0.1": ""},
+    )
+    lines = session_start.security_notes()
+    assert "advisories against pinned Actions: ?;" in lines[0]
+    assert lines[1].endswith(f"{AT} ({session_start.MOVED_TAG})")
+    assert asked.count("tag:actions/checkout@v7.0.1") == 1
+
+
+def test_unreadable_uses_lines_make_the_count_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (LUY-119 review): the entry moved out of `security_report` untested; without
+    it a tag-pinned `uses: owner/x@v4` gave a clean 0."""
+    monkeypatch.setattr(session_start, "workflow_actions", lambda: (set(), 1))
+    fake_github(
+        monkeypatch,
+        {
+            "repos/{owner}/{repo}/dependabot/": [],
+            "repos/{owner}/{repo}/security-advisories": [],
+            "repos/{owner}/{repo}": [{"admin": True}],
+        },
+    )
+    lines = session_start.security_notes()
+    assert "advisories against pinned Actions: ?;" in lines[0]
+    assert lines[1].endswith(": 1 `uses:` line(s) not pinned by SHA or not readable")
+
+
+def test_one_release_pinned_at_two_shas_is_looked_up_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        session_start,
+        "workflow_actions",
+        lambda: ({PIN, ("actions/checkout", OTHER_SHA, "7.0.1")}, 0),
+    )
+    asked = fake_github(monkeypatch, {})
+    session_start.security_notes()
+    assert asked.count("tag:actions/checkout@v7.0.1") == 1
+    assert asked.count("tag:actions/checkout@7.0.1") == 1
+
+
+@pytest.mark.parametrize(
+    ("outcome", "answer"),
+    [
+        (subprocess.CompletedProcess(["gh"], 0, SHA.upper() + "\n", ""), SHA),
+        (subprocess.CompletedProcess(["gh"], 0, '{"sha": "x"}', ""), None),  # not a bare SHA
+        (subprocess.CompletedProcess(["gh"], 1, "", "gh: No commit found (HTTP 422)"), ""),
+        (subprocess.CompletedProcess(["gh"], 1, "", "gh: Not Found (HTTP 404)"), ""),
+        (subprocess.CompletedProcess(["gh"], 1, "", "gh: rate limit (HTTP 403)"), None),
+        (subprocess.CompletedProcess(["gh"], 1, "", "gh: Server Error (HTTP 502)"), None),
+        (subprocess.TimeoutExpired(["gh"], 8), None),
+        (FileNotFoundError("gh"), None),
+    ],
+)
+def test_tag_commit_tells_a_missing_tag_from_no_answer(
+    monkeypatch: pytest.MonkeyPatch, outcome: object, answer: str | None
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> object:
+        calls.append(cmd)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(session_start.subprocess, "run", fake_run)
+    assert session_start.tag_commit("actions/checkout", "v7.0.1") == answer
+    assert calls == [
+        [
+            "gh",
+            "api",
+            "-H",
+            "Accept: application/vnd.github.sha",  # the SHA only: no diff, no pages
+            "repos/actions/checkout/commits/refs/tags/v7.0.1",
+        ]
+    ]

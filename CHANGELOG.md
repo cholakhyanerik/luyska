@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.20] - 2026-12-15
+
+### Security
+- The session report trusts a pinned Action's advisory count only when the pinned SHA is the
+  commit of the release tag its `# vX.Y.Z` comment names (`vX.Y.Z` or `X.Y.Z`, looked up in
+  parallel, SHA only): a stale comment would look up another version and show a false 0. A
+  mismatch, a missing tag or a short moving tag (`# v4`) is listed as "not checked" with the
+  pin's short SHA and the reason; an unanswered lookup only shows `?` (LUY-119).
+- A mismatch may mean the release tag moved upstream (how the tj-actions compromise worked):
+  the report and `/update-deps` step 6 tell a stale comment from a moved tag and never re-pin
+  to a moved tag (LUY-119).
+
+### Fixed
+- One stale pin no longer hides a correct pin's advisories for the same release (LUY-119).
+
 ## [0.1.19] - 2026-12-15
 
 ### Security

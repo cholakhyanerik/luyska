@@ -313,8 +313,13 @@ Format: `D-NNN · date · decision` — why; alternatives.
   graph reads `uv.lock` (transitive packages too) but records Actions by commit SHA, and
   advisories match only version numbers, so Dependabot never alerts on SHA pins — hence the
   advisory lookup by the comment's version, per pin (one Action may be pinned at two versions);
-  a `uses:` line the parser cannot read is counted and reported, never skipped, and a version
-  comment that no longer matches its SHA is LUY-119. Without admin rights GitHub answers `[]` for the
+  a `uses:` line the parser cannot read is counted and reported, never skipped. A pin counts
+  only when its SHA is the commit of its comment's release tag (LUY-119: `refs/tags/vX.Y.Z` or
+  `X.Y.Z` in parallel, SHA media type so a large release is one small answer; HTTP 404/422 =
+  no such tag, any other failure = unknown and only `?`); a short `# v4` is a moving tag and
+  never trusted; a mismatch may be a stale comment or a tag moved upstream (a compromise), so
+  `/update-deps` checks which before touching the pin and never re-pins to a moved tag.
+  Without admin rights GitHub answers `[]` for the
   report list instead of refusing, so the admin flag is checked first. The report is Claude's
   context in a public repo, and anyone with a GitHub account can file a report: `--jq` keeps
   titles, summaries and descriptions inside gh, printed fields must match strict patterns

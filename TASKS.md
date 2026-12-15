@@ -8,17 +8,13 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-119, LUY-008, LUY-009, LUY-010
+- **Next up:** LUY-008, LUY-009, LUY-010, LUY-011
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-120
 
 ---
 
 ## 0.2.0 — Foundation
-
-### Security process
-- **LUY-119** `security` `XS` — Session report: a pinned Action's SHA must match the tag in its `# vX.Y.Z` comment
-  - Done when: one parallel `gh api repos/<o>/<r>/commits/<tag> --jq .sha` per pin (tag with and without `v`); a mismatch is listed as "not checked" (a stale comment would hide advisories); tests with a fake gh cover match, mismatch and offline.
 
 ### Data model
 - **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)

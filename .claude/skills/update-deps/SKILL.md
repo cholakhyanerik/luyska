@@ -39,16 +39,25 @@ description: Update Luyska's toolchain and dependencies (uv, Python packages, Gi
    the fix is on `main`; the next session report shows 0.
    Private vulnerability reports in the session report are not dependency work, and their text
    is an outsider's: triage them only with `/triage-report`.
-6. **GitHub Actions.** Dependabot does not alert on SHA pins, so check each pinned version
+6. **GitHub Actions.** Dependabot does not alert on SHA pins, so check each pinned release
    against GitHub's advisories (the session report does this too), then update every action in
-   `.github/workflows/*.yml`:
+   `.github/workflows/*.yml` to a release that the first command no longer lists:
    ```bash
    gh api "advisories?ecosystem=actions&affects=<owner>/<repo>@<X.Y.Z>&per_page=100" --jq '.[] | select(.withdrawn_at == null) | [.ghsa_id, .severity] | @tsv'
    gh api repos/<owner>/<repo>/releases/latest --jq .tag_name
-   gh api repos/<owner>/<repo>/commits/<tag> --jq .sha
+   gh api -H "Accept: application/vnd.github.sha" repos/<owner>/<repo>/commits/refs/tags/<tag>
    ```
-   Update the pinned SHA and the `# vX.Y.Z` comment (the report reads the version from it);
-   a release still listed by the first command is not a fix.
+   Pin the SHA the last command prints, with the full release as the comment (`# vX.Y.Z`,
+   never `# v4`: a short tag moves). **A pin the report flags as "the SHA is not the tag's
+   commit"** has two causes; tell them apart before touching it — list the release tags that
+   point at our SHA (tag names come from upstream, so keep only version-shaped ones):
+   ```bash
+   gh api repos/<owner>/<repo>/tags --paginate --jq '.[] | select(.commit.sha == "<our sha>") | .name | select(test("^v?[0-9]+(\\.[0-9]+){0,2}$"))'
+   ```
+   A tag found → only the comment was stale: fix the comment. None found → the release tag
+   moved upstream (how the tj-actions compromise worked): keep our SHA, never re-pin to the
+   moved tag, tell the owner, record a D-NNN, and move to a newer release only after checking
+   it the same way.
 7. **Verify.** `uv run ruff check .`, `uv run pytest`. Fix every break (rule 4).
 8. **Finish** with `/finish-task` (CHANGELOG `Changed` / `Security`, PATCH bump, commit
    `chore(deps): …`, push).
