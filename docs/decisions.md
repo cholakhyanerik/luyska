@@ -328,3 +328,30 @@ Format: `D-NNN · date · decision` — why; alternatives.
   Dependabot sees versions (tags can be moved — SHA pins are required, D-012); showing report
   titles (convenient, but injectable); triage by Claude now (needs the read-only subagent of
   LUY-118 first).
+  *2026-12-15: report triage superseded by D-031 (`/triage-report`).*
+- **D-031 · 2026-12-15 · Vulnerability reports are triaged only with `/triage-report`:
+  `scripts/triage_report.py <GHSA id>` fetches the report into memory (never saved or printed),
+  sends its summary and description on stdin to a separate `claude -p` run with no tools, no
+  setting sources, no MCP servers and no session file, in an empty temporary folder, with the
+  answer forced into a JSON schema, and prints only what passes: form fields (state,
+  severity, CWE ids, packages that are in `uv.lock` or our workflows) and from the reader
+  tracked paths, our own route patterns (never the reported path, never requested), CWE ids
+  and one impact class; the session then confirms the claim with its own regression test;
+  fixes are worded neutrally (commit, CHANGELOG, test names, comments, decisions) until the
+  owner publishes the advisory; advisory state, credits and replies stay `owner`.** Why: D-030
+  — a report is outsider text in a session with Bash, push rights and the owner's token, and
+  it asks for reproduction steps, so injected instructions look legitimate. The first design
+  (a `Read`-only subagent whose reply the session saved for a checker) was rejected by the
+  reviewer and security-auditor agents before the first commit: a subagent's reply enters the
+  session before any check, so an obeying reader could relay the report or, through `Read`,
+  local secrets; the `--out` folder guard had Windows bypasses (`\\?\` paths, trailing
+  spaces); a free-text package name and any path under `/static/` passed as "checked". The
+  separate process sees nothing but stdin and can do nothing, and the session sees only the
+  script's output. The re-check found that Claude Code attaches any `@path` named in the input
+  even with no tools, so every `@` becomes a fullwidth `＠`, and that claude.ai connectors
+  load in the background, so `ENABLE_CLAUDEAI_MCP_SERVERS=false`; the repository is fixed
+  in the fetch (gh would prefer an `upstream` remote). `--bare` would skip more, but it needs an API key (the owner signs in
+  with OAuth). Alternatives: the owner triages every report by hand (safe, but stalls fixes,
+  against rule 12); a deterministic parser only (reports put the location in free text);
+  permission deny rules for the subagent design (narrows, but the reply still reaches the
+  session).

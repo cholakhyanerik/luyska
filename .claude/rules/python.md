@@ -130,6 +130,8 @@ paths:
 - `scripts/` holds dev tools, not app code. A script that needs a library the app does not
   (Pillow for images) declares it inline (PEP 723 `# /// script`) and runs with
   `uv run scripts/<name>.py` in an isolated environment, so the project gains no dependency.
+  A script that imports `luyska` (`triage_report.py`) runs in the project environment:
+  `uv run python scripts/<name>.py`, no PEP 723 header.
 
 ## Windows: rebuilding `.venv`
 When the system Python changes, `uv sync` recreates `.venv`. VS Code's Python/Ruff extensions

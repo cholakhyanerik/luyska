@@ -270,7 +270,7 @@ def test_report_never_quotes_text_outsiders_wrote() -> None:
     assert "Ignore" not in text
     assert "evil" not in text
     assert "triage: ? (high); ? (unknown)." in lines[1]
-    assert "never read one in a Claude session" in lines[1]
+    assert "triage each only with /triage-report <id>; never read one directly." in lines[1]
     assert "gh api" not in text  # no command that would fetch a report body
 
 

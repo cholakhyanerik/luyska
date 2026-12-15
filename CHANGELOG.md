@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.19] - 2026-12-15
+
+### Security
+- `/triage-report <GHSA id>`: private vulnerability reports are triaged without their text
+  ever reaching the session. `scripts/triage_report.py` keeps the report in memory, has a
+  separate `claude -p` run with no tools, settings, MCP servers or connectors (and every `@`
+  defused, so no `@path` attaches a file) extract the claimed location into a JSON schema, and prints only checked fields: tracked paths, our own route patterns
+  (never requested), CWE ids, one impact class, and packages we depend on; the session then
+  confirms the claim with its own regression test (D-031) (LUY-118).
+- Fixes for reported issues are worded neutrally (commit, CHANGELOG, test names, comments)
+  until the owner publishes the advisory; advisory state, credits and replies to reporters
+  stay with the owner (LUY-118).
+
+### Changed
+- The session report, `/update-deps` and the security rules send reports to
+  `/triage-report`; the security rules also load for `scripts/` (LUY-118).
+
 ## [0.1.18] - 2026-12-15
 
 ### Security
