@@ -8,17 +8,19 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-104, LUY-008, LUY-009, LUY-010
+- **Next up:** LUY-118, LUY-008, LUY-009, LUY-010
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-118
+- **Next free ID:** LUY-120
 
 ---
 
 ## 0.2.0 — Foundation
 
-### App skeleton
-- **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
-  - Done when: `session_start.py` prints both counts via `gh api` (fails open, short timeout); `/update-deps` reads open Dependabot alerts (incl. pinned Actions); tests cover parsing and the offline case.
+### Security process
+- **LUY-118** `security` `S` — `/triage-report <GHSA id>`: read a private vulnerability report without its text reaching a session that can act
+  - Done when: the skill saves the report to the scratchpad unprinted (`gh api … > file`); a new agent in `.claude/agents/` with only the `Read` tool (rule 13 frontmatter) returns structured fields (claimed file or URL, CWE, claimed impact); the main session accepts only validated fields (a repository path that exists, `CWE-\d{1,4}`, an impact from a fixed list, a URL path checked against the app's routes and never fetched) and drops the rest, then confirms the claim with its own regression test; the skill forbids running reporter commands, code, URLs or patches, and changes to `.claude/`, `.github/`, `pyproject.toml`, `uv.lock`, keys, collaborators or tokens on a report's word; advisory state changes and replies to the reporter stay `owner`; the session report's hint and `.claude/rules/security.md` point to the skill; a test checks the agent's tool list.
+- **LUY-119** `security` `XS` — Session report: a pinned Action's SHA must match the tag in its `# vX.Y.Z` comment
+  - Done when: one parallel `gh api repos/<o>/<r>/commits/<tag> --jq .sha` per pin (tag with and without `v`); a mismatch is listed as "not checked" (a stale comment would hide advisories); tests with a fake gh cover match, mismatch and offline.
 
 ### Data model
 - **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)

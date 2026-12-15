@@ -111,7 +111,7 @@ uv run python scripts/clean.py            # remove junk (rule 10)
 | --- | --- | --- |
 | Skills | `skills/start-task`, `skills/finish-task`, `skills/update-deps` | `/start-task`, `/finish-task`, `/update-deps` |
 | Agents | `agents/reviewer`, `agents/security-auditor`, `agents/i18n-checker` | read-only reviews |
-| Hooks | `settings.json` → `hooks/*.py` | session report (rules 1, 2, 5); ruff + CLAUDE.md/rules limits after edits; secret/force-push guard before Bash |
+| Hooks | `settings.json` → `hooks/*.py` | session report (rules 1, 2, 5, 9: security alerts and reports); ruff + CLAUDE.md/rules limits after edits; secret/force-push guard before Bash |
 | Rules | `rules/*.md` (path-scoped) | details per area, see below |
 
 ## Where details live

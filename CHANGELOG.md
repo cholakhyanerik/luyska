@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.18] - 2026-12-15
+
+### Security
+- The session report counts open Dependabot alerts (`uv.lock`, transitive packages included),
+  GitHub advisories against each SHA-pinned Action (Dependabot never alerts on SHA pins; the
+  version comes from the `# vX.Y.Z` comment) and private vulnerability reports awaiting
+  triage; open items become `Rule 9:` lines, most severe first, with the fixed version where
+  there is one (D-030) (LUY-104).
+- Text outsiders write never reaches Claude's context: `gh --jq` keeps report and advisory
+  titles and bodies inside gh, printed fields must match strict patterns, and the report never
+  tells a session to read a vulnerability report — the owner triages them until
+  `/triage-report` (LUY-118) (LUY-104).
+- Every pinned Action is checked, also one Action pinned at two versions; quoted and
+  `{uses: …}` forms are read, and a `uses:` line the report cannot read is listed, never
+  skipped (LUY-104).
+- Hooks no longer run a `gh.exe`, `uv.exe` or `git.exe` found in the working directory, which
+  Windows tried before `PATH` (LUY-104).
+- `/update-deps` lists the open alerts and pinned-Action advisories and fixes each one;
+  dismissal only with a recorded reason (LUY-104).
+
+### Changed
+- The session report fails open: without gh, network, login or access a count shows `?` and
+  the rest still prints; a failed lookup no longer replaces the whole report; the GitHub calls
+  run while the local checks do (about 1 s in total) (LUY-104).
+- New tasks LUY-118 (`/triage-report`, a read-only path for vulnerability reports) and LUY-119
+  (check that each pinned SHA matches its version comment); the security rules also load for
+  `.claude/skills/` and `.claude/agents/` (LUY-104).
+
 ## [0.1.17] - 2026-12-15
 
 ### Added

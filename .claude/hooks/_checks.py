@@ -1,7 +1,14 @@
 """Shared checks for Claude Code hooks and tests (stdlib only, fast to import)."""
 
+import os
 import re
 from pathlib import Path
+
+# Windows runs `<cwd>\name.exe` before PATH for a bare program name (`git`, `gh`, `uv`): a file
+# dropped in the repository root would run with the owner's keys and token. Every hook imports
+# this module before starting a program; the setting is inherited by the programs it starts.
+NO_CWD_PROGRAMS = "NoDefaultCurrentDirectoryInExePath"  # Windows ignores the case
+os.environ[NO_CWD_PROGRAMS] = "1"
 
 ROOT = Path(__file__).resolve().parents[2]
 

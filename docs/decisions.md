@@ -302,3 +302,29 @@ Format: `D-NNN · date · decision` — why; alternatives.
   pendulum or arrow (a dependency for what the stdlib does); `tzdata` only on Windows (the task's
   first wording; works, but the zone would then depend on the image having
   `/usr/share/zoneinfo`).
+- **D-030 · 2026-12-15 · Security in the session report: `gh api --paginate --jq` counts open
+  Dependabot alerts, GitHub advisories against each SHA-pinned Action (version from its
+  `# vX.Y.Z` comment) and private vulnerability reports (repository advisories in `triage`,
+  shown as `?` unless the token has admin rights); all calls run in parallel with the local
+  checks (8 s cap each); a failed call shows `?` and never blocks the session; open items are
+  `Rule 9:` lines, so the header no longer says "current"; reports are an owner task: no
+  Claude session reads their text until a sandboxed `/triage-report` exists (LUY-118).** Why:
+  rule 9 and D-012 (alerts without auto-PRs need a place where they are seen). The dependency
+  graph reads `uv.lock` (transitive packages too) but records Actions by commit SHA, and
+  advisories match only version numbers, so Dependabot never alerts on SHA pins — hence the
+  advisory lookup by the comment's version, per pin (one Action may be pinned at two versions);
+  a `uses:` line the parser cannot read is counted and reported, never skipped, and a version
+  comment that no longer matches its SHA is LUY-119. Without admin rights GitHub answers `[]` for the
+  report list instead of refusing, so the admin flag is checked first. The report is Claude's
+  context in a public repo, and anyone with a GitHub account can file a report: `--jq` keeps
+  titles, summaries and descriptions inside gh, printed fields must match strict patterns
+  (ecosystem `pip` or `actions`, package and version patterns, GHSA ids, four severities), and
+  the hint never points at a report body. A report asks for reproduction steps and a proof of
+  concept, so an instruction in it looks legitimate; a session that read it has Bash, push
+  rights and the owner's token. Hooks also stop Windows from running `gh.exe` / `uv.exe` /
+  `git.exe` from the working directory (`NoDefaultCurrentDirectoryInExePath`). Found by the
+  reviewer and security-auditor agents before the first commit. Alternatives: GraphQL
+  `vulnerabilityAlerts` (one call, no advisories or Actions); pinning Actions by tag so
+  Dependabot sees versions (tags can be moved — SHA pins are required, D-012); showing report
+  titles (convenient, but injectable); triage by Claude now (needs the read-only subagent of
+  LUY-118 first).
