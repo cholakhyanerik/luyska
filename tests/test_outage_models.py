@@ -1,4 +1,4 @@
-"""Outage models (LUY-009): Outage and OutageTarget."""
+"""Outage models: Outage and OutageTarget (LUY-009), UnparsedLine (LUY-011)."""
 
 import hashlib
 from datetime import UTC, date, datetime, time, timedelta
@@ -19,9 +19,11 @@ from luyska.models import (
     OutageTarget,
     SettlementKind,
     Street,
+    UnparsedLine,
+    UnparsedReason,
     Utility,
 )
-from luyska.models.outage import HOUSE_TEXT_LENGTH
+from luyska.models.outage import HOUSE_TEXT_LENGTH, LINE_LENGTH
 from luyska.times import YEREVAN, yerevan_moment
 
 DAY = date(2026, 12, 16)
@@ -52,22 +54,6 @@ def outage_fields(**overrides: Any) -> dict[str, Any]:
 
 def make_outage(**fields: Any) -> Outage:
     return Outage(**outage_fields(**fields))
-
-
-@pytest.fixture
-def yerevan(db: SQLAlchemy) -> tuple[City, District, Street]:
-    city = City(
-        slug="yerevan",
-        name_hy="Երևան",
-        kind=SettlementKind.CITY,
-        marz=Marz.YEREVAN,
-    )
-    district = District(city=city, slug="kentron", name_hy="Կենտրոն")
-    street = Street(city=city, slug="baghramyan-avenue", name_hy="Բաղրամյան պողոտա")
-    street.districts.append(district)
-    db.session.add(street)
-    db.session.flush()
-    return city, district, street
 
 
 def test_create_app_registers_the_outage_tables(db: SQLAlchemy) -> None:
@@ -356,6 +342,23 @@ LOOKUPS = [
         "sqlite_autoindex_outage_1",  # the unique constraint's index
         id="by content hash",
     ),
+    pytest.param(
+        sa.select(UnparsedLine.id)
+        .where(UnparsedLine.resolved_at.is_(None))
+        .order_by(UnparsedLine.created_at),
+        "ix_unparsed_line_created_at",  # partial: open lines only
+        id="open unparsed lines",
+    ),
+    pytest.param(
+        sa.select(UnparsedLine.id).where(UnparsedLine.outage_id == 1),
+        "ix_unparsed_line_outage_id",
+        id="unparsed lines of an outage",
+    ),
+    pytest.param(
+        sa.select(UnparsedLine.id).where(UnparsedLine.content_hash == digest(TEXT)),
+        "sqlite_autoindex_unparsed_line_1",
+        id="unparsed line by content hash",
+    ),
 ]
 
 
@@ -366,4 +369,111 @@ def test_lookups_use_an_index(db: SQLAlchemy, query: sa.Select, index: str) -> N
     compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
     plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
     details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in details, details
+    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
+
+
+# --- unparsed lines (LUY-011) ----------------------------------------------------------------
+
+LINE = "Անհայտ փող. 5"
+
+
+def line_fields(**overrides: Any) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "reason": UnparsedReason.UNKNOWN_STREET,
+        "source_url": SOURCE,
+        "raw_text": LINE,
+        "language": Language.HY,
+        "content_hash": digest(LINE),
+    }
+    return fields | overrides
+
+
+def test_unparsed_lines_with_and_without_an_outage(db: SQLAlchemy) -> None:
+    outage = make_outage()
+    unknown = UnparsedLine(outage=outage, **line_fields())
+    broken = UnparsedLine(
+        **line_fields(reason=UnparsedReason.MALFORMED, raw_text="|||", content_hash=digest("|||"))
+    )
+    db.session.add_all([unknown, broken])
+    db.session.commit()
+    db.session.expunge_all()
+
+    stored = db.session.scalars(sa.select(UnparsedLine).order_by(UnparsedLine.id)).all()
+    assert [line.outage_id is not None for line in stored] == [True, False]
+    assert stored[0].outage.content_hash == digest(TEXT)
+    assert stored[0].created_at.tzinfo is UTC
+    assert stored[0].resolved_at is None
+    raw = db.session.execute(sa.text("SELECT reason FROM unparsed_line ORDER BY id")).scalars()
+    assert raw.all() == ["unknown-street", "malformed"]
+
+
+def test_a_repeated_fetch_finds_the_stored_line(db: SQLAlchemy) -> None:
+    db.session.add(UnparsedLine(**line_fields()))
+    db.session.commit()
+    db.session.add(UnparsedLine(**line_fields(source_url=SOURCE + "&page=2")))
+    with pytest.raises(IntegrityError, match=r"(?i)unique"):
+        db.session.flush()
+    db.session.rollback()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("source_url", "javascript:alert(1)"),
+        ("source_url", None),
+        ("content_hash", "abc"),
+        ("raw_text", "  "),
+        ("raw_text", None),
+    ],
+)
+def test_unparsed_lines_follow_the_outage_text_rules(field: str, value: object) -> None:
+    """The admin page links to the source and shows the text (LUY-102)."""
+    with pytest.raises(ValueError, match=field):
+        UnparsedLine(**line_fields(**{field: value}))
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"source_url": "javascript:alert(1)"}, id="source url"),
+        pytest.param({"raw_text": " "}, id="blank text"),
+        pytest.param({"content_hash": "abc"}, id="short hash"),
+    ],
+)
+def test_the_database_refuses_bad_unparsed_lines(db: SQLAlchemy, fields: dict[str, Any]) -> None:
+    with pytest.raises(IntegrityError, match=r"(?i)check"):
+        db.session.execute(sa.insert(UnparsedLine.__table__).values(**line_fields(**fields)))
+    db.session.rollback()
+
+
+@pytest.mark.parametrize("how", ["orm", "core"])
+def test_deleting_an_outage_deletes_its_unparsed_lines(db: SQLAlchemy, how: str) -> None:
+    outage = make_outage()
+    db.session.add_all([UnparsedLine(outage=outage, **line_fields()), outage])
+    db.session.add(UnparsedLine(**line_fields(raw_text="x", content_hash=digest("x"))))
+    db.session.commit()
+    if how == "orm":
+        db.session.delete(outage)
+    else:
+        db.session.execute(sa.delete(Outage))
+    db.session.commit()
+    assert db.session.scalars(sa.select(UnparsedLine.raw_text)).all() == ["x"]
+
+
+def test_an_unparsed_line_has_a_length_limit(db: SQLAlchemy) -> None:
+    """A longer "line" is a block of the page: a parser bug, not something to store."""
+    assert UnparsedLine(**line_fields(raw_text="ա" * LINE_LENGTH)).raw_text == "ա" * LINE_LENGTH
+    with pytest.raises(ValueError, match=f"at most {LINE_LENGTH}"):
+        UnparsedLine(**line_fields(raw_text="ա" * (LINE_LENGTH + 1)))
+    too_long = line_fields(raw_text="a" * (LINE_LENGTH + 1))
+    with pytest.raises(IntegrityError, match=r"(?i)check"):
+        db.session.execute(sa.insert(UnparsedLine.__table__).values(**too_long))
+    db.session.rollback()
+
+
+def test_scraped_text_loses_nul_characters() -> None:
+    """PostgreSQL refuses NUL: one on a utility page would fail the whole batch (audit)."""
+    assert make_outage(raw_text=TEXT + "\x00").raw_text == TEXT
+    assert UnparsedLine(**line_fields(raw_text="Ա\x00Բ")).raw_text == "ԱԲ"
+    with pytest.raises(ValueError, match="blank"):
+        UnparsedLine(**line_fields(raw_text="\x00 "))

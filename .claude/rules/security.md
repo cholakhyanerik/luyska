@@ -26,11 +26,13 @@ paths:
 - **Auth:** Telegram Login Widget — verify the HMAC-SHA256 hash and `auth_date` freshness.
   Magic links — signed (itsdangerous), ≤ 15 min, single use. `User.email` holds only an address
   proven by a link click; mail goes to the stored address, never the typed text (D-034).
-  Users touch only their own data: queries filter by the owner (`Place.user_id`), never
-  `db.session.get(Model, id)` alone; tests use a second user.
+  Users touch only their own data: queries filter by the owner (`Place.user_id`,
+  `Complaint.user_id`), never `db.session.get(Model, id)` alone; tests use a second user.
 - **Webhook and cron endpoints** require a secret header compared with `hmac.compare_digest`.
-- **Abuse:** rate-limit login, `/check` and "no power" reports; a report shows on the map only
-  after 3+ reports from one street; 1 report per account per hour.
+- **Abuse:** rate-limit login, `/check`, "no power" reports and new complaints; a report shows on
+  the map only after 3+ reports from one street, counted per utility and only from accounts
+  with a linked Telegram account or a place on that street (email accounts are free to make);
+  1 report per account per hour.
 - **SSRF:** fetchers request only allow-listed hosts, with timeouts and response size limits.
 - **Headers:** CSP (no inline JS), HSTS, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`.

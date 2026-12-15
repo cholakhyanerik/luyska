@@ -1,6 +1,7 @@
 """Guards for the repository rules in CLAUDE.md (rules 5, 7, 13, 17)."""
 
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -114,3 +115,34 @@ def test_readme_exists_and_is_short_form() -> None:
         p for p in re.split(r"\n\s*\n", text) if len(p) > 600 and not p.startswith("```")
     ]
     assert not long_paragraphs, "README: use short lists, not long paragraphs"
+
+
+# Invisible and direction-changing characters (zero-width, soft hyphen, BOM, bidi controls,
+# line separators): invisible in an editor and in review, they change what code does or what a
+# reader sees. Source writes them as escapes. ZWJ (U+200D) is allowed: emoji need it.
+_HIDDEN_CHARACTERS = re.compile(
+    "[\u00ad\u061c\u200b\u200c\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]"
+)
+_TEXT_SUFFIXES = frozenset(
+    {".py", ".md", ".toml", ".yml", ".yaml", ".json", ".jsonc", ".txt", ".html", ".css", ".js"}
+)
+
+
+def test_no_invisible_characters_in_tracked_files() -> None:
+    """Regression (LUY-011): an edit wrote a regex's escapes as the invisible characters
+    themselves; an editor that drops them would have silently broken the label cleaning."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8")
+    found = []
+    for name in filter(None, listed.split("\0")):
+        path = ROOT / name
+        if path.suffix not in _TEXT_SUFFIXES or not path.is_file():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            if _HIDDEN_CHARACTERS.search(line):
+                found.append(f"{name}:{number}")
+    assert not found, "write these characters as escapes: " + ", ".join(found)

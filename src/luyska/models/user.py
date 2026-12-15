@@ -26,15 +26,15 @@
   user follows an address once: the add-place service does (LUY-049, LUY-056).
 - `label` («Տուն», «Ծնողներ») is optional and fits an inline button (24 characters, design
   system p. 23). Labels and houses are one line of an alert: controls and whitespace runs
-  become one space, invisible and direction-changing characters are removed (`_one_line`).
+  become one space, invisible and direction-changing characters are removed (`luyska.models.text`).
   Stored raw otherwise: escaping is the renderer's job (Jinja, the Telegram parse mode).
 - `power` / `water` / `gas` are the utilities followed (one column per `Utility` member, at
   least one set, CHECK); `evening` / `morning` choose the alert slots (the evening before, the
   morning of the day; both off leaves `/today` and the site).
 - Deleting a user deletes their places (database cascade, LUY-057); every table that refers to
-  `user_account` cascades too (a test walks the schema). A city, district or street that places
-  refer to cannot be deleted. Places are indexed by user, city, district and street (the
-  matcher looks them up by each, LUY-058).
+  `user_account`, `place` or anything deleted with them cascades too (a test walks the
+  schema). A city, district or street that places refer to cannot be deleted. Places are
+  indexed by user, city, district and street (the matcher looks them up by each, LUY-058).
 """
 
 import re
@@ -59,6 +59,7 @@ from luyska.extensions import db
 from luyska.languages import DEFAULT_LANGUAGE, Language
 from luyska.models.address import City, District, Street
 from luyska.models.outage import Utility
+from luyska.models.text import one_line
 from luyska.times import utc_now
 
 __all__ = [
@@ -83,12 +84,6 @@ HOUSE_LENGTH: Final = 20
 _EMAIL_LOCAL: Final = r"[A-Za-z0-9.!#$%&'*+?^_`{|}~-]+"
 _DOMAIN_LABEL: Final = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _EMAIL: Final = re.compile(rf"{_EMAIL_LOCAL}@{_DOMAIN_LABEL}(?:\.{_DOMAIN_LABEL})+")
-# Labels and houses: controls become spaces (a newline would break an alert's line); invisible
-# and direction-changing characters go (they reorder a line or hide a difference: «21​»
-# is not house 21), and so do lone surrogates (UTF-8 cannot store them). ZWJ and ZWNJ stay:
-# emoji sequences and some scripts need them.
-_CONTROL: Final = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-_INVISIBLE: Final = re.compile("[­؜​‎‏‪-‮⁠-⁤⁦-⁩﻿\ud800-\udfff]")
 
 
 class Plan(StrEnum):
@@ -120,16 +115,6 @@ def normalize_email(email: str | None) -> str | None:
     if len(cleaned) > EMAIL_LENGTH or _EMAIL.fullmatch(cleaned) is None:
         raise ValueError("email must be an ASCII address of the form local@domain.tld")
     return cleaned.lower()  # ASCII: the length stays the same
-
-
-def _one_line(text: str | None, key: str, limit: int) -> str | None:
-    """User text for one line of a message: invisible characters removed, controls and
-    whitespace runs as one space, trimmed; blank → None; longer than `limit` → `ValueError`."""
-    visible = _INVISIBLE.sub("", _CONTROL.sub(" ", text or ""))
-    cleaned = " ".join(visible.split()) or None
-    if cleaned is not None and len(cleaned) > limit:
-        raise ValueError(f"{key} must be at most {limit} characters")
-    return cleaned
 
 
 class User(db.Model):
@@ -207,11 +192,11 @@ class Place(db.Model):
 
     @validates("label")
     def _clean_label(self, key: str, label: str | None) -> str | None:
-        return _one_line(label, key, LABEL_LENGTH)
+        return one_line(label, key, LABEL_LENGTH)
 
     @validates("house")
     def _clean_house(self, key: str, house: str | None) -> str | None:
-        return _one_line(house, key, HOUSE_LENGTH)
+        return one_line(house, key, HOUSE_LENGTH)
 
     @classmethod
     def follows(cls, utility: Utility) -> InstrumentedAttribute[bool]:

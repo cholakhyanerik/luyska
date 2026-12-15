@@ -3,6 +3,44 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.24] - 2026-12-15
+
+### Added
+- `Notification`: one row per alert — place, outage, channel (Telegram, email), slot
+  (evening, morning, instant, back on) and the outage start it announced, unique together,
+  so a slot that runs twice sends each alert once and a moved outage gets new alerts;
+  `sent_at` / `failed_at` (never both) and a partial index on alerts still open (LUY-011).
+- `Report`: an account's "no power" / "power is back" for a utility on a street (or a
+  village), indexed for the hourly rate limit, the per-street threshold and the map (LUY-011).
+- `Complaint`: addressee (ENA, Veolia Jur, Gazprom Armenia, PSRC), language, body (at most
+  5 000 characters, cleaned), status (draft, sent, answered), the outage it is about; it
+  keeps its text when the outage goes (LUY-011).
+- `UnparsedLine`: a line a parser could not read or resolve, with reason, source, the outage
+  it belongs to, a unique hash for repeated fetches and `resolved_at`; at most 2 000
+  characters; a partial index lists the open ones (LUY-011).
+- `luyska.models.text`: one cleaning for user text, a line (labels, houses) or a block
+  (complaints) (LUY-011).
+- A test that walks the schema: every row that points into a user's data is deleted with it
+  (LUY-011).
+- A test that refuses invisible and direction-changing characters in tracked files (LUY-011).
+- Tasks: LUY-122 (delete reports after 7 days); review notes added to LUY-062, LUY-084,
+  LUY-085, LUY-088 to LUY-090, LUY-092, LUY-102 and LUY-120.
+
+### Changed
+- The `yerevan` test fixture lives in `tests/conftest.py` (LUY-011).
+- `.claude/rules`: report threshold and complaint abuse limits, owner filters (security);
+  cascades, text cleaning, escapes in source, server-detail masking (python) (D-035).
+
+### Fixed
+- The label and house cleaning regex held its invisible characters literally instead of as
+  escapes; an editor that dropped them would have broken it unseen (LUY-011).
+- Scraped text loses NUL characters, which PostgreSQL refuses (one would fail a whole batch)
+  (LUY-011).
+
+### Security
+- Logs mask PostgreSQL's DETAIL and CONTEXT texts wherever they appear: a value spanning lines
+  (a complaint body in "Failing row contains (…)") was printed after its first line (LUY-011).
+
 ## [0.1.23] - 2026-12-15
 
 ### Added

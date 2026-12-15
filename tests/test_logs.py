@@ -35,6 +35,7 @@ from luyska.logs import (
     escape_controls,
     redact,
     remove_library_handlers,
+    server_details,
 )
 from luyska.version import VERSION
 from luyska.wsgi import production_app
@@ -534,6 +535,74 @@ def test_lone_surrogates_are_printed_as_escapes(capsys: pytest.CaptureFixture[st
 )
 def test_redact(text: str, expected: str) -> None:
     assert redact(text) == expected
+
+
+class FakeDiag:
+    """psycopg's `Diagnostic`: PostgreSQL's DETAIL keeps the newlines of a row value."""
+
+    message_detail = (
+        "Failing row contains (7, 3, null, ena, hy, Anna Petrosyan\n"
+        "Mashtots 21 apt 7, acc 1234567890, draft, 2026-12-15)."
+    )
+    context = None
+
+
+class FakePgError(Exception):
+    diag = FakeDiag()
+
+
+def raise_check_violation() -> None:
+    """Raises what SQLAlchemy raises for a psycopg CHECK violation: the server's error as
+    `orig` and as the cause, its text inside the message."""
+    message = 'new row for relation "complaint" violates check constraint'
+    error = FakePgError(f"{message}\nDETAIL:  {FakeDiag.message_detail}")
+    raise sa.exc.IntegrityError("INSERT INTO complaint …", None, error) from error
+
+
+def test_multi_line_server_details_are_masked(capsys: pytest.CaptureFixture[str]) -> None:
+    """Regression (LUY-011 audit): the row pattern stopped at the first newline, so a complaint
+    body's second line reached the log in full (and would reach Sentry, LUY-072)."""
+    capsys.readouterr()
+    logger = logging.getLogger("luyska.tests")
+    try:
+        raise_check_violation()
+    except sa.exc.IntegrityError as error:
+        logger.exception("complaint not stored")
+        logger.error("complaint not stored: %s", error)  # in the message, escaped
+    output = capsys.readouterr().err
+    assert "violates check constraint" in output  # what went wrong stays readable
+    assert "(server detail hidden)" in output
+    for secret in ("Petrosyan", "Mashtots", "1234567890"):
+        assert secret not in output
+
+
+def test_server_details_walk_the_chain() -> None:
+    try:
+        raise_check_violation()
+    except sa.exc.IntegrityError as error:
+        assert server_details(error) == [FakeDiag.message_detail]
+    assert server_details(None) == []
+    assert server_details(ValueError("no diag")) == []
+
+
+def test_single_line_server_details_keep_their_wording(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class KeyDiag:
+        message_detail = "Key (email)=(anna@example.com) already exists."
+        context = None
+
+    class UniqueError(Exception):
+        diag = KeyDiag()
+
+    capsys.readouterr()
+    try:
+        raise UniqueError(f"duplicate key\nDETAIL:  {KeyDiag.message_detail}")
+    except UniqueError:
+        logging.getLogger("luyska.tests").exception("signup failed")
+    output = capsys.readouterr().err
+    assert "Key (email)=(…) already exists." in output
+    assert "anna" not in output
 
 
 @pytest.mark.parametrize(

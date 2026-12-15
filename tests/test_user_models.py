@@ -13,11 +13,9 @@ from luyska.languages import Language
 from luyska.models import (
     City,
     District,
-    Marz,
     Place,
     PlaceLevel,
     Plan,
-    SettlementKind,
     Street,
     User,
     Utility,
@@ -28,17 +26,6 @@ from luyska.models.user import EMAIL_LENGTH, HOUSE_LENGTH, LABEL_LENGTH
 TELEGRAM_ID = 7_123_456_789  # above 2³¹, as new Telegram ids are
 
 type Yerevan = tuple[City, District, Street]
-
-
-@pytest.fixture
-def yerevan(db: SQLAlchemy) -> Yerevan:
-    city = City(slug="yerevan", name_hy="Երևան", kind=SettlementKind.CITY, marz=Marz.YEREVAN)
-    district = District(city=city, slug="kentron", name_hy="Կենտրոն")
-    street = Street(city=city, slug="mashtots-avenue", name_hy="Մաշտոցի պողոտա")
-    street.districts.append(district)
-    db.session.add(street)
-    db.session.flush()
-    return city, district, street
 
 
 def user_row(**fields: Any) -> dict[str, Any]:
@@ -304,13 +291,13 @@ def test_a_place_needs_a_user_and_a_city(db: SQLAlchemy, yerevan: Yerevan) -> No
         ("Մամայի\nտուն", "Մամայի տուն"),  # one line of an alert stays one line
         ("Office\r\n\tdesk", "Office desk"),
         ("Dacha\x00\x1b[31m", "Dacha [31m"),  # control characters become spaces
-        (" ", None),  # a line separator alone is blank
-        ("​", None),  # so is an invisible character
-        ("Home‮emoh", "Homeemoh"),  # no reordering of the alert line
-        ("⁦Տուն⁩", "Տուն"),
-        ("Տ­ուն﻿", "Տուն"),
+        ("\u2028", None),  # a line separator alone is blank
+        ("\u200b", None),  # so is an invisible character
+        ("Home\u202eemoh", "Homeemoh"),  # no reordering of the alert line
+        ("\u2066Տուն\u2069", "Տուն"),
+        ("Տ\u00adուն\ufeff", "Տուն"),
         ("\ud800x", "x"),  # a lone surrogate (UTF-8 cannot store it)
-        ("👨‍👩‍👧", "👨‍👩‍👧"),  # ZWJ joins an emoji: kept
+        ("👨\u200d👩\u200d👧", "👨\u200d👩\u200d👧"),  # ZWJ joins an emoji: kept
         ("   ", None),
         (None, None),
     ],
@@ -372,19 +359,34 @@ def test_places_that_users_follow_cannot_be_deleted(
     db.session.rollback()
 
 
+# Foreign keys into a user's data that may set NULL instead of cascading, each with why its
+# row keeps no personal data. Empty: every row that points into a user's data goes with it.
+SET_NULL_ALLOWED: frozenset[str] = frozenset()
+
+
 def test_every_reference_to_a_user_goes_when_the_user_goes() -> None:
-    """LUY-057: deleting an account leaves no row that points at it. A new table with a
-    `user_account` foreign key must cascade (or set NULL on a column that keeps no personal
-    data), or account deletion fails or leaves the row behind."""
-    references = [
-        key
-        for table in Place.metadata.tables.values()
-        for key in table.foreign_keys
-        if key.column.table.name == "user_account"
-    ]
-    assert references
-    for key in references:
-        assert key.ondelete in {"CASCADE", "SET NULL"}, key.parent
+    """LUY-057: deleting an account leaves no row that points at it, at its places or at
+    anything else deleted with it (reports, complaints, notifications, and whatever cascades
+    from those). A new foreign key into that set must cascade; SET NULL only on the list
+    above (audit of LUY-011: SET NULL could keep personal text behind)."""
+    tables = Place.metadata.tables
+    deleted = {"user_account"}
+    growing = True
+    while growing:  # the tables a user's deletion reaches through cascades
+        reached = {
+            table.name
+            for table in tables.values()
+            for key in table.foreign_keys
+            if key.column.table.name in deleted and key.ondelete == "CASCADE"
+        }
+        growing = not reached <= deleted
+        deleted |= reached
+    assert {"place", "report", "complaint", "notification"} <= deleted
+    for table in tables.values():
+        for key in table.foreign_keys:
+            if key.column.table.name in deleted:
+                name = f"{table.name}.{key.parent.name}"
+                assert key.ondelete == "CASCADE" or name in SET_NULL_ALLOWED, name
 
 
 LOOKUPS = [

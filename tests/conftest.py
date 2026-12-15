@@ -8,7 +8,7 @@ environment changes it with `monkeypatch.setenv`, which restores `testing` after
 Fixtures: `app` (one per session, schema created; never change its config — build your own with
 `create_app(overrides)`), `db` (the extension; every change of the test rolled back afterwards,
 commits included), `client` (the app's test client, always inside `db`, so route commits are
-rolled back too), `flask_cli`.
+rolled back too), `flask_cli`, `yerevan` (a city, one district and one street in it, flushed).
 """
 
 import os
@@ -25,6 +25,7 @@ from flask_sqlalchemy import SQLAlchemy
 from luyska import create_app
 from luyska.config import ENV_VAR, OPTIONAL_SETTINGS, Environment
 from luyska.extensions import db as _db
+from luyska.models import City, District, Marz, SettlementKind, Street
 
 os.environ[ENV_VAR] = Environment.TESTING
 # Development and production apps built in tests read it; many tools set it for themselves.
@@ -87,6 +88,18 @@ def db(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Iterator[SQLAlchemy]:
 def client(app: Flask, db: SQLAlchemy) -> FlaskClient:
     """Inside `db`: a route that commits must not leave rows for later tests."""
     return app.test_client()
+
+
+@pytest.fixture
+def yerevan(db: SQLAlchemy) -> tuple[City, District, Street]:
+    """Yerevan with Kentron and Mashtots Avenue (in Kentron), flushed: they have ids."""
+    city = City(slug="yerevan", name_hy="Երևան", kind=SettlementKind.CITY, marz=Marz.YEREVAN)
+    district = District(city=city, slug="kentron", name_hy="Կենտրոն")
+    street = Street(city=city, slug="mashtots-avenue", name_hy="Մաշտոցի պողոտա")
+    street.districts.append(district)
+    db.session.add(street)
+    db.session.flush()
+    return city, district, street
 
 
 @pytest.fixture

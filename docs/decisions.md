@@ -440,9 +440,43 @@ Format: `D-NNN · date · decision` — why; alternatives.
   migration. Booleans per utility are portable, indexable and typed; a test fails when a new
   `Utility` member has no column. Inline button labels are at most 24 characters (bot rules,
   design system p. 23); widening later is additive, shrinking is not. An RLO in a label
-  reorders the alert line, and «21​» would never match house 21. Alternatives: table
+  reorders the alert line, and «21» plus a zero-width space would never match house 21. Alternatives: table
   `users` (breaks the singular convention) or a quoted `user`; a `place_utility` association
   table (a join per match); a bitmask (opaque in SQL); Unicode emails with IDNA (look-alikes,
   differing `lower()`); an `email_verified_at` column (stores third-party addresses, worse for
   data minimisation); a stored `level` enum; a numeric `house_number` column now (added
   additively if matching needs it).
+- **D-035 · 2026-12-15 · Alerts, reports, complaints, unparsed lines (LUY-011): `Notification`
+  is the alert's idempotency key — unique (place, outage, channel, slot, announced start),
+  claimed by inserting before sending, then `sent_at` or `failed_at` (never both), a partial
+  index on open alerts, no user column; `Report` keeps account, utility (no default), kind,
+  city and street (no house, no saved place) and the time, indexed for the rate limit, the
+  street threshold and the map's last hour; `Complaint` keeps addressee (enum ahead of
+  LUY-089), language, a cleaned body of at most 5 000 characters, a status (draft, sent,
+  answered) and the outage (SET NULL); `UnparsedLine` keeps the line's text (at most 2 000
+  characters), reason, source, a parser-computed unique hash, an optional outage (CASCADE)
+  and `resolved_at`, with a partial index on open lines; everything that points into a
+  user's data cascades (a test walks the closure); stored complaint bodies will keep
+  placeholders for name, apartment and account number (LUY-090); log masking takes
+  PostgreSQL's DETAIL and CONTEXT from the exception chain.** Why: the reviewer agent showed
+  that a key without the announced start drops every alert for an outage ENA moves (LUY-028
+  keeps its id) — a silent missed outage; that a row neither sent nor failed must be found
+  without a scan and a Telegram 400 must not be retried forever; that a default utility lets a
+  "no water" report feed the power map. The address result page reports one-off addresses,
+  so a report holds its street, not a `Place`; the map and threshold work per street, so the
+  house is not kept. The place gives the user, so a user column would repeat it. A line from a
+  planned announcement lacks its district header, so LUY-102 re-parses the outage's text
+  instead of storing a fragment. The security-auditor agent reproduced a leak: PostgreSQL's
+  "Failing row contains (…)" keeps the newlines of a value, and the line pattern stopped at the
+  first one, printing the rest of a complaint body — exact strings from `diag` close it for
+  any value; it also showed that complaint bodies would hold names and account numbers
+  forever (hence placeholders), that three free email accounts could fake an outage (LUY-085
+  counts accounts with Telegram or a place on the street), that a SET NULL key could keep
+  personal text after deletion (allow-list, empty), and that NUL fails PostgreSQL inserts.
+  An edit also wrote a regex's `\u` escapes as the invisible characters themselves; a repo
+  test now refuses them in tracked files. Alternatives: `user_id` on notifications (spec;
+  redundant); a `Slot.CHANGED` instead of the announced start (needs its own "already told"
+  rule); a status enum on notifications (`sent_at`/`failed_at` carry the time as well); a
+  `place_id` on reports (fails for one-off addresses); a free-text addressee (open relay
+  risk, typos); storing the unresolved fragment and its norm on unparsed lines (loses the
+  district context); masking the whole traceback after "Failing row" (loses the frames).

@@ -8,9 +8,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-011, LUY-120, LUY-013, LUY-014
+- **Next up:** LUY-120, LUY-013, LUY-014, LUY-015
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-122
+- **Next free ID:** LUY-123
 
 ---
 
@@ -19,10 +19,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ### Data model
 Each model task ships its own migration; `test_every_migration_reverts_exactly_what_it_applied`
 and `flask db check` cover it (D-032).
-- **LUY-011** `feature` `XS` — Models `Notification` (unique place+outage+channel+slot), `Report`, `Complaint`, `UnparsedLine`
-  - Done when: uniqueness enforced by a DB constraint, with the slot in the key (evening, morning, instant, back on: the evening and morning alerts of one outage are two rows); every foreign key to `user_account` and `place` cascades on delete, or sets NULL on a row that keeps no personal data (`test_every_reference_to_a_user_goes_when_the_user_goes`); tests pass.
 - **LUY-120** `test` `S` — Run the migration and model tests on a real PostgreSQL
-  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address, outage and user model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
+  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and every model test (`tests/test_*_models.py`, partial indexes and NUL handling included) pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
 
 ## 0.3.0 — Address directory (Yerevan)
 
@@ -152,7 +150,7 @@ and `flask db check` cover it (D-032).
 - **LUY-061** `feature` `S` — Email sender with a signed unsubscribe link
   - Done when: the unsubscribe link disables email for that place only (test); template and body as the email sample on `docs/design-system.pdf` p. 23 — dark, 600 px, inline styles, bot order (answer · place · time · kind + source), one button, unsubscribe per place; an email subscription stores the address only after its magic link is clicked (D-034).
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
-  - Done when: running a slot twice sends each alert once (test).
+  - Done when: running a slot twice sends each alert once (test); a message's rows (one per place) are claimed in one transaction with `INSERT … ON CONFLICT DO NOTHING RETURNING` and only claimed places are sent; open alerts (neither `sent_at` nor `failed_at`) are retried after a set delay, a Telegram 400 or a hard bounce sets `failed_at`; an outage moved after its alert gets new alerts that say it moved (the key holds the announced start), and a cancelled one gets a notice or none, as decided in `docs/decisions.md` (tests).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)
   - Done when: a new emergency row for a subscribed street triggers one alert (test); "new" found by an indexed query (a `starts_at` window, or an index on `created_at`).
 - **LUY-064** `feature` `XS` — "Share with neighbours" / "Add parents' address" deep links in every alert
@@ -206,26 +204,28 @@ and `flask db check` cover it (D-032).
 ## 0.10.0 — Map and "no power" reports
 
 - **LUY-084** `feature` `S` — "I have no power" / "Power is back" in bot and site → `Report` (1 per hour per account)
-  - Done when: a second report within an hour is refused (test); on phones Report joins Follow in the address result's bottom action bar with the short label `report.no_power_short` (`docs/design-system.pdf` pp. 21, 24).
+  - Done when: a second report within an hour is refused (test); one report service for bot and site requires a street when the city has streets and checks `street.city_id` (tests); on phones Report joins Follow in the address result's bottom action bar with the short label `report.no_power_short` (`docs/design-system.pdf` pp. 21, 24).
 - **LUY-085** `feature` `S` — Show an outage after ≥ 3 reports from one street within 1 h; auto-expire
-  - Done when: tests cover the threshold and expiry.
+  - Done when: tests cover the threshold and expiry; the count is per utility and counts only accounts with a linked Telegram account or a `Place` on that street, plus a per-IP limit when reporting (kept in memory or KV, never stored) — three new email-only accounts do not reach it (test); street-less reports count only for villages.
 - **LUY-086** `feature` `S` — Map page (Leaflet + OSM): ENA emergency outages + aggregated reports; street geocodes cached
   - Done when: the map shows both layers from fixture data; works on mobile.
 - **LUY-087** `feature` `XS` — Map JSON API with 60 s cache and rate limit
   - Done when: repeated calls within 60 s hit the cache; excess requests get 429.
+- **LUY-122** `feature` `XS` — Delete reports after the retention period
+  - Done when: a cron task deletes reports older than 7 days (the threshold and the rate limit need an hour; history the map or the data API needs is kept as counts per street and day, without accounts) (test); the period stands in the privacy policy (LUY-081).
 - **LUY-088** `feature` `S` — Opt-in "outage near you" alert from reports
-  - Done when: crossing the threshold alerts subscribed users on that street once (test).
+  - Done when: crossing the threshold alerts subscribed users on that street once (test); these alerts have no `Outage`, so they get their own key table (additive).
 
 ## 0.11.0 — Complaints, compensation, partners
 
 - **LUY-089** `research` `S` — Complaint addressees (ENA, PSRC, government e-request) and compensation rules
-  - Done when: addressees, formats and legal basis recorded with sources in `docs/`.
+  - Done when: addressees, formats and legal basis recorded with sources in `docs/`; `Addressee` members confirmed or changed by a migration; government e-request recorded as a delivery channel, not an addressee.
 - **LUY-090** `feature` `S` — Complaint generator: hy/ru/en templates filled with outage data
-  - Done when: generated text includes address, outage times and source link (snapshot tests).
+  - Done when: generated text includes address, outage times and source link (snapshot tests); the stored body keeps placeholders for name, apartment and account number, filled in only in the copy the user downloads or copies, never stored (D-035); per-account and per-IP limits on new complaints; complaint queries filter by `Complaint.user_id` (test with a second user).
 - **LUY-091** `feature` `S` — Compensation wizard for damaged appliances: steps, documents, generated application
   - Done when: the wizard produces a complete application for a fixture case.
 - **LUY-092** `feature` `XS` — Collective complaint per building (residents join one complaint)
-  - Done when: joining increments the count once per user (test).
+  - Done when: joining increments the count once per user (test); members in their own table, deleted with each member's account; the shared body holds no member's personal data.
 - **LUY-093** `feature` `S` — Partner block (stabilisers, UPS, power banks) on outage pages; click tracking
   - Done when: partner links come from config; clicks counted without personal data.
 - **LUY-094** `ops` `XS` `owner` — Agree commissions with 1–2 local shops
@@ -251,7 +251,7 @@ and `flask db check` cover it (D-032).
 - **LUY-101** `feature` `S` — Admin metrics: subscribers, 30-day retention, parse accuracy, unparsed lines
   - Done when: admin-only page shows the four numbers (access test).
 - **LUY-102** `feature` `S` — Admin page to review `UnparsedLine` and add street aliases
-  - Done when: adding an alias re-resolves matching lines (test).
+  - Done when: adding an alias re-resolves matching lines by re-parsing their outage's `raw_text` (a line lacks its district header) and sets `resolved_at` (test); admin-only (tests with an anonymous and a normal user); CSRF on the alias form; line text autoescaped, with control and direction characters shown visibly; aliases go through `normalize_name`; resolved lines and malformed ones older than 30 days are deleted.
 
 ---
 

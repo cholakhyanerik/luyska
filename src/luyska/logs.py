@@ -15,8 +15,11 @@
 - Personal data stays out of logs by policy (`.claude/rules/python.md`). The formatter is the
   safety net: control characters are escaped (no forged lines, no terminal escape sequences),
   and emails, URL credentials, Telegram bot tokens and the values PostgreSQL quotes in its
-  errors are masked, tracebacks included. Every pattern runs in linear time, and a record is
-  cut at `MAX_RECORD_LENGTH`.
+  errors are masked, tracebacks included. A value may span lines (a complaint body), which no
+  line pattern can bound: the DETAIL and CONTEXT texts the server attached to an exception in
+  the record (`diag`, through the whole chain) are masked as exact strings first
+  (`server_details`). Every pattern runs in linear time, and a record is cut at
+  `MAX_RECORD_LENGTH`.
 - `LOG_LEVEL` always wins: the `luyska` logger is pinned to it (Flask would switch a debug
   app to DEBUG). Third-party loggers that print URLs or payloads stay at WARNING or above;
   console handlers that `basicConfig()` or a library attached (pyTelegramBotAPI adds a raw
@@ -116,6 +119,55 @@ _REDACTIONS: Final[tuple[tuple[str, re.Pattern[str], Replacement], ...]] = (
 )
 
 
+_DIAG_FIELDS: Final = ("message_detail", "context")  # psycopg: DETAIL and CONTEXT lines
+_MAX_CHAIN: Final = 20
+_HIDDEN: Final = "(server detail hidden)"
+
+
+def server_details(error: BaseException | None) -> list[str]:
+    """The DETAIL and CONTEXT texts PostgreSQL attached to `error` or any exception chained to
+    it (`__cause__`, `__context__`, SQLAlchemy's `orig`): they quote row values, which may
+    span lines. Longest first, so a text inside another is replaced after it."""
+    details: set[str] = set()
+    seen: set[int] = set()
+    pending = [error]
+    while pending and len(seen) < _MAX_CHAIN:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        diag = getattr(current, "diag", None)
+        for field in _DIAG_FIELDS:
+            value = getattr(diag, field, None)
+            if isinstance(value, str) and value.strip():
+                details.add(value)
+        orig = getattr(current, "orig", None)
+        pending += [current.__cause__, current.__context__]
+        if isinstance(orig, BaseException):
+            pending.append(orig)
+    return sorted(details, key=len, reverse=True)
+
+
+def mask_server_details(text: str, details: list[str]) -> str:
+    """`text` with each of `details` (`server_details`) masked, as printed raw and as
+    `escape_controls` prints it in a message. Single-line details go through `redact`, which
+    keeps PostgreSQL's wording around the values; others are hidden whole."""
+    for detail in details:
+        masked = redact(detail)
+        if "\n" in detail or "\r" in detail or masked == detail:
+            masked = _HIDDEN
+        text = text.replace(detail, masked).replace(escape_controls(detail), masked)
+    return text
+
+
+def _record_details(record: logging.LogRecord) -> list[str]:
+    """`server_details` of the record's exception and of exceptions among its arguments."""
+    errors = [record.exc_info[1]] if record.exc_info else []
+    args = record.args if isinstance(record.args, tuple) else (record.args,)
+    errors += [arg for arg in args if isinstance(arg, BaseException)]
+    return sorted({d for e in errors for d in server_details(e)}, key=len, reverse=True)
+
+
 def redact(text: str) -> str:
     """`text` with emails, URL credentials, bot tokens and PostgreSQL-quoted values masked."""
     for marker, pattern, replacement in _REDACTIONS:
@@ -155,6 +207,8 @@ class RedactingFormatter(logging.Formatter):
     @override
     def format(self, record: logging.LogRecord) -> str:
         text = super().format(record)
+        if details := _record_details(record):
+            text = mask_server_details(text, details)
         cut = len(text) > 2 * MAX_RECORD_LENGTH
         if cut:  # bounds the work below; a cut word could be half a secret the patterns miss
             text = text[: 2 * MAX_RECORD_LENGTH]

@@ -22,8 +22,20 @@
   CHECK constraints refuse houses (numbers or text) without a street, half a range and
   reversed ranges; `house_text` is at most `HOUSE_TEXT_LENGTH` characters. Nothing
   checks that the street and district are in the target's city: the resolver (LUY-027) does.
-- Deleting an outage deletes its targets (database cascade). A city, district or street that
-  outage targets refer to cannot be deleted.
+- `UnparsedLine`: a row or address line a parser could not read (`MALFORMED`) or resolve to
+  the directory (an unknown or ambiguous settlement or street, unreadable houses), with the
+  line's own text, language and source URL and the outage it belongs to, if any. The text is
+  for the admin to read: a line out of a planned announcement lacks its district header, so
+  an alias added later (LUY-102) resolves the lines by re-parsing their outage's `raw_text`,
+  then sets `resolved_at`. A partial index lists the open lines.
+  `content_hash` is unique: a fetch every 30 minutes finds the line it already stored; the
+  parser hashes what makes a line distinct (its text and outage, or its page for a malformed
+  row). Source URL, text and hash follow the `Outage` rules; a line is at most `LINE_LENGTH`
+  characters. Scraped text may name people (news sites, entrepreneurs in ENA lists): the
+  admin page shows it to admins only (LUY-102).
+- Deleting an outage deletes its targets, notifications and unparsed lines (database cascade);
+  a complaint keeps its text and loses the link. A city, district or street that outage
+  targets refer to cannot be deleted.
 """
 
 import re
@@ -40,6 +52,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    text,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
@@ -51,15 +64,19 @@ from luyska.times import utc_now
 
 __all__ = [
     "HOUSE_TEXT_LENGTH",
+    "LINE_LENGTH",
     "URL_LENGTH",
     "Outage",
     "OutageKind",
     "OutageTarget",
+    "UnparsedLine",
+    "UnparsedReason",
     "Utility",
 ]
 
 URL_LENGTH: Final = 2048
 HOUSE_TEXT_LENGTH: Final = 100
+LINE_LENGTH: Final = 2_000  # an unparsed line; a longer one is a parser bug, not a line
 _HASH_LENGTH: Final = 64  # SHA-256, hex
 _HASH: Final = re.compile(rf"[0-9a-f]{{{_HASH_LENGTH}}}")
 _HTTP_URL: Final = re.compile(r"https?://\S+")
@@ -76,6 +93,50 @@ class OutageKind(StrEnum):
     EMERGENCY = "emergency"
 
 
+class UnparsedReason(StrEnum):
+    """Why a parser stored a line instead of a target."""
+
+    MALFORMED = "malformed"  # the row or text does not fit the source's format
+    UNKNOWN_SETTLEMENT = "unknown-settlement"
+    UNKNOWN_STREET = "unknown-street"
+    AMBIGUOUS_STREET = "ambiguous-street"  # several streets match; none chosen
+    UNREADABLE_HOUSES = "unreadable-houses"
+
+
+def _source_constraints() -> tuple[CheckConstraint, ...]:
+    """Source URL, original text and hash checks shared by `Outage` and `UnparsedLine`."""
+    return (
+        CheckConstraint(
+            "substr(source_url, 1, 8) = 'https://' OR substr(source_url, 1, 7) = 'http://'",
+            name="source_url_http",
+        ),
+        CheckConstraint("trim(raw_text) <> ''", name="raw_text_not_blank"),
+        CheckConstraint(f"length(content_hash) = {_HASH_LENGTH}", name="content_hash_length"),
+    )
+
+
+def _http_url(key: str, url: str) -> str:
+    if not isinstance(url, str) or len(url) > URL_LENGTH or not _HTTP_URL.fullmatch(url):
+        raise ValueError(f"{key} must be an http(s) URL")
+    return url
+
+
+def _sha256_hex(key: str, value: str) -> str:
+    if not isinstance(value, str) or _HASH.fullmatch(value) is None:
+        raise ValueError(f"{key} must be a SHA-256 hex digest in lower case")
+    return value
+
+
+def _not_blank(key: str, text: str, limit: int | None = None) -> str:
+    """Scraped text as it is, without NUL (PostgreSQL refuses it: one NUL on a utility page
+    would fail the whole batch); never blank; at most `limit` characters when given."""
+    if not isinstance(text, str) or not (text := text.replace("\x00", "")).strip():
+        raise ValueError(f"{key} must not be blank")
+    if limit is not None and len(text) > limit:
+        raise ValueError(f"{key} must be at most {limit} characters")
+    return text
+
+
 class Outage(db.Model):
     """One interruption of one utility (see the module docstring)."""
 
@@ -85,12 +146,7 @@ class Outage(db.Model):
         Index(None, "starts_at"),
         Index(None, "ends_at"),
         CheckConstraint("ends_at IS NULL OR ends_at > starts_at", name="ends_after_start"),
-        CheckConstraint(
-            "substr(source_url, 1, 8) = 'https://' OR substr(source_url, 1, 7) = 'http://'",
-            name="source_url_http",
-        ),
-        CheckConstraint("trim(raw_text) <> ''", name="raw_text_not_blank"),
-        CheckConstraint(f"length(content_hash) = {_HASH_LENGTH}", name="content_hash_length"),
+        *_source_constraints(),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -111,21 +167,15 @@ class Outage(db.Model):
 
     @validates("source_url")
     def _check_source_url(self, key: str, url: str) -> str:
-        if not isinstance(url, str) or len(url) > URL_LENGTH or not _HTTP_URL.fullmatch(url):
-            raise ValueError(f"{key} must be an http(s) URL")
-        return url
+        return _http_url(key, url)
 
     @validates("content_hash")
     def _check_content_hash(self, key: str, value: str) -> str:
-        if not isinstance(value, str) or _HASH.fullmatch(value) is None:
-            raise ValueError(f"{key} must be a SHA-256 hex digest in lower case")
-        return value
+        return _sha256_hex(key, value)
 
     @validates("raw_text")
     def _check_raw_text(self, key: str, text: str) -> str:
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError(f"{key} must not be blank")
-        return text
+        return _not_blank(key, text)
 
 
 class OutageTarget(db.Model):
@@ -181,3 +231,45 @@ class OutageTarget(db.Model):
     @classmethod
     def _whole_street_expression(cls) -> ColumnElement[bool]:
         return and_(cls.street_id.is_not(None), cls.house_from.is_(None))
+
+
+class UnparsedLine(db.Model):
+    """A line a parser could not turn into a target (see the module docstring)."""
+
+    __tablename__ = "unparsed_line"
+    __table_args__ = (
+        UniqueConstraint("content_hash"),
+        Index(None, "outage_id"),
+        Index(  # the open lines, for the admin review (LUY-102)
+            None,
+            "created_at",
+            sqlite_where=text("resolved_at IS NULL"),
+            postgresql_where=text("resolved_at IS NULL"),
+        ),
+        CheckConstraint(f"length(raw_text) <= {LINE_LENGTH}", name="raw_text_length"),
+        *_source_constraints(),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    outage_id: Mapped[int | None] = mapped_column(ForeignKey("outage.id", ondelete="CASCADE"))
+    reason: Mapped[UnparsedReason]
+    source_url: Mapped[str] = mapped_column(String(URL_LENGTH))
+    raw_text: Mapped[str] = mapped_column(Text)
+    language: Mapped[Language]  # of `raw_text`
+    content_hash: Mapped[str] = mapped_column(String(_HASH_LENGTH))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    resolved_at: Mapped[datetime | None]
+
+    outage: Mapped[Outage | None] = relationship()
+
+    @validates("source_url")
+    def _check_source_url(self, key: str, url: str) -> str:
+        return _http_url(key, url)
+
+    @validates("content_hash")
+    def _check_content_hash(self, key: str, value: str) -> str:
+        return _sha256_hex(key, value)
+
+    @validates("raw_text")
+    def _check_raw_text(self, key: str, text: str) -> str:
+        return _not_blank(key, text, LINE_LENGTH)

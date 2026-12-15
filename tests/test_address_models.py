@@ -392,7 +392,7 @@ def test_lookups_by_normalised_name_use_an_index(
     compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
     plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
     details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in details, details
+    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
 
 
 def test_any_spelling_finds_the_street_by_its_norm(db: SQLAlchemy) -> None:
