@@ -10,16 +10,23 @@
 - `Mapped[datetime]` columns are `UtcDateTime`: `TIMESTAMP WITH TIME ZONE`, written in UTC and
   read back aware in UTC on every database (SQLite drops the zone, PostgreSQL answers in the
   session's zone); naive values are refused (`luyska.times`).
+- `Mapped[SomeEnum]` columns store the members' values (`"village"`, not `"VILLAGE"`) in a
+  `VARCHAR(ENUM_LENGTH)` with a CHECK constraint `ck_<table>_<enum class, lower case>`, not a
+  PostgreSQL enum type (`ALTER TYPE` cannot run in a transaction). A new member needs a
+  migration that rebuilds that CHECK constraint; the fixed length keeps longer values from
+  changing the column.
 """
 
 import sqlite3
 from datetime import datetime, timedelta
+from enum import Enum
 from pathlib import Path
 from typing import Any, Final, Literal
 
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import DateTime, Dialect, MetaData, event
+from sqlalchemy import Enum as EnumType
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, registry
 from sqlalchemy.types import TypeDecorator, TypeEngine
@@ -34,6 +41,7 @@ NAMING_CONVENTION: Final = {
     "pk": "pk_%(table_name)s",
 }
 MIGRATIONS_DIR: Final = Path(__file__).resolve().parent / "migrations"
+ENUM_LENGTH: Final = 32
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -75,12 +83,27 @@ def render_migration_item(type_: str, obj: Any, _autogen_context: Any) -> str | 
     return False
 
 
+def enum_values(enum_class: type[Enum]) -> list[str]:
+    """What an enum column stores: each member's value, in definition order."""
+    return [member.value for member in enum_class]
+
+
 class Base(DeclarativeBase):
     # One registry holds both: Flask-SQLAlchemy copies this class, and SQLAlchemy 2.1 refuses a
     # class-level `type_annotation_map` next to an existing registry.
     registry = registry(
         metadata=MetaData(naming_convention=NAMING_CONVENTION),
-        type_annotation_map={datetime: UtcDateTime()},
+        type_annotation_map={
+            datetime: UtcDateTime(),
+            Enum: EnumType(
+                Enum,
+                native_enum=False,
+                create_constraint=True,
+                length=ENUM_LENGTH,
+                values_callable=enum_values,
+                validate_strings=True,
+            ),
+        },
     )
 
 

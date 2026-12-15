@@ -8,26 +8,25 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-008, LUY-009, LUY-010, LUY-011
+- **Next up:** LUY-009, LUY-010, LUY-011, LUY-120
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-120
+- **Next free ID:** LUY-121
 
 ---
 
 ## 0.2.0 — Foundation
 
 ### Data model
-- **LUY-008** `feature` `S` — Models `City`, `District`, `Street`, `StreetAlias` (names hy/ru/en, type city/village, marz)
-  - Done when: indexes on normalised names; model tests pass.
+Each model task ships its own migration; `test_every_migration_reverts_exactly_what_it_applied`
+and `flask db check` cover it (D-032).
 - **LUY-009** `feature` `S` — Models `Outage` and `OutageTarget`
   - Done when: utility (power/water/gas), kind (planned/emergency), start/end in UTC, `source_url`, `raw_text`, unique `content_hash`; target holds city/district/street, house from–to, whole street, partial flag.
 - **LUY-010** `feature` `S` — Models `User` and `Place`
   - Done when: user has `telegram_id`, email, language, plan, active flag; place has label, level (city/district/street/house), house, utilities, evening/morning flags.
 - **LUY-011** `feature` `XS` — Models `Notification` (unique user+place+outage+channel), `Report`, `Complaint`, `UnparsedLine`
   - Done when: uniqueness enforced by a DB constraint; tests pass.
-- **LUY-012** `test` `XS` — Initial Alembic migration with upgrade + downgrade test
-  - Done when: the test applies and reverts all migrations on an empty DB.
-  - Depends: LUY-008…011
+- **LUY-120** `test` `S` — Run the migration and model tests on a real PostgreSQL
+  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and the address model tests pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
 
 ## 0.3.0 — Address directory (Yerevan)
 
@@ -36,11 +35,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-014** `chore` `S` — `scripts/fetch_streets.py`: Yerevan streets with `name:hy/ru/en` → `data/yerevan_streets.json`
   - Done when: file committed; script is re-runnable; licence note (ODbL) in README.
 - **LUY-015** `feature` `S` — Map streets to the 12 administrative districts
-  - Done when: every street has ≥ 1 district; streets crossing districts list all of them.
+  - Done when: every street has ≥ 1 district; streets crossing districts list all of them; every link joins a street and a district of the same city (test).
 - **LUY-016** `feature` `S` — `flask seed-addresses` loads cities, districts, streets idempotently
-  - Done when: running twice leaves the same row counts.
-- **LUY-017** `feature` `S` — Address normaliser
-  - Done when: handles case, `ё`, «և», street-type words (ул., пр., փող., պող., street), initials («АВЕТИСЯН А.»), ordinals («2-րդ», «2-й»); table-driven tests.
+  - Done when: running twice leaves the same row counts; upserts by slug take names from `name_columns()`, and a run after a `normalize_name` change rewrites every stored `norm_*` (test with a renamed street); villages sharing a name in different marzes get distinct slugs (`norashen-ararat`).
+- **LUY-017** `feature` `S` — Address normaliser: extend `luyska.addresses.normalize` (case, `ё`, «և» and spaces are done)
+  - Done when: a matching key strips street-type words (ул., пр., փող., պող., street), initials («АВЕТИСЯН А.») and unifies ordinals («2-րդ», «2-й»); table-driven tests.
 - **LUY-018** `feature` `S` — Transliteration hy ↔ ru ↔ Latin for search and aliases
   - Done when: «Բաղրամյան» ↔ «Баграмяна» ↔ «Baghramyan» round-trip tests pass.
 - **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
@@ -48,7 +47,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-020** `feature` `S` — House-number parser
   - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → ranges or whole street; tests pass.
 - **LUY-021** `feature` `S` — Prefix search service across three scripts
-  - Done when: «Баг» → Баграмяна first; < 20 ms over the full directory.
+  - Done when: «Баг» → Баграмяна first; < 20 ms over the full directory (an in-memory index: the `norm_*` B-tree indexes serve equality only).
 
 ## 0.4.0 — ENA parser (power)
 

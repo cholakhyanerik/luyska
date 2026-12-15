@@ -37,9 +37,16 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     init_request_log(app)  # first hook, so it sees the final status
     db.init_app(app)  # after the overrides: tests may point it at another database
     migrate.init_app(app, db)
+    _import_models()
     _register_blueprints(app)
     remove_library_handlers()  # after the imports that may attach them (pyTelegramBotAPI)
     return app
+
+
+def _import_models() -> None:
+    # Registers every table on `db.metadata`: migrations and `create_all()` see the schema only
+    # through it. Imported here for the same reason as the blueprints below.
+    import luyska.models  # noqa: F401
 
 
 def _register_blueprints(app: Flask) -> None:

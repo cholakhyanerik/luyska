@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import flask_migrate
 import pytest
 import sqlalchemy as sa
+from alembic.script import ScriptDirectory
 from flask import Flask
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +25,7 @@ from sqlalchemy.schema import CreateIndex, CreateTable
 from luyska import create_app
 from luyska.config import DEV_DATABASE_URL, ENV_VAR
 from luyska.extensions import (
+    ENUM_LENGTH,
     MIGRATIONS_DIR,
     NAMING_CONVENTION,
     UtcDateTime,
@@ -103,6 +105,24 @@ def test_datetime_columns_store_the_time_zone() -> None:
     column_type = db.Model.registry.type_annotation_map[datetime]
     assert isinstance(column_type, UtcDateTime)
     assert column_type.compile(dialect=postgresql.dialect()) == "TIMESTAMP WITH TIME ZONE"
+
+
+def test_enum_columns_follow_the_convention(app: Flask) -> None:
+    """Every enum column stores the values of an enum class in `VARCHAR(ENUM_LENGTH)` with a
+    CHECK constraint (a `Mapped[Literal[...]]` gets an `Enum` without either), and CHECK names
+    are unique per table: SQLite accepts two with one name, PostgreSQL refuses the table."""
+    tables = db.metadata.tables.values()
+    enums = [c for t in tables for c in t.columns if isinstance(c.type, sa.Enum)]
+    assert enums
+    for column in enums:
+        assert column.type.enum_class is not None, column
+        assert column.type.native_enum is False, column
+        assert column.type.create_constraint is True, column
+        assert column.type.length == ENUM_LENGTH, column
+    for table in tables:
+        ddl = str(CreateTable(table).compile(dialect=postgresql.dialect()))
+        names = re.findall(r"CONSTRAINT (\w+) CHECK", ddl)
+        assert len(names) == len(set(names)), table.name
 
 
 def probe_table(metadata: sa.MetaData) -> sa.Table:
@@ -290,12 +310,100 @@ def test_upgrade_and_check_on_an_empty_sqlite_file(tmp_path: Path) -> None:
     assert not logging.getLogger("sqlalchemy.engine").disabled
 
 
+def migration_revisions(app: Flask) -> list[str]:
+    """The package's revision ids, oldest first."""
+    with app.app_context():
+        config = app.extensions["migrate"].migrate.get_config()
+    scripts = ScriptDirectory.from_config(config).walk_revisions()  # newest first
+    return [script.revision for script in reversed(list(scripts))]
+
+
+def sqlite_schema(app: Flask) -> set[tuple[str, str, str | None]]:
+    """Every table, index and constraint of the app's SQLite file, as SQLite stores its DDL."""
+    query = (
+        "SELECT type, name, sql FROM sqlite_master "
+        "WHERE name NOT LIKE 'sqlite_%' AND name != 'alembic_version'"
+    )
+    with app.app_context(), db.engine.connect() as connection:
+        return {tuple(row) for row in connection.exec_driver_sql(query)}
+
+
+def test_every_migration_reverts_exactly_what_it_applied(tmp_path: Path) -> None:
+    """LUY-012: on an empty database, apply the migrations one at a time, then revert them one
+    at a time: each downgrade restores the schema its upgrade started from (tables, indexes,
+    constraints), down to an empty database; upgrading again gives the same schema, which
+    matches the models."""
+    app = sqlite_file_app(tmp_path / "round-trip.db")
+    revisions = migration_revisions(app)
+    assert revisions
+    schemas = [sqlite_schema(app)]
+    assert schemas[0] == set()
+    with app.app_context():
+        for revision in revisions:
+            flask_migrate.upgrade(revision=revision)
+            schemas.append(sqlite_schema(app))
+        for step in reversed(range(len(revisions))):
+            flask_migrate.downgrade(revision=revisions[step - 1] if step else "base")
+            assert sqlite_schema(app) == schemas[step], revisions[step]
+        flask_migrate.upgrade()
+        assert sqlite_schema(app) == schemas[-1]
+        flask_migrate.check()
+
+
+def check_constraints(app: Flask) -> dict[str, list[tuple[str, str]]]:
+    """Each table's CHECK constraints (name, SQL) as SQLite reports them."""
+    with app.app_context():
+        inspector = sa.inspect(db.engine)
+        return {
+            table: sorted((c["name"], c["sqltext"]) for c in inspector.get_check_constraints(table))
+            for table in inspector.get_table_names()
+            if table != "alembic_version"
+        }
+
+
+def test_migrations_create_the_check_constraints_of_the_models(tmp_path: Path) -> None:
+    """Alembic compares no CHECK constraints, so `flask db check` misses a new enum member or
+    check added to a model without a migration, and tests (schema from `create_all()`) pass
+    while production refuses the new value. Compare a migrated database with one built from
+    the models."""
+    migrated = sqlite_file_app(tmp_path / "migrated.db")
+    with migrated.app_context():
+        flask_migrate.upgrade()
+    modelled = sqlite_file_app(tmp_path / "modelled.db")
+    with modelled.app_context():
+        db.create_all()
+    checks = check_constraints(migrated)
+    assert checks["city"]
+    assert checks == check_constraints(modelled)
+
+
+def test_migrations_render_for_postgresql(capsys: pytest.CaptureFixture[str]) -> None:
+    """Tests have no PostgreSQL server, so every migration, up and down, is rendered as its
+    offline SQL (`flask db upgrade --sql`): no SQLite-only operation, no native enum type
+    (enums are VARCHAR + a named CHECK constraint)."""
+    app = create_app({"SQLALCHEMY_DATABASE_URI": "postgresql+psycopg://luyska@localhost/luyska"})
+    with app.app_context():
+        flask_migrate.upgrade(sql=True)
+        upgrade = capsys.readouterr().out
+        flask_migrate.downgrade(revision="head:base", sql=True)
+        downgrade = capsys.readouterr().out
+    assert "CREATE TABLE street_alias (" in upgrade
+    assert "CONSTRAINT ck_city_settlementkind CHECK (kind IN ('city', 'village'))" in upgrade
+    assert "CREATE INDEX ix_street_city_id_norm_hy ON street (city_id, norm_hy);" in upgrade
+    assert "CREATE TYPE" not in upgrade
+    assert "DROP TABLE city;" in downgrade
+
+
 def test_flask_db_upgrade_cli_on_an_empty_sqlite_file(tmp_path: Path, flask_cli: FlaskCli) -> None:
-    """End to end, from an unrelated directory: the CLI finds the migrations in the package."""
+    """End to end, from an unrelated directory: the CLI finds the migrations in the package,
+    and in a fresh process (no test module has imported the models) `create_app()` registers
+    every model, so `flask db check` sees no drift instead of tables to drop."""
     path = tmp_path / "empty.db"
     path.touch()
     env = {ENV_VAR: "development", "DATABASE_URL": f"sqlite:///{path.as_posix()}"}
     result = flask_cli(tmp_path, "--app", "luyska", "db", "upgrade", env=env)
+    assert result.returncode == 0, result.stderr
+    result = flask_cli(tmp_path, "--app", "luyska", "db", "check", env=env)
     assert result.returncode == 0, result.stderr
     engine = sa.create_engine(env["DATABASE_URL"])
     try:

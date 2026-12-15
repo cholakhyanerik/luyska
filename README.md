@@ -2,8 +2,9 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.20 — foundation.** The app starts, answers `GET /healthz`, logs requests to
-> stdout, migrates an empty database and keeps time in UTC (shown in Yerevan time); no pages yet.
+> Status: **0.1.21 — foundation.** The app starts, answers `GET /healthz`, logs requests to
+> stdout, keeps time in UTC (shown in Yerevan time) and migrates the database to the address
+> directory schema (cities, districts, streets, street aliases); no data or pages yet.
 > Plan: [TASKS.md](TASKS.md).
 
 ## What it will do

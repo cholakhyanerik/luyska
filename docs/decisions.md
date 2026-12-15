@@ -360,3 +360,35 @@ Format: `D-NNN · date · decision` — why; alternatives.
   against rule 12); a deterministic parser only (reports put the location in free text);
   permission deny rules for the subagent design (narrows, but the reply still reaches the
   session).
+- **D-032 · 2026-12-15 · Address directory schema (LUY-008): names in `name_hy` (required),
+  `name_ru`, `name_en`, each with a normalised copy `norm_*` that the model keeps in step on
+  ORM writes (`@validates`), that bulk writes take from `name_columns()`, and that CHECKs keep
+  present and non-blank; indexed per language
+  behind the lookup scope (`city_id` for districts and streets); other spellings of a street in
+  `street_alias`, one row per normalised form, without repeating the street's own names; a Latin
+  `slug`, unique per city, as URL part and seed key; streets ↔ districts many-to-many; Python
+  enums as `VARCHAR(32)` + a named CHECK constraint, never PostgreSQL enum types; a base
+  normaliser now; each model task ships its own migration, and one generic test walks every
+  migration up and down step by step (LUY-012 done with it).** Why: lookups compare normalised
+  text, so stored norms must come from the same function as the searched text. The reviewer
+  agent showed that a column default covers only INSERTs without a norm: Core and bulk writes
+  skipped cleaning (blank names stored as `""`, so an empty token matched every street), and
+  ORM `update()`, bulk UPDATE by primary key and an upsert's `set_` left norms stale. Hence one
+  helper for every bypassing write and CHECKs (`norm <> ''`, name and norm both NULL or both
+  set) that hold on both databases; a stale norm stays undetectable, so the rules name every
+  path. Alembic compares no CHECK constraints, so a test compares a migrated database's CHECKs
+  with the models' (a new enum member without a migration would pass every other test and fail
+  in production). Per-language columns keep display names typed
+  and simple; aliases hold only what the directory lacks (old names, ENA spellings,
+  transliterations). LUY-039 URLs (`/hy/yerevan/kentron/baghramyan`) and LUY-016's idempotent
+  seed both need a stable key. Streets cross district borders (LUY-015). Native enums need
+  `ALTER TYPE`, cannot drop a value and do not exist in SQLite; a CHECK constraint behaves the
+  same on both. The base normaliser (NFKC, case folding, «ё», «և» → «եվ», spaces) has to exist
+  before any norm is stored: without the «և» rule «Երևան» and ENA's «ԵՐԵՎԱՆ» differ; LUY-017
+  adds street-type words, initials and ordinals, and the seed re-computes norms after a change.
+  One initial migration after LUY-011 (the old LUY-012) would have left models without a
+  migration for three tasks, failing `flask db check` and its test (rule 4). Alternatives: every
+  spelling, official ones included, in one alias table (one index, but the street's names twice,
+  to keep in sync); norms only in memory (no database lookups for the admin page and seed);
+  native enums; a street-type column (deferred: names keep the type word, LUY-017 strips it for
+  matching).

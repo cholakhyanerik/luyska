@@ -33,6 +33,16 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
   (no personal email), only allow-listed hosts.
 
+## Address directory (D-032)
+- Models: `luyska/models/address.py` — `City` (kind city/village, marz), `District`, `Street`
+  (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
+  transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.
+- `normalize_name()` (`luyska/addresses/normalize.py`) is the one normal form: stored in the
+  `norm_*` / `norm` columns and applied to every searched text. Keep it idempotent; after a
+  change, the seed re-computes stored norms (LUY-016). Bulk writers (seed, alias learning) take
+  names from `name_columns()`, never raw strings; linking a street to a district checks that
+  both are in the same city (nothing in the database does).
+
 ## Parsing rules
 - Store the raw text + source URL always. Never drop an unparsed line: save it with a reason
   and alert when the unparsed share grows.

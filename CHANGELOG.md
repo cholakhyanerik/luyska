@@ -3,6 +3,35 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.1.21] - 2026-12-15
+
+### Added
+- Address directory models: `City` (city or village, marz), `District`, `Street` (may cross
+  districts) and `StreetAlias` (other spellings: old names, ENA spellings, transliterations,
+  admin entries), with names in Armenian (required), Russian and English, a Latin `slug` per
+  place for URLs and seeding, and the first migration (LUY-008).
+- Every name keeps a normalised copy, indexed for lookups: cities by name, districts and
+  streets by city and name, aliases by spelling. The model sets it on ORM writes; bulk inserts,
+  updates and upserts take names from `name_columns()`, which cleans them and adds their norms;
+  CHECK constraints refuse a blank norm or a name without one (LUY-008).
+- `luyska.addresses.normalize.normalize_name()`: one normal form for place names (invisible
+  characters such as soft hyphens and zero-width spaces, Unicode compatibility forms, case,
+  «ё», Armenian «և» vs capital «ԵՎ», spaces) (LUY-008).
+- `luyska.languages.Language` (hy, ru, en; default hy) (LUY-008).
+- Migration tests: every revision is applied and reverted step by step on an empty database and
+  must restore the schema it started from; every migration renders as PostgreSQL SQL; `flask db
+  check` runs in a fresh process, so a model `create_app()` forgets to import fails it
+  (LUY-012).
+- Schema guards: a migrated database must have the models' CHECK constraints (Alembic compares
+  none, so a new enum member without a migration slipped through), and every enum column must
+  be a string enum class with a uniquely named CHECK (LUY-008).
+
+### Changed
+- Python enum columns are stored as their values in `VARCHAR(32)` with a named CHECK
+  constraint, the same on SQLite and PostgreSQL (D-032) (LUY-008).
+- Each model task now ships its own migration; the planned single initial migration (LUY-012)
+  is replaced by the round-trip test (D-032).
+
 ## [0.1.20] - 2026-12-15
 
 ### Security
