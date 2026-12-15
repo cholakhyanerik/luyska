@@ -279,3 +279,26 @@ Format: `D-NNN · date · decision` — why; alternatives.
   switch if queries need fields); stdout for every process (breaks CLI output); gunicorn's
   access log (client IPs, query strings); structlog (a dependency for what the stdlib does);
   masking every long number as a possible Telegram id (would mangle counts and sizes).
+- **D-029 · 2026-12-15 · Time: one module `luyska/times.py` (UTC storage, `Asia/Yerevan`
+  display, Yerevan "today"/"tomorrow", day spans, dd.mm.yyyy and 24-hour formatting with the
+  en dash), a column type `UtcDateTime` behind every `Mapped[datetime]` that converts to UTC
+  on write, refuses naive values and returns aware UTC on read, `tzdata` as a direct
+  dependency on every platform, and migrations that render the type as
+  `sa.DateTime(timezone=True)`.** Why: SQLite (tests, local) keeps no zone, so an aware 10:00
+  Yerevan was stored as 10:00 and read back naive — four hours off, and comparing it with an
+  aware `now` raises; PostgreSQL returns TIMESTAMPTZ in the session's `TimeZone`, which a
+  managed provider may set. Converting at the column makes both databases hand Python the
+  same values; SQL-side date functions still differ (session zone vs UTC text), so they are not
+  used on these columns (`.claude/rules/python.md`). A `timedelta` operand stays an interval.
+  Naive values are refused, never guessed, because a parser handing over Yerevan wall time as
+  naive would shift every alert. `tzdata` was only a Windows-only transitive dependency of
+  psycopg; as a direct one the zone works on any base image (zoneinfo prefers the system
+  database and falls back to the package), and the zone loads at import so a missing database
+  stops the app at startup. An outage ending at the next midnight prints as `24:00` (it stays
+  on its day); spans across days print a date at each end. Day names (today, tomorrow,
+  weekdays) are i18n strings and wait for LUY-033. Alternatives: plain `DateTime(timezone=True)`
+  plus a helper at every read (easy to forget); storing naive UTC (`timezone=False`; loses the
+  guarantee in PostgreSQL); a fixed `+04:00` offset (breaks if Armenia changes its rules);
+  pendulum or arrow (a dependency for what the stdlib does); `tzdata` only on Windows (the task's
+  first wording; works, but the zone would then depend on the image having
+  `/usr/share/zoneinfo`).

@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-006, LUY-104, LUY-008, LUY-009
+- **Next up:** LUY-104, LUY-008, LUY-009, LUY-010
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-118
 
@@ -17,8 +17,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.2.0 — Foundation
 
 ### App skeleton
-- **LUY-006** `chore` `XS` — Time helpers: store UTC, display `Asia/Yerevan` (zoneinfo + tzdata on Windows)
-  - Done when: helpers for "today/tomorrow in Yerevan" and formatting; tests around midnight and DST-free offset.
 - **LUY-104** `security` `S` — Session report shows open Dependabot alerts and private vulnerability reports
   - Done when: `session_start.py` prints both counts via `gh api` (fails open, short timeout); `/update-deps` reads open Dependabot alerts (incl. pinned Actions); tests cover parsing and the offline case.
 
@@ -85,14 +83,14 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.5.0 — Website MVP
 
 - **LUY-033** `feature` `S` — i18n layer: URL prefixes `/hy` `/ru` `/en`, switcher, `<html lang>`, `hreflang`
-  - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build; the catalogue starts from the strings table on `docs/design-system.pdf` p. 24, including `place.follow_short` (Հետևել · Следить · Follow) and `report.no_power_short` (Լույս չկա · Нет света · No power); keys for strings the table lacks (menu items, sign-in, close, share) are written from the glossary in `.claude/rules/i18n.md`, not copied from mockups.
+  - Done when: library choice recorded (Flask-Babel vs own catalog); a missing-key test fails the build; the catalogue starts from the strings table on `docs/design-system.pdf` p. 24, including `place.follow_short` (Հետևել · Следить · Follow) and `report.no_power_short` (Լույս չկա · Нет света · No power); keys for strings the table lacks (menu items, sign-in, close, share) are written from the glossary in `.claude/rules/i18n.md`, not copied from mockups; day labels (today, tomorrow) and weekday names (the bot's «15.12, երեքշաբթի») are catalogue keys, next to the language-neutral `luyska.times` formatting (D-029).
 - **LUY-034** `feature` `S` — Design tokens `src/luyska/static/css/tokens.css` + base CSS (dark only — no light theme, no toggle)
   - Done when: `tokens.css` is page 26 of `docs/design-system.pdf` as is, plus tokens for values p. 27 hard-codes (focus offset, menu slide) and for the p. 17 control heights 40, 56 and 64 (48 is `--tap`; D-020); base CSS covers page 27 (dark `html`, The Line, focus ring, image zoom, dark map tiles) with The Line as on pp. 15 and 27: the same line on hover, `:focus-visible` and `:active`, 2 px for buttons, menu links and the current page, paragraph links turn solid on focus, no line on disabled elements; contrast meets WCAG AA as in the PDF (p. 8) — a test recomputes the ratios from the token hex values.
 - **LUY-107** `chore` `S` — Self-host Google Sans: woff2 subsets latin, latin-ext, cyrillic, armenian × 400/500/700 + `OFL.txt`
   - Done when: files in `static/fonts/` next to `OFL.txt`; one `@font-face` per file (subset × weight) with `unicode-range` and `font-display: swap`; a size-adjusted fallback face avoids layout shift; only the Armenian 400 file is preloaded; no request to a font CDN; licence checked at the source (else the D-014 fallback, Noto Sans + Noto Sans Armenian).
   - Depends: LUY-034
 - **LUY-035** `feature` `S` — Base layout: header (wordmark «ԼՈՒՅՍ ԿԱ՞», language switch), footer (sources, privacy, contact, reference-only disclaimer)
-  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; wordmark font size ≥ 16 px (p. 12); the favicon is the bot avatar's mark (Ivory Լ, amber ՞ on Asphalt, p. 12), rendered by `scripts/make_bot_avatar.py`; the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); snapshot test of key elements.
+  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; wordmark font size ≥ 16 px (p. 12); the favicon is the bot avatar's mark (Ivory Լ, amber ՞ on Asphalt, p. 12), rendered by `scripts/make_bot_avatar.py`; the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); Jinja filters for `luyska.times` (`format_date`, `format_time`, `format_time_range`), so templates never format times themselves; snapshot test of key elements.
 - **LUY-108** `feature` `S` — Top menu (`docs/design-system.pdf` pp. 13–14): hover panels on desktop, «ՄԵՆՅՈՒ» `<details>` panel on phones
   - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`; the desktop header and the end of the phone panel hold the language switch (sign-in «Մուտք» joins with LUY-054); no «Ստուգել հասցեն» on the home page, and the phone panel never shows it (`docs/design-system.pdf` pp. 13–14; D-020).
   - Depends: LUY-035

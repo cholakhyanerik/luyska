@@ -12,6 +12,8 @@ Rewritten from the Flask-Migrate template for Flask-SQLAlchemy 3 only:
   rename), and with foreign keys on, that DROP deletes the child rows (ON DELETE CASCADE) or
   fails. They are switched on again afterwards, always, and `PRAGMA foreign_key_check` then
   fails the run if a migration left rows that break a foreign key.
+- Autogenerate writes our column types as the SQLAlchemy types they store
+  (`render_migration_item`): revision files never import app code.
 """
 
 import logging
@@ -24,7 +26,7 @@ from alembic.operations import MigrationScript
 from alembic.runtime.migration import MigrationContext
 from flask import current_app
 
-from luyska.extensions import set_sqlite_foreign_keys
+from luyska.extensions import render_migration_item, set_sqlite_foreign_keys
 
 config = context.config
 if config.config_file_name is not None and not logging.getLogger().handlers:
@@ -59,7 +61,11 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    args = {"process_revision_directives": skip_empty_autogenerate, **extension.configure_args}
+    args = {
+        "process_revision_directives": skip_empty_autogenerate,
+        "render_item": render_migration_item,
+        **extension.configure_args,
+    }
     with extension.db.engine.connect() as connection:
         raw = connection.connection.driver_connection
         sqlite = isinstance(raw, sqlite3.Connection)

@@ -7,19 +7,24 @@
   so `flask db upgrade` finds them from any working directory and in the installed image.
 - SQLite connections enforce foreign keys like PostgreSQL does (SQLite skips them by default);
   migrations switch them off while they run (see `migrations/env.py`).
-- `Mapped[datetime]` columns store time zones (`DateTime(timezone=True)`): UTC is the rule.
+- `Mapped[datetime]` columns are `UtcDateTime`: `TIMESTAMP WITH TIME ZONE`, written in UTC and
+  read back aware in UTC on every database (SQLite drops the zone, PostgreSQL answers in the
+  session's zone); naive values are refused (`luyska.times`).
 """
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import DateTime, MetaData, event
+from sqlalchemy import DateTime, Dialect, MetaData, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, registry
+from sqlalchemy.types import TypeDecorator, TypeEngine
+
+from luyska.times import UTC, to_utc
 
 NAMING_CONVENTION: Final = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",  # every column: (street) ≠ (street, time)
@@ -31,12 +36,51 @@ NAMING_CONVENTION: Final = {
 MIGRATIONS_DIR: Final = Path(__file__).resolve().parent / "migrations"
 
 
+class UtcDateTime(TypeDecorator[datetime]):
+    """`DateTime(timezone=True)` that holds UTC on every database.
+
+    Writes: aware values are converted to UTC; naive ones raise `ValueError` (local wall time
+    stored as UTC would shift alerts by four hours). SQLite keeps no zone, so this is what makes
+    its text column UTC. Reads: always aware UTC, so values compare with `utc_now()` on SQLite
+    (naive there) and PostgreSQL (aware, in the session's time zone) alike. Migrations render
+    it as plain `sa.DateTime(timezone=True)` (`render_migration_item`).
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def coerce_compared_value(self, op: Any, value: Any) -> TypeEngine[Any]:
+        """`column - timedelta(hours=12)` binds the timedelta as an interval (the plain
+        `DateTime` behaviour); every other operand is bound as `UtcDateTime`, so dates and
+        naive datetimes are still refused."""
+        if isinstance(value, timedelta):
+            return self.impl_instance.coerce_compared_value(op, value)
+        return self
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        return None if value is None else to_utc(value)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def render_migration_item(type_: str, obj: Any, _autogen_context: Any) -> str | Literal[False]:
+    """Alembic `render_item`: our column types appear in migrations as the SQLAlchemy type they
+    store (`sa.DateTime(timezone=True)`), so revision files never import app code, which may
+    change after they are written. Everything else renders as Alembic's default (`False`)."""
+    if type_ == "type" and isinstance(obj, UtcDateTime):
+        return f"sa.{obj.impl_instance!r}"
+    return False
+
+
 class Base(DeclarativeBase):
     # One registry holds both: Flask-SQLAlchemy copies this class, and SQLAlchemy 2.1 refuses a
     # class-level `type_annotation_map` next to an existing registry.
     registry = registry(
         metadata=MetaData(naming_convention=NAMING_CONVENTION),
-        type_annotation_map={datetime: DateTime(timezone=True)},
+        type_annotation_map={datetime: UtcDateTime()},
     )
 
 

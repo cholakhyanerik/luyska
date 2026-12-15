@@ -7,21 +7,30 @@ import sqlite3
 import subprocess
 import sys
 import textwrap
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from subprocess import CompletedProcess
+from types import SimpleNamespace
 
 import flask_migrate
 import pytest
 import sqlalchemy as sa
 from flask import Flask
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from luyska import create_app
 from luyska.config import DEV_DATABASE_URL, ENV_VAR
-from luyska.extensions import MIGRATIONS_DIR, NAMING_CONVENTION, _sqlite_foreign_keys, db
+from luyska.extensions import (
+    MIGRATIONS_DIR,
+    NAMING_CONVENTION,
+    UtcDateTime,
+    _sqlite_foreign_keys,
+    db,
+)
+from luyska.times import YEREVAN, utc_now, yerevan_day_bounds
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,8 +101,127 @@ def test_constraints_and_indexes_get_names() -> None:
 def test_datetime_columns_store_the_time_zone() -> None:
     """`Mapped[datetime]` must not become TIMESTAMP WITHOUT TIME ZONE: times are stored in UTC."""
     column_type = db.Model.registry.type_annotation_map[datetime]
-    assert isinstance(column_type, sa.DateTime)
-    assert column_type.timezone is True
+    assert isinstance(column_type, UtcDateTime)
+    assert column_type.compile(dialect=postgresql.dialect()) == "TIMESTAMP WITH TIME ZONE"
+
+
+def probe_table(metadata: sa.MetaData) -> sa.Table:
+    """A test-only table with a UTC column (never on `db.metadata` for longer than a test)."""
+    return sa.Table(
+        "probe_time",
+        metadata,
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("at", UtcDateTime(), nullable=True),
+    )
+
+
+@pytest.fixture
+def probe_connection() -> Iterator[tuple[sa.Table, sa.Connection]]:
+    """`probe_time` in its own in-memory SQLite database, one transaction per test."""
+    probe = probe_table(sa.MetaData())
+    engine = sa.create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            probe.metadata.create_all(connection)
+            yield probe, connection
+    finally:
+        engine.dispose()
+
+
+def test_utc_columns_store_utc_and_read_back_aware(
+    probe_connection: tuple[sa.Table, sa.Connection],
+) -> None:
+    """SQLite keeps no zone: without the conversion, 10:00 Yerevan would be stored as 10:00
+    UTC and read back naive (comparing it with `utc_now()` raises TypeError)."""
+    probe, connection = probe_connection
+    ten_in_yerevan = datetime(2026, 12, 15, 10, 0, tzinfo=YEREVAN)
+    connection.execute(probe.insert(), [{"id": 1, "at": ten_in_yerevan}, {"id": 2, "at": None}])
+    stored = connection.exec_driver_sql("SELECT at FROM probe_time WHERE id = 1").scalar_one()
+    assert stored.startswith("2026-12-15 06:00:00")
+    at = connection.execute(sa.select(probe.c.at).where(probe.c.id == 1)).scalar_one()
+    assert at == ten_in_yerevan
+    assert at.tzinfo is UTC
+    assert at < utc_now() + timedelta(days=36500)  # aware: compares with now, no TypeError
+    assert connection.execute(sa.select(probe.c.at).where(probe.c.id == 2)).scalar_one() is None
+
+
+def test_utc_columns_filter_by_a_yerevan_day(
+    probe_connection: tuple[sa.Table, sa.Connection],
+) -> None:
+    probe, connection = probe_connection
+    day = date(2026, 12, 15)
+    rows = {
+        1: datetime(2026, 12, 15, 0, 0, tzinfo=YEREVAN),  # first moment of the day
+        2: datetime(2026, 12, 15, 23, 59, tzinfo=YEREVAN),  # 19:59 UTC
+        3: datetime(2026, 12, 16, 0, 0, tzinfo=YEREVAN),  # 20:00 UTC on the 15th: next day
+        4: datetime(2026, 12, 14, 23, 59, tzinfo=YEREVAN),
+    }
+    connection.execute(probe.insert(), [{"id": i, "at": at} for i, at in rows.items()])
+    start, end = yerevan_day_bounds(day)
+    query = sa.select(probe.c.id).where(probe.c.at >= start, probe.c.at < end).order_by(probe.c.id)
+    assert connection.execute(query).scalars().all() == [1, 2]
+
+
+def test_utc_columns_refuse_naive_values(probe_connection: tuple[sa.Table, sa.Connection]) -> None:
+    probe, connection = probe_connection
+    with pytest.raises(sa.exc.StatementError, match="naive") as error:
+        connection.execute(probe.insert(), {"id": 1, "at": datetime(2026, 12, 15, 10, 0)})
+    assert isinstance(error.value.orig, ValueError)
+    with pytest.raises(sa.exc.StatementError, match="naive"):  # in a filter too
+        connection.execute(sa.select(probe.c.id).where(probe.c.at < datetime(2026, 12, 15)))
+
+
+def test_utc_columns_read_postgres_values_in_any_session_zone_as_utc() -> None:
+    """psycopg returns TIMESTAMPTZ in the session's `TimeZone`, which the provider may set."""
+    column_type = UtcDateTime()
+    in_yerevan = datetime(2026, 12, 15, 10, 0, tzinfo=YEREVAN)
+    value = column_type.process_result_value(in_yerevan, postgresql.dialect())
+    assert value == in_yerevan
+    assert value is not None
+    assert value.tzinfo is UTC
+    bound = column_type.process_bind_param(in_yerevan, postgresql.dialect())
+    assert bound is not None
+    assert bound.tzinfo is UTC
+
+
+def test_utc_columns_take_interval_arithmetic(
+    probe_connection: tuple[sa.Table, sa.Connection],
+) -> None:
+    """Regression (LUY-006 review): `column - timedelta` bound the timedelta as `UtcDateTime`
+    and raised TypeError; it is an interval again, as with plain `DateTime`."""
+    probe, connection = probe_connection
+    for shifted in (probe.c.at - timedelta(hours=12), probe.c.at + timedelta(hours=12)):
+        assert isinstance(shifted.right.type, sa.Interval)
+        connection.execute(sa.select(probe.c.id).where(shifted <= utc_now())).all()
+    with pytest.raises(sa.exc.StatementError, match="expected a datetime"):
+        connection.execute(sa.select(probe.c.id).where(probe.c.at < date(2026, 12, 15)))
+
+
+def test_autogenerate_writes_utc_columns_as_plain_sqlalchemy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A revision with a `UtcDateTime` column imports no app code (it would read
+    `luyska.extensions.UtcDateTime(...)` with no import), passes ruff, applies and leaves no
+    drift. The test table lives in its own `MetaData`, handed to this app's migration config
+    only (env.py reads `extension.db.engine` and `.metadata`), so `db.metadata` stays clean."""
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)  # the project's ruff settings
+    directory = migrations_copy(tmp_path)
+    app = sqlite_file_app(tmp_path / "data.db")
+    metadata = sa.MetaData(naming_convention=NAMING_CONVENTION)
+    probe_table(metadata)
+    with app.app_context():
+        own = SimpleNamespace(engine=db.engine, metadata=metadata)
+        monkeypatch.setattr(app.extensions["migrate"], "db", own)
+        flask_migrate.migrate(directory=directory, message="add probe time")
+        (path,) = Path(directory, "versions").glob("*.py")
+        code = path.read_text(encoding="utf-8")
+        assert "sa.DateTime(timezone=True)" in code
+        assert "luyska" not in code
+        assert ruff_problems(path) == ""
+        flask_migrate.upgrade(directory=directory)
+        flask_migrate.check(directory=directory)  # exits on drift
+        assert "probe_time" in sa.inspect(db.engine).get_table_names()
+    assert "probe_time" not in db.metadata.tables
 
 
 def test_sqlite_enforces_foreign_keys() -> None:
@@ -313,6 +441,13 @@ def test_new_revision_files_pass_ruff(tmp_path: Path) -> None:
         flask_migrate.revision(directory=directory, message="add probe table")
     (path,) = Path(directory, "versions").glob("*.py")
     assert re.fullmatch(r"\d{8}_\d{4}_[0-9a-f]{12}_add_probe_table\.py", path.name)
+    assert ruff_problems(path) == ""
+
+
+def ruff_problems(path: Path) -> str:
+    """What `ruff check` and `ruff format --check` report for `path` (empty when clean); the
+    settings come from the nearest `pyproject.toml`."""
+    problems = []
     for args in (["check", "--no-cache"], ["format", "--check", "--no-cache"]):
         result = subprocess.run(
             [sys.executable, "-m", "ruff", *args, str(path)],
@@ -320,4 +455,6 @@ def test_new_revision_files_pass_ruff(tmp_path: Path) -> None:
             text=True,
             check=False,
         )
-        assert result.returncode == 0, result.stdout + result.stderr
+        if result.returncode != 0:
+            problems.append(result.stdout + result.stderr)
+    return "".join(problems)

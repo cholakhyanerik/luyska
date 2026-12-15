@@ -64,8 +64,11 @@ paths:
   `migrate`; both are bound in `create_app()` after the overrides. App code never creates a
   second `SQLAlchemy()` or `MetaData`: the naming convention there names every constraint and index
   (index names list all their columns), which Alembic and SQLite batch mode need. Give check
-  constraints a `name=`. `Mapped[datetime]` is `DateTime(timezone=True)` (the registry's type
-  map; with Flask-SQLAlchemy it must live on the registry, not the class).
+  constraints a `name=`. `Mapped[datetime]` is `UtcDateTime` (the registry's type map; with
+  Flask-SQLAlchemy it must live on the registry, not the class): `TIMESTAMP WITH TIME ZONE`,
+  UTC in and aware UTC out on SQLite and PostgreSQL alike, naive values raise. Custom column
+  types render in migrations as their plain SQLAlchemy type (`render_migration_item` in
+  `extensions.py`, wired in `env.py`): a revision file never imports app code.
 - `create_app()` must import every model module before migrations run, or autogenerate sees
   an empty schema and proposes dropping tables. `flask db check` (and its test) catches drift.
 - Migrations live in the package (`luyska/migrations/`, shipped in the wheel). Review each
@@ -105,8 +108,22 @@ paths:
   (expand → migrate data → contract in a later release). Never edit an applied migration.
 - Every bug fix gets a regression test; parsers are tested on real fixtures.
 
-## Time and data
-- Store UTC (`DateTime(timezone=True)`); display in `Asia/Yerevan`.
+## Time and data (D-029)
+- All time code goes through `luyska/times.py`. Store and compare aware UTC (`utc_now()`,
+  `to_utc()`); never `datetime.now()` / `utcnow()` / naive values — they raise at the column.
+- Announcements give Yerevan wall time: `yerevan_moment(day, clock)` → UTC. "Today" and
+  "tomorrow" are Yerevan dates (`yerevan_today(now=…)`); query a day with
+  `yerevan_day_bounds(day)` (half-open UTC span: `start < end_of_day and end > start_of_day`).
+- Display only through `format_date` (dd.mm.yyyy, `year=False` → dd.mm), `format_time`
+  (24-hour) and `format_time_range` (en dash, `24:00` for the next midnight, a date at each end
+  across days). Day and weekday names are i18n strings, not here.
+- No SQL-side date functions on these columns (`date_trunc`, `::date`, `extract`, SQLite
+  `date()`): PostgreSQL runs them in the session's `TimeZone` (the provider's choice), SQLite
+  on UTC text, neither in Yerevan. Bucket by `yerevan_day_bounds` in Python, or write
+  `AT TIME ZONE 'Asia/Yerevan'` explicitly (PostgreSQL only). Interval arithmetic
+  (`column - timedelta(hours=12)`) is fine.
+- Ranges shown next to a separate day label: show the day only when `spans_days()` is false.
+- Tests pass `now=` instead of patching the clock; cover the Yerevan midnight (20:00 UTC).
 - Keep the original announcement text and source URL for every outage.
 
 ## Scripts

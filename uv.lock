@@ -363,7 +363,7 @@ wheels = [
 
 [[package]]
 name = "luyska"
-version = "0.1.16"
+version = "0.1.17"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -374,6 +374,7 @@ dependencies = [
     { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pytelegrambotapi" },
+    { name = "tzdata" },
 ]
 
 [package.dev-dependencies]
@@ -393,6 +394,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "pytelegrambotapi", specifier = ">=4.38.0" },
+    { name = "tzdata", specifier = ">=2026.6" },
 ]
 
 [package.metadata.requires-dev]
