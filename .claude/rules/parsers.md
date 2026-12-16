@@ -5,6 +5,8 @@ paths:
   - "tests/parsers/**"
   - "tests/fixtures/**"
   - "scripts/*street*.py"
+  - "scripts/osm_*.py"
+  - "tests/test_osm_*.py"
   - "data/**"
 ---
 
@@ -54,9 +56,19 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   address-only and non-Armenian names are filtered (rules in LUY-124). Never hand-edit the
   built file: change the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,
-  counts, strict timestamps, fixed messages) or escaped and bounded text; names reach the
-  site and alerts only after the loader's validation and the build's review (LUY-126,
-  LUY-124).
+  counts, strict timestamps, fixed messages) or text through `osm_snapshot.show()` (escaped,
+  bounded). `scripts/osm_snapshot.py` (D-041) is the only reader of the raw snapshot:
+  structure `fetch_streets.py` never writes raises `SnapshotError` (no OSM text in the
+  message); content is cleaned and listed for review — tags outside `TAG_KEYS` dropped
+  unread, names through `one_line` plus `normalize.INVISIBLE`, then an allow-list: letters
+  of the three scripts, ASCII digits, spaces, `NAME_PUNCTUATION` (no right-to-left, format,
+  blank or other-script character reaches a name, an alert or a URL). Kept but listed: names
+  cleaning changed, words of two scripts; dropped and listed: other characters, blank, over
+  `NAME_LENGTH` (norm included), elements outside `YEREVAN_BOX`. Review lists sort the most
+  serious first. Slugs come only from `slugify()`; the build prints `diff_summary()` against
+  the committed file. A tag the build needs joins `TAG_KEYS` first; a punctuation mark a real
+  name needs joins `NAME_PUNCTUATION` (and `show()`'s plain set) after review.
+  `uv run python scripts/osm_snapshot.py [--limit 0]` prints the summary and review list.
 - Models: `luyska/models/address.py` — `City` (kind city/village, marz), `District`, `Street`
   (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
   transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.

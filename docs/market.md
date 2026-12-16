@@ -5,7 +5,7 @@
 | --- | --- | --- |
 | ENA website, outages page | Planned outages (free text) and an emergency log table (time, address, subscribers) in hy/ru/en | No search, no alerts; no app, bot or subscription |
 | Veolia Jur Telegram bot (since May 2024) | Alerts about upcoming water outages at an address | Water only; handle and features unverified (site blocks bots) |
-| «⚠️ Армения ЖКХ» channel (`@armeniablackouts`), 11.7k subscribers | Reposts ENA and Veolia emergency outages as address lists, ~20 posts/day | No per-address subscription |
+| «⚠ Армения ЖКХ» channel (`@armeniablackouts`), 11.7k subscribers | Reposts ENA and Veolia emergency outages as address lists, ~20 posts/day | No per-address subscription |
 | `@anjatumbot` "Anjatumner" | Unknown — no description | Check (LUY-080) |
 | News sites (news.am, newsarmenia.am, arka.am) | Reprint announcements | Long text, no search |
 | Ukraine: DTEK, YASNO bots; ping bots | Address schedules, Wi-Fi-based detection | Not in Armenia; DTEK/YASNO are the utilities' own bots |

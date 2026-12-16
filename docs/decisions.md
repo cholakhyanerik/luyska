@@ -690,3 +690,48 @@ Format: `D-NNN · date · decision` — why; alternatives.
   fold of Russian «г» between vowels for Ho («Ваган»: +10 Russian words, −2 English, a less
   predictable key); Latin "x" as "ks" (chat Latin writes Xeh "x": Xorenaci); BGN's middle
   dot for Ho clusters (no such name).
+- **D-041 · 2026-12-16 · Snapshot loader (LUY-126): `scripts/osm_snapshot.py`, next to
+  `fetch_streets.py` (a dev tool: it takes the pinned ids from there and the name rules from
+  `luyska`), is the only reader of the raw snapshot. Structure `fetch_streets.py` never writes
+  stops the load with `SnapshotError`, whose message names only ids, positions and limits: an
+  id that is not a positive 64-bit integer, a tag that is not a string, a coordinate that is
+  not a number in range, an address count outside 1 to 100 000, more than 50 000 elements in
+  a district, a file over 128 MiB or not JSON, another city or district set, a timestamp that
+  is no real UTC time or a top one other than the oldest part's, one element twice with
+  different content. Content is OSM's and is cleaned and listed: tags allow-listed (`name`,
+  `old_name`, `alt_name`, plain and hy/ru/en; `highway`, `place`, `railway`, `station`);
+  names through `one_line` and every default-ignorable code point, then an allow-list —
+  Armenian, Cyrillic and Latin letters, ASCII digits, spaces and 26 punctuation marks; a name
+  with any other character, a blank one or one over 200 characters (norm included) is dropped
+  and listed, one that cleaning changed or with a word of two scripts is kept and listed;
+  class values other than `[a-z][a-z0-9_]{0,39}`, elements without coordinates or outside
+  40.03–40.27 N, 44.33–44.65 E are dropped and listed; one district's address values that
+  clean alike are merged with their counts summed. `show()` prints ASCII and the three
+  scripts' letters and punctuation as they are and escapes the rest, 80 characters at most;
+  `slugify()` writes `[a-z0-9-]` or nothing; `diff_summary()` refuses entries that are not
+  maps of text, whole numbers, none or lists of text and prints at most 20 entries per kind
+  of change and 8 fields per entry; review lists come most serious first, with a count per
+  reason. `normalize.INVISIBLE` now holds every Default_Ignorable_Code_Point.** Why: anyone
+  can edit OSM, and the names reach the site, alerts, URLs and, through the build's output,
+  Claude's context. Structure is ours, so a deviation means a tampered file or a bug, and
+  stopping costs one fetch; content is OSM's, so one vandal must not stop the build but must
+  show in it. On the 2026-12-16 snapshot the loader keeps 12 districts, 5 546 elements and
+  1 352 address values and lists 14 items (13 doubled spaces, one Latin letter in an Armenian
+  word); it drops nothing, and the names use 14 punctuation marks, all left-to-right or
+  neutral. The reviewer and security-auditor agents showed that the first version, which
+  removed known bad characters and trusted `str.isprintable()`, let a Mongolian variation
+  selector or a Braille blank stay in a name unlisted (its key no longer met ENA's spelling: a
+  missed alert), let right-to-left punctuation through (it reorders an alert's times), printed
+  263 invisible code points raw (variation selectors carry 79 hidden bytes per review line into
+  Claude's context), counted two address values that clean alike apart (below LUY-124's three
+  addresses), printed a diff of nested lists or many changed fields without bound, and took
+  2026-99-99 for a date — hence allow-lists instead of block lists. A name with an odd
+  character is dropped rather than stripped or kept: kept, it breaks matching as silently as a
+  missing name, and stripped, a blank look-alike joins two words; dropped, it shows plainly in
+  the review list and the diff. Tool input decoded `\u` escapes into private-use, unassigned
+  and filler characters in the new test file, which the repository scan missed; it now covers
+  default-ignorable, format, non-ASCII space, private-use and unassigned characters.
+  Alternatives: the loader in the package (ships code the app never runs); trusting
+  `fetch_streets.py`'s checks (the file waits on disk between hand runs); Unicode's
+  confusables or a script per language tag (LUY-124 picks names per language); the full review
+  list in a file (`--limit 0` prints it).

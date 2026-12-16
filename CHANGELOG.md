@@ -3,6 +3,49 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.6] - 2026-12-16
+
+### Added
+- `scripts/osm_snapshot.py` (LUY-126, D-041): the one loader of the raw OSM street snapshot
+  for the directory build (LUY-124), which treats it as untrusted input. Structure that
+  `fetch_streets.py` never writes stops the load with an error naming only ids and limits
+  (non-integer ids, non-string tags, coordinates out of range or not numbers, address counts
+  outside 1 to 100 000, oversized files and districts, another district set, impossible
+  timestamps). OSM content is cleaned and put on a review list: tags allow-listed, names
+  cleaned (controls, invisible and direction characters) and then allowed only Armenian,
+  Cyrillic and Latin letters, ASCII digits, spaces and common punctuation; names that cannot
+  be stored, odd class values and elements outside Yerevan are dropped and listed.
+- `show()` prints OSM text escaped and bounded next to element ids, `slugify()` writes
+  `[a-z0-9-]` only, `diff_summary()` compares a new build with the committed directory
+  (bounded, entry shapes checked), and `uv run python scripts/osm_snapshot.py [--limit 0]`
+  prints a summary and the review list, most serious first. On the 2026-12-16 snapshot it keeps
+  12 districts, 5 546 elements and 1 352 address values and lists 14 items (13 doubled spaces,
+  one Latin letter in an Armenian word).
+- 204 table tests with hostile snapshots: escape, direction and invisible characters, huge
+  and negative counts, coordinates outside Yerevan, non-string tags, smuggled variation
+  selectors, and a snapshot written by `fetch_streets.py` itself.
+
+### Changed
+- `normalize.INVISIBLE` (public now, was `_INVISIBLE`) holds every default-ignorable code
+  point, adding the Mongolian variation selectors and the shorthand and musical format
+  controls; no norm is stored yet (LUY-016). `models.address.SLUG` is public (was `_SLUG`).
+- The repository's hidden-character test also finds variation selectors, joiners, Hangul
+  fillers, non-ASCII spaces, private-use and unassigned characters (tool input had written
+  escapes as such characters); a no-break space in a test and a variation selector in
+  `docs/market.md` are gone.
+- TASKS: LUY-124 reads the snapshot only through the loader and prints its review list and
+  diff; LUY-059 isolates place labels (FSI/PDI, `<bdi>`) so a right-to-left label cannot
+  reorder an alert's times. `rules/parsers.md` and `rules/python.md` describe the loader and
+  how to write escapes through tool input.
+
+### Security
+- Found before release by the reviewer and security-auditor agents: the first loader trusted
+  `str.isprintable()` and a block list, so variation selectors could carry hidden bytes into a
+  review line, a Mongolian variation selector or Braille blank stayed unlisted in a name and
+  broke its match with ENA's spelling, and right-to-left punctuation could reorder alert
+  text; both now use allow-lists. The diff summary was unbounded on nested or many-field
+  entries, and address values that clean alike were counted apart (LUY-126).
+
 ## [0.2.5] - 2026-12-16
 
 ### Added

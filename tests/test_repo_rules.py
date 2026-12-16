@@ -3,9 +3,12 @@
 import re
 import subprocess
 import tomllib
+import unicodedata
 from pathlib import Path
 
 import pytest
+
+from luyska.addresses.normalize import INVISIBLE
 
 ROOT = Path(__file__).resolve().parents[1]
 CLAUDE = ROOT / ".claude"
@@ -117,15 +120,44 @@ def test_readme_exists_and_is_short_form() -> None:
     assert not long_paragraphs, "README: use short lists, not long paragraphs"
 
 
-# Invisible and direction-changing characters (zero-width, soft hyphen, BOM, bidi controls,
-# line separators): invisible in an editor and in review, they change what code does or what a
-# reader sees. Source writes them as escapes. ZWJ (U+200D) is allowed: emoji need it.
-_HIDDEN_CHARACTERS = re.compile(
-    "[\u00ad\u061c\u200b\u200c\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]"
-)
+# Characters that show nothing or pass for a space change what code does or what a reader
+# sees, unseen in an editor and in review: the default-ignorable code points `normalize_name`
+# drops (zero-width, joiners, soft hyphen, BOM, bidi controls, variation selectors), other
+# format characters, non-ASCII spaces, line and paragraph separators, private-use and
+# unassigned code points, the Braille blank. Source writes them as escapes; tool input can
+# decode a `\u` escape into the character itself (LUY-126).
+_HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn", "Zs", "Zl", "Zp"})
+
+
+def _hidden(line: str) -> bool:
+    if line.isascii():
+        return False
+    return INVISIBLE.search(line) is not None or any(
+        unicodedata.category(c) in _HIDDEN_CATEGORIES or c == "\N{BRAILLE PATTERN BLANK}"
+        for c in line
+        if not c.isascii()
+    )
+
+
 _TEXT_SUFFIXES = frozenset(
     {".py", ".md", ".toml", ".yml", ".yaml", ".json", ".jsonc", ".txt", ".html", ".css", ".js"}
 )
+
+
+@pytest.mark.parametrize(
+    "char",
+    [
+        "\N{NO-BREAK SPACE}", "\N{ZERO WIDTH SPACE}", "\N{ZERO WIDTH JOINER}",
+        "\N{VARIATION SELECTOR-16}", "\N{HANGUL FILLER}", "\N{LINE SEPARATOR}",
+        "\N{ARABIC NUMBER SIGN}", "\N{BRAILLE PATTERN BLANK}", "\ue000", "\u0378",
+        "\U000e0041", "\N{MONGOLIAN FREE VARIATION SELECTOR ONE}",
+    ],
+)  # fmt: skip
+def test_a_hidden_character_is_found(char: str) -> None:
+    """Regression (LUY-126): tool input wrote the escapes of a test's private-use, unassigned
+    and Hangul filler characters as the characters themselves, and the scan missed them."""
+    assert _hidden(f'x = "a{char}b"')
+    assert not _hidden('x = "Արամի «փողոց» – улица № 5, Ćoş"')
 
 
 def test_no_invisible_characters_in_tracked_files() -> None:
@@ -143,6 +175,6 @@ def test_no_invisible_characters_in_tracked_files() -> None:
         if path.suffix not in _TEXT_SUFFIXES or not path.is_file():
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
-            if _HIDDEN_CHARACTERS.search(line):
+            if _hidden(line):
                 found.append(f"{name}:{number}")
     assert not found, "write these characters as escapes: " + ", ".join(found)

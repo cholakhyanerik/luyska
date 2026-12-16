@@ -2,11 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.5 — foundation done, address directory started.** The app starts, answers
+> Status: **0.2.6 — foundation done, address directory started.** The app starts, answers
 > `GET /healthz`, logs requests, keeps time in UTC (shown in Yerevan time) and migrates the
 > database to the full 0.2 schema, tested on SQLite and PostgreSQL 18. Street names: a raw
-> OpenStreetMap snapshot script, a name normaliser, a matching key and transliteration between
-> Armenian, Russian and Latin script; no data or pages yet.
+> OpenStreetMap snapshot script and its checking loader, a name normaliser, a matching key and
+> transliteration between Armenian, Russian and Latin script; no data or pages yet.
 > Next: the Yerevan address directory (0.3). Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
@@ -40,6 +40,7 @@ uv run pytest           # tests
 TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  # on PostgreSQL 18
 uv run ruff check .     # lint
 uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
+uv run python scripts/osm_snapshot.py   # check the snapshot: summary + review list of odd names
 ```
 
 ## Links

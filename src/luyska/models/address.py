@@ -48,6 +48,7 @@ from luyska.languages import Language
 
 __all__ = [
     "NAME_LENGTH",
+    "SLUG",
     "SLUG_LENGTH",
     "AliasSource",
     "City",
@@ -62,7 +63,7 @@ __all__ = [
 
 NAME_LENGTH: Final = 200
 SLUG_LENGTH: Final = 100
-_SLUG: Final = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SLUG: Final = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # Every name column, its norm column, and whether the name is required.
 _NORM_OF: Final[Mapping[str, str]] = {
     "name_hy": "norm_hy",
@@ -181,7 +182,7 @@ class NamedPlace:
 
     @validates("slug")
     def _check_slug(self, key: str, slug: str) -> str:
-        if len(slug) > SLUG_LENGTH or _SLUG.fullmatch(slug) is None:
+        if len(slug) > SLUG_LENGTH or SLUG.fullmatch(slug) is None:
             raise ValueError(f"{key} must be lower-case Latin words joined by hyphens")
         return slug
 

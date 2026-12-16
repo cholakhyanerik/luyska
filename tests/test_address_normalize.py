@@ -13,7 +13,7 @@ SAME = [
     pytest.param("Баграмяна", "БАГРАМЯНА", id="russian case"),
     pytest.param("Ёлочная", "елочная", id="russian yo"),
     pytest.param("Baghramyan Avenue", "BAGHRAMYAN   avenue", id="latin case and spaces"),
-    pytest.param("  Агаяна ул.\t", "агаяна ул.", id="no-break space, tab, edges"),
+    pytest.param("  Агаяна\N{NO-BREAK SPACE}ул.\t", "агаяна ул.", id="no-break space, tab, edges"),
     pytest.param("２-րդ", "2-րդ", id="fullwidth digit"),
     pytest.param("ﬓ", "մն", id="armenian ligature men-now"),
     pytest.param("Բաղ\u00adրամ\u200bյան\u200f", "Բաղրամյան", id="soft hyphen, zero-width, rlm"),
@@ -297,7 +297,28 @@ def test_a_lone_surrogate_is_dropped() -> None:
 def test_names_drop_every_character_user_text_drops() -> None:
     for code in range(0x10000):
         if text.INVISIBLE.fullmatch(chr(code)):
-            assert normalize._INVISIBLE.fullmatch(chr(code)), hex(code)
+            assert normalize.INVISIBLE.fullmatch(chr(code)), hex(code)
+
+
+# Default_Ignorable_Code_Point in Unicode's DerivedCoreProperties.txt.
+DEFAULT_IGNORABLE = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+    (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+    (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)  # fmt: skip
+
+
+def test_names_drop_every_default_ignorable_code_point() -> None:
+    """Regression (LUY-126, the security-auditor agent): Mongolian variation selectors and the
+    shorthand and musical format controls stayed in norms, hidden inside an OSM name."""
+    for first, last in DEFAULT_IGNORABLE:
+        for code in range(first, last + 1):
+            assert normalize.INVISIBLE.fullmatch(chr(code)), hex(code)
+    hidden = (
+        "Արա\N{MONGOLIAN FREE VARIATION SELECTOR ONE}մի \N{SHORTHAND FORMAT LETTER OVERLAP}փողոց"
+    )
+    assert normalize_name(hidden) == normalize_name("Արամի փողոց")
 
 
 @pytest.mark.parametrize(

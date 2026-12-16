@@ -5,8 +5,9 @@ matching.
 indexed) and applied to every name we look up, so both sides always go through this one
 function. Steps:
 
-- invisible characters go (soft hyphen, zero-width space and joiners, direction marks, byte
-  order mark, variation selectors, Hangul fillers: scraped HTML carries `&shy;` and `&#8203;`);
+- invisible characters go (every default-ignorable code point: soft hyphen, zero-width space
+  and joiners, direction marks, byte order mark, variation selectors, Hangul fillers; scraped
+  HTML carries `&shy;` and `&#8203;`);
 - Unicode NFKC, case folding, NFKC again (compatibility forms such as fullwidth digits and
   ligatures become plain letters; the second pass recomposes what folding decomposed);
 - combining marks left over (none joins a letter there) go;
@@ -35,17 +36,19 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Final, NamedTuple
 
-__all__ = ["StreetKey", "StreetType", "normalize_name", "street_key"]
+__all__ = ["INVISIBLE", "StreetKey", "StreetType", "normalize_name", "street_key"]
 
 _WHITESPACE: Final = re.compile(r"\s+")
-# Characters that are never part of a name and show nothing: format characters (category Cf:
-# soft hyphen, zero-width and direction marks, byte order mark, tags), the grapheme joiner,
-# variation selectors, Hangul fillers (letters that render blank) and lone surrogates (UTF-8
-# cannot store them). A superset of `luyska.models.text.INVISIBLE` (a test checks).
-_INVISIBLE: Final = re.compile(
-    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f"
-    "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0"
-    "\ufff9-\ufffb\ud800-\udfff\U000e0000-\U000e007f\U000e0100-\U000e01ef]"
+# Characters that are never part of a name and show nothing: every default-ignorable code point
+# (Unicode's Default_Ignorable_Code_Point: soft hyphen, zero-width and direction marks, byte
+# order mark, the grapheme joiner, variation selectors, Mongolian ones included, Hangul fillers,
+# shorthand and musical format controls, tags), the interlinear annotation marks and lone
+# surrogates (UTF-8 cannot store them). A superset of `luyska.models.text.INVISIBLE` (tests
+# check both).
+INVISIBLE: Final = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f"
+    "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb"
+    "\ud800-\udfff\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
 )
 # Combining marks NFKC could not join to a letter: a look-alike swapped in by the fold would
 # join them on the next call, so they go first (the fold must stay idempotent).
@@ -110,7 +113,7 @@ def _fold_word(match: re.Match[str]) -> str:
 
 def normalize_name(name: str) -> str:
     """The normal form of a place name (see the module docstring); `""` for blank input."""
-    visible = _INVISIBLE.sub("", name)
+    visible = INVISIBLE.sub("", name)
     folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", visible).casefold())
     if not folded.isascii():  # an ASCII text has no marks and one script
         folded = _MARKS.sub("", folded).translate(_LETTER_FIXES)
