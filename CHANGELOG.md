@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.1] - 2026-12-16
+
+### Changed
+- uv 0.13.15 → 0.13.16; `uv_build` lower bound raised to 0.13.16. Packages current; `uv audit`
+  finds no known vulnerabilities in the 45 locked packages.
+
 ## [0.2.0] - 2026-12-16
 
 Milestone 0.2.0 (foundation) is complete.
