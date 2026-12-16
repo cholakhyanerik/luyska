@@ -120,7 +120,7 @@ uv run python scripts/clean.py            # remove junk (rule 10)
 | File | Loads when touching | Covers |
 | --- | --- | --- |
 | `.claude/rules/python.md` | `src/`, `tests/`, `scripts/`, hooks, `pyproject.toml` | style, performance, compatibility, Windows venv |
-| `.claude/rules/parsers.md` | parsers, addresses, fixtures | source formats (ENA, Veolia, gas), parsing rules |
+| `.claude/rules/parsers.md` | parsers, addresses, fixtures, street data | source formats (ENA, Veolia, gas), street source (OSM), parsing rules |
 | `.claude/rules/i18n.md` | templates, bot, translations, notifications | languages, typography, glossary |
 | `.claude/rules/frontend.md` | templates, static, OG image code | design system summary, a11y, performance |
 | `.claude/rules/bot.md` | bot, notifications | webhook, commands, rate limits, message format |

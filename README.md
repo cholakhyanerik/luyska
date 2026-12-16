@@ -2,11 +2,12 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.1 — foundation done.** The app starts, answers `GET /healthz`, logs requests
+> Status: **0.2.2 — foundation done.** The app starts, answers `GET /healthz`, logs requests
 > to stdout, keeps time in UTC (shown in Yerevan time) and migrates the database to the full
 > 0.2 schema (address directory; outages, their targets and unparsed lines; users, their
 > places, alerts, reports and complaints), tested on SQLite and PostgreSQL 18; no data or
-> pages yet. Next: the Yerevan address directory (0.3). Plan: [TASKS.md](TASKS.md).
+> pages yet. Next: the Yerevan address directory (0.3), from OpenStreetMap. Plan:
+> [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -47,10 +48,11 @@ uv run ruff check .     # lint
 - [CLAUDE.md](CLAUDE.md) — project rules and architecture
 - [TASKS.md](TASKS.md) — backlog to 1.0
 - [CHANGELOG.md](CHANGELOG.md) — release notes
-- [docs/design-system.pdf](docs/design-system.pdf) — design system «Dashboard ’69», mandatory for the site, bot, emails and OG images
+- [docs/design-system.pdf](docs/design-system.pdf) — mandatory design system «Dashboard ’69»
 - [docs/decisions.md](docs/decisions.md) — decision log
 - `docs/brand/` — bot avatar (rendered by `scripts/make_bot_avatar.py`)
 - [docs/market.md](docs/market.md) — competitors and sources
+- [docs/street-sources.md](docs/street-sources.md) — street list source (OSM)
 - `docs/` — original project description (Russian, PDF)
 
 ## Security

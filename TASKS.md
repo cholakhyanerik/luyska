@@ -8,28 +8,32 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-013, LUY-014, LUY-015, LUY-016
+- **Next up:** LUY-014, LUY-017, LUY-018, LUY-124
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-123
+- **Next free ID:** LUY-126
 
 ---
 
 ## 0.3.0 — Address directory (Yerevan)
 
-- **LUY-013** `research` `S` — Choose the street source (OSM Overpass vs municipality lists)
-  - Done when: decision in `docs/decisions.md` after comparing 50 streets in hy/ru/en.
-- **LUY-014** `chore` `S` — `scripts/fetch_streets.py`: Yerevan streets with `name:hy/ru/en` → `data/yerevan_streets.json`
-  - Done when: file committed; script is re-runnable; licence note (ODbL) in README.
-- **LUY-015** `feature` `S` — Map streets to the 12 administrative districts
-  - Done when: every street has ≥ 1 district; streets crossing districts list all of them; every link joins a street and a district of the same city (test).
+- **LUY-014** `chore` `S` — `scripts/fetch_streets.py`: raw OSM snapshot of Yerevan (Overpass, run by hand)
+  - Done when: the script fetches named highways, metro stations (`railway=station` + `station=subway`), `place=neighbourhood` nodes, district membership (one area query per `admin_level=5` district inside relation 364087) and the `addr:street` / `addr:place` values with their counts per district area, computed on the server (`for` + `make`, never every address); it sends a User-Agent naming the app and its site (no personal email), uses one connection, retries with backoff and one mirror, and records the endpoint and `timestamp_osm_base`; raw output goes to a git-ignored folder; the app never runs it (D-037); tests with a mocked transport cover success, a 502 followed by the mirror, and a non-JSON answer.
+- **LUY-124** `feature` `M` — Build the street directory: snapshot + `data/street_overrides.json` → `src/luyska/addresses/data/yerevan_streets.json`
+  - Done when: table tests cover each rule of D-037 — road classes only (no bus stops, construction or footways); the Armenian name from `name:hy`, else an Armenian `name`, anything else listed for review; ru/en the majority over a street's segments; an address-only name kept only when Armenian, on ≥ 3 addresses and matching no way after normalising, where a match needs the same final type word («Nalbandyan street» is dropped; «Մելիք Մելիքյան նրբանցք» becomes an alias of the lane «Մելիք Մելիքյան փողոց նրբանցք»; «Սուվորովի նրբանցք», whose only match is the street «Սուվորովի փողոց», becomes its own entry); a name that matches a way only when the type word is ignored goes to the review list; blocks from Armenian `addr:place` / `place=neighbourhood` values that are not a settlement; one entry per metro station with a type word in hy/ru/en; `old_name` / `alt_name` become aliases unless they equal another entry's current name (Ամիրյան on Պապ Թագավորի goes to the review list) or sit on only some of a street's segments (review list); spelling variants of one street (Շովրոյան / Շովրոյանի) are printed as candidates and merged only through the overrides file; every entry has ≥ 1 district and a slug unique per city (`name:en`, else LUY-018's hy → Latin transliteration, the overrides file for exceptions; stations and blocks carry their type word; the build fails on a collision); overrides win; the file is committed, ships in the wheel and states its source, OSM timestamp and «© OpenStreetMap contributors»; README's licence section says the street data is ODbL, outside "all rights reserved".
+  - Depends: LUY-014, LUY-018
+- **LUY-015** `feature` `S` — Districts: names, slugs and street links of the 12 Yerevan districts
+  - Done when: districts come from the OSM `admin_level=5` boundaries (D-037); English names and slugs chosen and recorded in `docs/decisions.md` (OSM spells «Nor Norq», «Qanaqer-Zeytun»); every street has ≥ 1 district; streets crossing districts list all of them; every link joins a street and a district of the same city (test).
+  - Depends: LUY-124
 - **LUY-016** `feature` `S` — `flask seed-addresses` loads cities, districts, streets idempotently
-  - Done when: running twice leaves the same row counts; upserts by slug take names from `name_columns()`, and a run after a `normalize_name` change rewrites every stored `norm_*` (test with a renamed street); villages sharing a name in different marzes get distinct slugs (`norashen-ararat`).
+  - Done when: it reads the directory file from the installed package; blocks and stations load as streets with their type word in the name; running twice leaves the same row counts; upserts by slug take names from `name_columns()`, and a run after a `normalize_name` change rewrites every stored `norm_*` (test with a renamed street); villages sharing a name in different marzes get distinct slugs (`norashen-ararat`).
+  - Depends: LUY-015
 - **LUY-017** `feature` `S` — Address normaliser: extend `luyska.addresses.normalize` (case, `ё`, «և» and spaces are done)
-  - Done when: a matching key strips street-type words (ул., пр., փող., պող., street), initials («АВЕТИСЯН А.») and unifies ordinals («2-րդ», «2-й»); table-driven tests.
+  - Done when: a matching key strips street-type words (ул., пр., փող., պող., street) and returns the type separately (the matcher needs it, D-037), strips initials («АВЕТИСЯН А.», «Գ.ՆԺԴԵՀԻ»), folds a final «ի» (Պետրոսյան = Պետրոսյանի) and unifies ordinals («2-րդ», «2-й», a bare «ՍԻԼԻԿՅԱՆ 13», «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ»); letters of another script inside a word fold to that word's script (OSM's «Lևոն» with a Latin L, ENA's English «SЕVAKI» with a Cyrillic «Е», typed input); table-driven tests.
 - **LUY-018** `feature` `S` — Transliteration hy ↔ ru ↔ Latin for search and aliases
   - Done when: «Բաղրամյան» ↔ «Баграмяна» ↔ «Baghramyan» round-trip tests pass.
 - **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
-  - Done when: ≥ 98 % correct on 100 real street spellings from ENA pages; ambiguous names return candidates.
+  - Done when: ≥ 98 % correct on 100 real street spellings from ENA's Armenian pages (D-037); a street's own name beats another street's alias (Ամիրյան, not Պապ Թագավորի); the type word decides between same-named objects («ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ փող.» is the street, not its lane; Սասունցի Դավիթ station or street); the shortened, synonym and old-name cases of `docs/street-sources.md` resolve through aliases (Զարյան → Նաիրի Զարյան, Ծովակալ Իսակովի → Ադմիրալ Իսակովի, Նորքի 9 → Սարգիս Բաղդասարյան); ambiguous names return candidates.
+  - Depends: LUY-017
 - **LUY-020** `feature` `S` — House-number parser
   - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → `OutageTarget` ranges (`house_from`–`house_to` + `house_text`) or whole street; odd/even sides decided from the fixtures (additive column if needed, D-033); tests pass.
 - **LUY-021** `feature` `S` — Prefix search service across three scripts
@@ -42,13 +46,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-023** `test` `S` — ENA fixtures: hy + ru pages (planned + emergency), incl. older Wayback Machine snapshots
   - Done when: ≥ 30 planned announcements saved under `tests/fixtures/ena/`; `scripts/save_fixture.py` exists.
 - **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
-  - Done when: every row of the fixtures parses; malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window); a subscriber-count column only if the map needs it.
-- **LUY-025** `feature` `S` — Align hy/ru emergency rows → `StreetAlias` pairs
-  - Done when: aliases learned from fixtures improve matcher accuracy (measured in a test).
+  - Done when: every row of the fixtures parses; the Armenian page is the one resolved (the ru/en pages drop the street in some rows and garble initials, D-037); rows without a type word (29.5 % of Yerevan rows: «ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41», metro stations «մ/կայ.» without a house) split into name and house — the trailing token is the house, «-4» stays in the name (test); malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window); a subscriber-count column only if the map needs it.
 - **LUY-026** `feature` `M` — Planned-outage text parser
   - Done when: day (year inferred), district blocks, time ranges (an end past midnight, `24:00` included, lies on the next day), street + house lists, «մասնակի» partial flag, non-residential notes extracted from all fixtures.
 - **LUY-027** `feature` `S` — Resolver: parsed addresses → `OutageTarget`; unresolved → `UnparsedLine` with reason
-  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one.
+  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one; a row naming a whole district («ԴԱՎԹԱՇԵՆ թաղ.», no house) becomes a district-level target, not a street (D-033, D-037).
   - Depends: LUY-019, LUY-020
 - **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
   - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`).
@@ -56,6 +58,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: end-to-end test on fixtures.
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
   - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
+- **LUY-123** `chore` `S` — Every Yerevan name in ENA's emergency fixtures resolves or is in `data/street_overrides.json`
+  - Done when: a test runs the matcher over every Yerevan street, block and station name in the LUY-023 emergency fixtures (135 distinct names in the log on 2026-12-16): each resolves, or the overrides file holds it as a new entry (district, hy/ru/en), as an alias of a mapped street, or as "unidentified" with what was tried; it starts from the five of `docs/street-sources.md` (Լենինականի, Էջմիածնի խճ., Զեյթունի 4-րդ, Գործկոմի, Հաղթանակի).
+  - Depends: LUY-019, LUY-023
 - **LUY-031** `feature` `XS` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)
   - Done when: a test with a broken fixture triggers the alert.
 - **LUY-032** `research` `XS` — Look for fallback ENA channels (Facebook, Telegram, news)
@@ -71,7 +76,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: files in `static/fonts/` next to `OFL.txt`; one `@font-face` per file (subset × weight) with `unicode-range` and `font-display: swap`; a size-adjusted fallback face avoids layout shift; only the Armenian 400 file is preloaded; no request to a font CDN; licence checked at the source (else the D-014 fallback, Noto Sans + Noto Sans Armenian).
   - Depends: LUY-034
 - **LUY-035** `feature` `S` — Base layout: header (wordmark «ԼՈՒՅՍ ԿԱ՞», language switch), footer (sources, privacy, contact, reference-only disclaimer)
-  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; wordmark font size ≥ 16 px (p. 12); the favicon is the bot avatar's mark (Ivory Լ, amber ՞ on Asphalt, p. 12), rendered by `scripts/make_bot_avatar.py`; the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); Jinja filters for `luyska.times` (`format_date`, `format_time`, `format_time_range`), so templates never format times themselves; snapshot test of key elements.
+  - Done when: `base.html` renders in all three languages and follows the page anatomy of `docs/design-system.pdf` p. 11; the footer credits the street data in hy/ru/en — «© OpenStreetMap contributors» linked to openstreetmap.org/copyright, plus a link to openstreetmap.org/fixthemap (D-037; the Overpass terms ask for it); wordmark font size ≥ 16 px (p. 12); the favicon is the bot avatar's mark (Ivory Լ, amber ՞ on Asphalt, p. 12), rendered by `scripts/make_bot_avatar.py`; the header has no primary button — «Ստուգել հասցեն» is an optional secondary (outline) button, never on the home page (p. 13); Jinja filters for `luyska.times` (`format_date`, `format_time`, `format_time_range`), so templates never format times themselves; snapshot test of key elements.
 - **LUY-108** `feature` `S` — Top menu (`docs/design-system.pdf` pp. 13–14): hover panels on desktop, «ՄԵՆՅՈՒ» `<details>` panel on phones
   - Done when: one Jinja macro renders both menus; works without JS (`:hover` / `:focus-within`, `<details>`); JS adds Esc (focus returns to the item), outside click and `aria-expanded`; tests check that items with a panel are `<button>` elements and the current page has `aria-current="page"`; the desktop header and the end of the phone panel hold the language switch (sign-in «Մուտք» joins with LUY-054); no «Ստուգել հասցեն» on the home page, and the phone panel never shows it (`docs/design-system.pdf` pp. 13–14; D-020).
   - Depends: LUY-035
@@ -88,6 +93,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: pages list current outages, open-ended ones included, and show the last update time (of the parse run: `Outage.updated_at` misses target-only changes).
 - **LUY-041** `feature` `XS` — `sitemap.xml` (all languages) + `robots.txt`
   - Done when: sitemap lists all street/district pages; validated against the sitemap schema in a test.
+- **LUY-125** `feature` `S` — Public ODbL export of the live street directory (streets, blocks, stations, districts, aliases of every source)
+  - Done when: a stable URL serves it as JSON with the ODbL notice and «© OpenStreetMap contributors», built from the database (aliases added in production included) and cached until the directory changes; the footer credit links to it; a test checks the content, the notice and that no user data appears (D-037).
 - **LUY-042** `feature` `XS` — Meta + OpenGraph tags; JSON-LD where useful
   - Done when: every page has title, description and OG tags in its language (test).
 - **LUY-109** `feature` `S` — OG share image 1200 × 630 per district, street and address result page (`docs/design-system.pdf` p. 23), in `src/luyska/web/og.py`
@@ -239,11 +246,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-099** `security` `S` — Full audit (`security-auditor` agent) + clean `uv audit`
   - Done when: no open critical or high findings.
 - **LUY-100** `docs` `S` — Help / FAQ page in hy/ru/en
-  - Done when: page live and linked from the footer and the bot menu.
+  - Done when: page live and linked from the footer and the bot menu; the page and the bot's help text credit the street names «© OpenStreetMap contributors» (ODbL, D-037).
 - **LUY-101** `feature` `S` — Admin metrics: subscribers, 30-day retention, parse accuracy, unparsed lines
   - Done when: admin-only page shows the four numbers (access test).
 - **LUY-102** `feature` `S` — Admin page to review `UnparsedLine` and add street aliases
-  - Done when: adding an alias re-resolves matching lines by re-parsing their outage's `raw_text` (a line lacks its district header) and sets `resolved_at` (test); admin-only (tests with an anonymous and a normal user); CSRF on the alias form; line text autoescaped, with control and direction characters shown visibly; aliases go through `normalize_name`; resolved lines and malformed ones older than 30 days are deleted.
+  - Done when: aliases taken from ENA lines are stored with source `ena` only when an admin confirms them, and the page lists and deletes aliases (a wrong stored alias would repeat its wrong match on every run, D-037); adding an alias re-resolves matching lines by re-parsing their outage's `raw_text` (a line lacks its district header) and sets `resolved_at` (test); admin-only (tests with an anonymous and a normal user); CSRF on the alias form; line text autoescaped, with control and direction characters shown visibly; aliases go through `normalize_name`; resolved lines and malformed ones older than 30 days are deleted.
 
 ---
 

@@ -4,6 +4,8 @@ paths:
   - "src/luyska/addresses/**"
   - "tests/parsers/**"
   - "tests/fixtures/**"
+  - "scripts/*street*.py"
+  - "data/**"
 ---
 
 # Parsers and address matching
@@ -11,7 +13,7 @@ paths:
 Address parsing is the core of the product: a missed outage destroys trust. Target: ≥ 95 % of
 addresses resolved correctly on 30 real announcements (checked by a test).
 
-## Sources (checked 2026-12-13)
+## Sources (checked 2026-12-13; ENA's emergency log again 2026-12-16)
 - **ENA (power)** — `https://www.ena.am/Info.aspx?id=5&lang=N`, `N`: 1 = hy, 2 = en, 3 = ru.
   - *Planned* outages: free text. A lead line with the day ("դեկտեմբերի 14-ին", no year), then
     blocks per Yerevan district / marz; each block `HH:MM–HH:MM` + comma-separated streets and
@@ -19,9 +21,16 @@ addresses resolved correctly on 30 real announcements (checked by a test).
     (adjacent non-residential subscribers), company names in «».
   - *Emergency/preventive* outages: an HTML table `date | address | subscribers`, e.g.
     `09.12.2026 19:15 | г.ЕРЕВАН, АГАЯН ул. 9 | 153`. Start time only, no end time; a running
-    log. Address = settlement type (`ք.`/`գ.`, `г.`/`с.`) + settlement + street + type + house.
-    House forms: `30Ա`, `21-23`, `8,10`, `2 туп. 6`, `1/2`, or missing.
-  - The same rows exist in hy and ru → align them to learn street name pairs.
+    log (2 826 rows back to 13.02.2025). Address = settlement type (`ք.`/`գ.`, `г.`/`с.`) +
+    settlement + street + type + house. House forms: `30Ա`, `21-23`, `8,10`, `2 туп. 6`,
+    `1/2`, or missing. 29.5 % of Yerevan rows have no type word: blocks with houses
+    («ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41» — the trailing token is the house, «-4» is part of the
+    name), metro stations («մ/կայ.», no house), a whole district («ԴԱՎԹԱՇԵՆ թաղ.»).
+  - The same rows exist in hy, ru and en (same time, house and subscribers). Resolve only the
+    **hy** page: ru/en names are letter-by-letter transliterations of ENA's Armenian spelling,
+    often a genitive («ШИРАКИ ул.», not «улица Ширака»); some rows lose the street or get other
+    initials; the en page mixes in Cyrillic look-alikes («SЕVAKI» with a Cyrillic «Е»). ENA
+    also drops first names, uses synonyms and old names. Evidence: `docs/street-sources.md`.
   - No RSS/JSON. Customer portal (`customers.ena.am`) has no alert subscription.
 - **Veolia Jur (water)** — `veolia.am` answers automated requests with 403. Find another
   channel (public Telegram channel preview, news sites) before writing the parser.
@@ -33,7 +42,14 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
   (no personal email), only allow-listed hosts.
 
-## Address directory (D-032)
+## Address directory (D-032, D-037)
+- Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through
+  Overpass by hand (identifying User-Agent, one connection; the app never calls Overpass); the
+  build writes `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel)
+  from it and `data/street_overrides.json`, which wins. Entries: streets, blocks and metro
+  stations, each with a slug unique per city and ≥ 1 district. An `old_name` / `alt_name` that
+  equals another entry's current name is never an alias; address-only and non-Armenian names
+  are filtered (rules in LUY-124). Never hand-edit the built file: change the overrides.
 - Models: `luyska/models/address.py` — `City` (kind city/village, marz), `District`, `Street`
   (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
   transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.

@@ -516,3 +516,40 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (per-table data generators, and autovacuum could change the plan mid-run); keeping the
   index tests SQLite-only (partial indexes would go untested where they run in production);
   masking the password in tracebacks (pytest prints arguments and locals in many places).
+- **D-037 · 2026-12-16 · Street source (LUY-013): OpenStreetMap, fetched through Overpass by a
+  script run by hand (never by the app) and built into a directory file that ships inside the
+  package (`src/luyska/addresses/data/`); municipal lists are not used; the directory holds
+  streets, blocks (with house numbers) and metro stations, each with a slug unique per city and
+  its districts; OSM `old_name` / `alt_name` become aliases only when they name no other
+  current street; an overrides file in the repo wins over OSM; the directory is ODbL, credited
+  «© OpenStreetMap contributors» on the site and in the bot, and offered as a public export
+  that includes production aliases.** Why: of 50 names drawn from ENA's emergency log, OSM has
+  44 (31 by name, 5 under another name, 3 blocks, 1 district, 4 metro stations), 1 in part
+  and 5 not at all; Russian names cover 96 % of its 1 315 street names, English 97.7 %, and the
+  12 districts are boundaries with hy/ru/en names. No municipal list can be compared:
+  government decision N 383-Ն (2008) names 504 hills, parks and monuments but no streets; the
+  Cadastre address register is a map viewer without download, API or licence; yerevan.am
+  publishes only single renaming decisions; the Wikipedia lists hold 173 and 201 major streets
+  (13 of the 50). ENA puts houses on blocks (ՆՈՐԱԳՅՈՒՂ, ԴԱՎԹԱՇԵՆ-4: 29.5 % of Yerevan rows have
+  no street type) and names metro stations, so highways alone would miss them. The FOSSGIS
+  terms of overpass-api.de ask for an identifying User-Agent, one connection per script,
+  attribution with a fixthemap link and no mass downloads, and its busy page sends automated
+  users elsewhere: a rare manual run that counts address tags on the server is light use, and
+  the app never depends on the service. A file inside the package reaches the production image
+  (`uv_build` ships only `src/luyska`), and builds and tests stay offline. The reviewer agent
+  showed that the first import rules would have added noise and missed alerts: 62 of the 127
+  address-only street values are not Armenian, and others repeat a mapped street or name its
+  lane; 9 old or alternative names equal another street's current name (Ամիրյան is an old name
+  of Պապ Թագավորի); slugs from English names collide 11 times; and a matcher without type words
+  picked a lane over its street — so did a type-blind filter, which the re-check caught. Hence a filtered build with a review list (LUY-124) and type-aware
+  matching (LUY-017, LUY-019). ODbL makes the directory a derivative database: it stays ODbL
+  inside an otherwise all-rights-reserved repo, and aliases added in production (ENA spellings,
+  transliterations, admin entries) belong to it, so an export offers the live directory
+  whether or not the repo is public (LUY-125); user data in other tables is a separate
+  database. Matching runs on ENA's Armenian page: its ru/en names transliterate the Armenian
+  spelling and equal OSM's names for only 4 and 7 of 38 streets (evidence:
+  `docs/street-sources.md`). Alternatives: the Cadastre register (best data, no access — ask
+  again if it opens an API); Wikipedia lists (too small, CC BY-SA); a Geofabrik extract
+  (`.osm.pbf`, no service terms, but needs a PBF reader — the fallback if Overpass stays
+  unusable); querying Overpass from the cron (a runtime dependency, discouraged by its terms); the
+  directory file at the repo root (missing from the image).

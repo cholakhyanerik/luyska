@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.2] - 2026-12-16
+
+### Added
+- Street source chosen: OpenStreetMap, fetched through Overpass by a script run by hand and
+  built into a directory file inside the package; no usable municipal street list exists
+  (decision N 383-Ն names no streets, the Cadastre register has no public access, yerevan.am
+  publishes none). Of 50 names drawn from ENA's emergency log, OSM has 44, 1 in part, 5 not
+  at all (D-037, LUY-013).
+- `docs/street-sources.md`: the candidates, the 50-name comparison in hy/ru/en and its
+  findings — resolve ENA's Armenian page, the type word separates a street from its lane,
+  blocks and metro stations carry addresses, OSM's address-only and old names need filtering
+  (LUY-013).
+- Tasks: LUY-124 builds the directory from the snapshot and an overrides file, with the
+  filters the review asked for; LUY-125 offers the live directory as a public ODbL export.
+
+### Changed
+- Tasks: LUY-014 fetches only the raw snapshot (identifying User-Agent, one connection, counts
+  computed on the server); LUY-015 and LUY-016 build on LUY-124 and load blocks and stations;
+  LUY-017 returns the type word, folds a final «ի», «ԴԱՎԹԱՇԵՆ-4» and mixed scripts; LUY-019
+  ranks a street's own name over other aliases and uses the type word; LUY-024 resolves only
+  the Armenian page and splits rows without a type word; LUY-027 sends whole-district rows to
+  the district; LUY-102 stores ENA aliases only after an admin confirms them and can delete them;
+  LUY-123 covers every Yerevan name in the fixtures; LUY-035 and LUY-100 credit OpenStreetMap.
+- Parser rules: what ENA's rows and ru/en pages really contain, the street source and files;
+  they now also load for the street scripts and `data/`.
+- README: the design-system line is shorter, to keep the docs list within the README's
+  paragraph limit.
+
+### Removed
+- LUY-025 (align hy/ru rows into aliases): ENA's ru/en names are transliterations nothing
+  resolves, and storing automatic matches would repeat a wrong one on every run; confirmed
+  aliases come from LUY-102.
+
 ## [0.2.1] - 2026-12-16
 
 ### Changed
