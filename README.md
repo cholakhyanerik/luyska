@@ -2,11 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.1.24 — foundation.** The app starts, answers `GET /healthz`, logs requests to
-> stdout, keeps time in UTC (shown in Yerevan time) and migrates the database to the full
+> Status: **0.2.0 — foundation done.** The app starts, answers `GET /healthz`, logs requests
+> to stdout, keeps time in UTC (shown in Yerevan time) and migrates the database to the full
 > 0.2 schema (address directory; outages, their targets and unparsed lines; users, their
-> places, alerts, reports and complaints); no data or pages yet.
-> Plan: [TASKS.md](TASKS.md).
+> places, alerts, reports and complaints), tested on SQLite and PostgreSQL 18; no data or
+> pages yet. Next: the Yerevan address directory (0.3). Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -35,6 +35,7 @@ uv run flask --app luyska db upgrade    # local database: src/instance/luyska.db
 uv run flask --app luyska run --debug   # local site, http://127.0.0.1:5000
 curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  # on PostgreSQL 18
 uv run ruff check .     # lint
 ```
 

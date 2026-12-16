@@ -1,6 +1,6 @@
 """User and Place models (LUY-010)."""
 
-import re
+from collections.abc import Callable
 from datetime import UTC
 from typing import Any
 
@@ -22,6 +22,8 @@ from luyska.models import (
     normalize_email,
 )
 from luyska.models.user import EMAIL_LENGTH, HOUSE_LENGTH, LABEL_LENGTH
+
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 TELEGRAM_ID = 7_123_456_789  # above 2³¹, as new Telegram ids are
 
@@ -224,6 +226,21 @@ def test_places_at_every_level(db: SQLAlchemy, yerevan: Yerevan) -> None:
     assert streets.all() == [stored.places[2].id]
 
 
+def test_labels_and_houses_with_control_characters_are_stored(
+    db: SQLAlchemy, yerevan: Yerevan
+) -> None:
+    """LUY-120: end to end, so a run on PostgreSQL (which refuses NUL in text) shows the
+    cleaning reaches the database."""
+    city, _, street = yerevan
+    place = Place(label="Տուն\x00", city=city, street=street, house="21\x00Ա")
+    db.session.add(User(telegram_id=TELEGRAM_ID, places=[place]))
+    db.session.commit()
+    db.session.expunge_all()
+    stored = db.session.scalar(sa.select(Place))
+    assert "\x00" not in f"{stored.label}{stored.house}"
+    assert stored.label == "Տուն"
+
+
 def test_a_new_place_gets_the_defaults(db: SQLAlchemy, yerevan: Yerevan) -> None:
     city, _, _ = yerevan
     place = Place(user=User(telegram_id=TELEGRAM_ID), city=city)
@@ -392,12 +409,12 @@ def test_every_reference_to_a_user_goes_when_the_user_goes() -> None:
 LOOKUPS = [
     pytest.param(
         sa.select(User.id).where(User.telegram_id == TELEGRAM_ID),
-        r"sqlite_autoindex_user_account_\d \(telegram_id=",
+        r"sqlite_autoindex_user_account_\d \(telegram_id|uq_user_account_telegram_id",
         id="user by telegram id",
     ),
     pytest.param(
         sa.select(User.id).where(User.email == "anna@example.com"),
-        r"sqlite_autoindex_user_account_\d \(email=",
+        r"sqlite_autoindex_user_account_\d \(email|uq_user_account_email",
         id="user by email",
     ),
     pytest.param(sa.select(Place.id).where(Place.user_id == 1), "ix_place_user_id", id="by user"),
@@ -414,12 +431,10 @@ LOOKUPS = [
 
 
 @pytest.mark.parametrize(("query", "index"), LOOKUPS)
-def test_lookups_use_an_index(db: SQLAlchemy, query: sa.Select, index: str) -> None:
-    """`index` is a pattern: SQLite numbers a unique constraint's index by its position, which
-    differs between `create_all()` and the migration."""
-    if db.engine.dialect.name != "sqlite":
-        pytest.skip("EXPLAIN QUERY PLAN is SQLite's")
-    compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
-    plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
-    details = " ".join(row[-1] for row in plan)
-    assert re.search(f"INDEX {index}", details), details
+def test_lookups_use_an_index(
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
+) -> None:
+    """`index` is a pattern: SQLite names a unique constraint's index itself, numbered by its
+    position, which differs between `create_all()` and the migration; PostgreSQL uses the
+    constraint's name."""
+    assert_uses_index(query, index)

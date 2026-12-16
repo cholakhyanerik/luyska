@@ -480,3 +480,39 @@ Format: `D-NNN · date · decision` — why; alternatives.
   `place_id` on reports (fails for one-off addresses); a free-text addressee (open relay
   risk, typos); storing the unresolved fragment and its norm on unparsed lines (loses the
   district context); masking the whole traceback after "Failing row" (loses the frames).
+- **D-036 · 2026-12-16 · Tests on PostgreSQL (LUY-120): `TEST_DATABASE_URL` names a server,
+  not a database — the run creates its own `luyska_test_<random>` databases there (UTF-8 from
+  `template0`, sessions in Asia/Yerevan time) and drops them at the end, so the database in the
+  URL is only connected to, and must hold no password (`PGPASSWORD` / `~/.pgpass` instead);
+  the session `app` and the migration tests that take `empty_database_app` (round trip, schema
+  comparison, upgrade and check, CLI) then run on PostgreSQL, tests about SQLite itself
+  (autogenerate, batch mode, revision files, pragmas) stay on SQLite; local Docker
+  `postgres:18` on loopback port 55432 with trust auth; CI unchanged; on PostgreSQL the index
+  tests drop the query's tables' other indexes inside the test's transaction before reading
+  the plan, and an index counts only when looked up by its first column (SQLite: a `SEARCH`
+  step), partial indexes excepted; a new test compares a migrated database with
+  `create_all()`'s, definition by definition, on both databases.** Why: a URL pointed at a real database must never lose data, and parallel runs
+  must not share tables. The Yerevan session zone tests D-029's claim that times read back as
+  UTC whatever zone the provider sets. Port 5432 was taken on this machine by another
+  PostgreSQL, and a password in the documented URL would trip the commit hook for no gain on a
+  loopback-only container. PostgreSQL picks indexes by cost, and on empty tables every index
+  that starts with the right column costs the same (measured: estimates collapse to one row,
+  no cost setting separates them), so it picked the norm_ru index for a norm_hy lookup; with
+  the others dropped (DDL is transactional there) the plan shows whether the named index can
+  serve the query, as SQLite's rule-based plan does. The reviewer agent showed that a
+  whole-index or skip scan of an index that merely contains the column passed too (as did
+  SQLite's `SCAN … USING COVERING INDEX` before), hence the first-column rule. The
+  security-auditor agent showed that a password in the URL got out: a URL parameter psycopg
+  refuses (`?ssl=true`) or a connection lost mid-run printed it about 20 times per module,
+  through the arguments pytest's tracebacks show for psycopg's connect; libpq reads
+  `PGPASSWORD` and `~/.pgpass` itself, so refusing it closes every path. Alembic's `flask db check` compares no
+  CHECK constraints and no partial-index WHERE (shown by changing the notification index's
+  WHERE in the model only: the round trip passed, the new test failed on both databases).
+  Alternatives: running on the database the URL names after `drop_all()` (destroys data on a
+  wrong URL); one PostgreSQL schema per test instead of databases (Alembic and inspector
+  defaults would need `search_path` care in every test); a PostgreSQL service job in CI
+  (minutes; rule 11 keeps one lean job — `/finish-task` runs it locally when models,
+  migrations or SQL change); synthetic rows plus `ANALYZE` so the planner chooses by itself
+  (per-table data generators, and autovacuum could change the plan mid-run); keeping the
+  index tests SQLite-only (partial indexes would go untested where they run in production);
+  masking the password in tracebacks (pytest prints arguments and locals in many places).

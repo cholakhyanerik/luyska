@@ -8,19 +8,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-120, LUY-013, LUY-014, LUY-015
+- **Next up:** LUY-013, LUY-014, LUY-015, LUY-016
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-123
 
 ---
-
-## 0.2.0 — Foundation
-
-### Data model
-Each model task ships its own migration; `test_every_migration_reverts_exactly_what_it_applied`
-and `flask db check` cover it (D-032).
-- **LUY-120** `test` `S` — Run the migration and model tests on a real PostgreSQL
-  - Done when: with `TEST_DATABASE_URL` set (local Docker `postgres:18`), the migration round trip, `flask db check` and every model test (`tests/test_*_models.py`, partial indexes and NUL handling included) pass on PostgreSQL; how to run it is in the python rules; CI unchanged (rule 11).
 
 ## 0.3.0 — Address directory (Yerevan)
 
@@ -167,7 +159,7 @@ and `flask db check` cover it (D-032).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
-  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; tests.
+  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; the PostgreSQL major version the tests run on (`postgres:18` in the python rules, D-036) is the provider's; tests.
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`

@@ -1,6 +1,7 @@
 """Notification model (LUY-011): one row per alert, unique per place, outage, channel and slot."""
 
 import hashlib
+from collections.abc import Callable
 from datetime import UTC, date, time, timedelta
 
 import pytest
@@ -23,6 +24,8 @@ from luyska.models import (
     Utility,
 )
 from luyska.times import utc_now, yerevan_moment
+
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 DAY = date(2026, 12, 16)
 
@@ -192,7 +195,8 @@ def test_notifications_go_with_their_place_user_or_outage(
         ),
         pytest.param(
             sa.select(Notification.id).where(Notification.place_id == 1),
-            "sqlite_autoindex_notification_1",  # the unique key leads with place_id
+            "sqlite_autoindex_notification_1"  # the unique key leads with place_id
+            "|uq_notification_place_id_outage_id_channel_slot_starts_at",
             id="by place",
         ),
         pytest.param(
@@ -206,10 +210,7 @@ def test_notifications_go_with_their_place_user_or_outage(
         ),
     ],
 )
-def test_lookups_use_an_index(db: SQLAlchemy, query: sa.Select, index: str) -> None:
-    if db.engine.dialect.name != "sqlite":
-        pytest.skip("EXPLAIN QUERY PLAN is SQLite's")
-    compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
-    plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
-    details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
+def test_lookups_use_an_index(
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
+) -> None:
+    assert_uses_index(query, index)

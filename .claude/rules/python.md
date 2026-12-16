@@ -75,7 +75,7 @@ paths:
   `IntEnum`) map to `VARCHAR(32)` + a CHECK constraint `ck_<table>_<enum class, lower>` storing
   member values (the registry's type map; never PostgreSQL enum types). A new member needs a
   migration that recreates that CHECK — Alembic compares no CHECKs, so
-  `test_migrations_create_the_check_constraints_of_the_models` does; a table with two columns of
+  `test_migrations_build_the_schema_of_the_models` does; a table with two columns of
   one enum class names each type itself (`Enum(..., name=...)`), or the CHECK names collide
   (`test_enum_columns_follow_the_convention`). `luyska.languages.Language` is the hy/ru/en enum.
 - Models live in `luyska/models/<area>.py`, re-exported by `luyska/models/__init__.py`, which
@@ -85,8 +85,10 @@ paths:
   throwaway SQLite file, then review and tidy the file (drop Alembic's "please adjust"
   comments, give it a docstring with the task ID).
   `test_every_migration_reverts_exactly_what_it_applied` walks every revision up and down;
-  `test_migrations_render_for_postgresql` renders the offline SQL for PostgreSQL (no server in
-  tests).
+  `test_migrations_build_the_schema_of_the_models` compares a migrated database with one from
+  `create_all()`, definition by definition (CHECKs and partial-index WHERE included, which
+  `flask db check` skips); both run on PostgreSQL too (Tests, below);
+  `test_migrations_render_for_postgresql` renders the offline SQL without a server.
 - Address names (D-032): `name_*` columns get a normalised `norm_*` copy from the model on ORM
   attribute writes (`@validates`). Every write that bypasses the attributes — Core or ORM bulk
   INSERT, `update()` (also bulk by primary key), an upsert's `set_` (norms from `excluded` with
@@ -99,8 +101,11 @@ paths:
   them) cascades on delete; SET NULL only via the test's allow-list
   (`test_every_reference_to_a_user_goes_when_the_user_goes`).
 - User text goes through `luyska.models.text` (`one_line`, `clean_block`): controls, invisible
-  and direction characters out. Scraped text loses NUL (PostgreSQL refuses it). A `trim(x) <>
-  ''` CHECK strips spaces only; tabs and newlines are refused by the validators alone.
+  and direction characters out. Scraped text loses NUL (PostgreSQL refuses it, failing the
+  whole batch): raw texts, house texts, names (`name_columns`); URLs refuse every control
+  character. A test of such a column stores and reads it back, so a PostgreSQL run proves it.
+  A `trim(x) <> ''` CHECK strips spaces only; tabs and newlines are refused by the validators
+  alone.
 - Invisible characters in source are written as escapes (`\u200b`), never literally: a test
   scans every tracked text file. Tool input may decode `\u` escapes: check after writing.
 - Migrations live in the package (`luyska/migrations/`, shipped in the wheel). Review each
@@ -124,6 +129,29 @@ paths:
   use their own `DeclarativeBase`/`MetaData`, never `db.Model` (they would be migration drift).
 - Only the fixture app opens SQLite with `autocommit=False` (SAVEPOINTs nest); other test apps
   and the dev CLI use the legacy mode. Code touching raw SQLite connections must work in both.
+- Migration tests take apps from `empty_database_app()` (a new, empty database); index tests
+  call `assert_uses_index(query, pattern)`, which passes only for a lookup by the index's
+  leading column (SQLite `SEARCH`; PostgreSQL an `Index Cond` on it) or a partial index —
+  never a read of the whole index. SQLite names a UNIQUE constraint's index
+  `sqlite_autoindex_<table>_<n>`, PostgreSQL after the constraint: give both. Tests about
+  SQLite itself build `sqlite:///` apps; dialect-specific SQL checks `db.engine.dialect.name`.
+  Test DDL may interpolate only generated or catalog names, quoted by the dialect's
+  `identifier_preparer`; values are bound.
+- **PostgreSQL (D-036).** The same suite runs on a real server when `TEST_DATABASE_URL` names
+  one. CI stays on SQLite (rule 11), so run it locally after changing models, migrations or SQL:
+  ```bash
+  docker run --rm -d --name luyska-pg -p 127.0.0.1:55432:5432 \
+    -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18     # loopback only: no password needed
+  TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest
+  docker stop luyska-pg                                 # --rm: container and data go
+  ```
+  Port 55432 avoids a PostgreSQL installed on 5432. Each run creates `luyska_test_*` databases
+  (UTF-8, sessions in Asia/Yerevan time) and drops them; the database in the URL is only
+  connected to. Never point it at a production server (the role needs CREATEDB). The URL must
+  not hold a password (tracebacks print psycopg's arguments): use `PGPASSWORD` or
+  `~/.pgpass`. A bad URL, an unreachable server or a role without CREATEDB stops the run with
+  one line that never echoes the URL; databases left by a killed run raise a warning.
+  `uv run pytest -v` prints which database a run uses.
 
 ## Optimised code (rule 3)
 - Compile regexes once at module level. Reuse one `httpx.Client` per job, with timeouts.

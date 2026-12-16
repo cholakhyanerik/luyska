@@ -3,6 +3,47 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.0] - 2026-12-16
+
+Milestone 0.2.0 (foundation) is complete.
+
+### Added
+- The test suite runs on PostgreSQL when `TEST_DATABASE_URL` names a server (local Docker
+  `postgres:18`): the run creates its own databases there, with sessions in Yerevan time, and
+  drops them at the end; the database in the URL is never changed. CI stays on SQLite
+  (LUY-120).
+- `test_migrations_build_the_schema_of_the_models`: a migrated database matches one built
+  from the models, definition by definition, CHECK constraints and partial-index WHERE
+  included, which `flask db check` skips (LUY-120).
+- Index tests run on PostgreSQL as well, partial indexes included, through one shared
+  `assert_uses_index` fixture that follows joins and subqueries (LUY-120).
+- A PostgreSQL run stops with one line when the role may not create databases, and warns
+  about databases a killed run left behind (LUY-120).
+- Tests that store NUL-carrying scraped texts, names, house texts and user labels through
+  the database (PostgreSQL refuses NUL), and that times read back in UTC from a session in
+  Yerevan time (LUY-120).
+
+### Changed
+- Migration tests take their empty databases from the `empty_database_app` fixture (an
+  SQLite file, or a PostgreSQL database with `TEST_DATABASE_URL`); the CHECK-only comparison
+  became the whole-schema test (LUY-120).
+- `/finish-task` runs the suite on PostgreSQL when models, migrations or SQL change; the
+  python rules say how (D-036).
+- Tasks: LUY-069 also makes the tests' PostgreSQL major version the provider's.
+
+### Fixed
+- NUL characters are removed from street, district, city and alias names (`name_columns`)
+  and from outage house texts, and source URLs refuse control characters: on PostgreSQL one
+  NUL would have failed a whole parser batch (LUY-120 review).
+- Index tests accepted a read of the whole index (SQLite's `SCAN … USING COVERING INDEX`);
+  now only a lookup by the index's first column, or a partial index, passes (LUY-120 review).
+
+### Security
+- `TEST_DATABASE_URL` must not hold a password (`PGPASSWORD` or `~/.pgpass` instead): a
+  connection error printed it in pytest's tracebacks. A bad URL stops the run with a usage
+  error that never echoes it; test ids carry no URLs; child `flask` processes no longer
+  inherit it (LUY-120 security review).
+
 ## [0.1.24] - 2026-12-15
 
 ### Added

@@ -79,7 +79,8 @@ HOUSE_TEXT_LENGTH: Final = 100
 LINE_LENGTH: Final = 2_000  # an unparsed line; a longer one is a parser bug, not a line
 _HASH_LENGTH: Final = 64  # SHA-256, hex
 _HASH: Final = re.compile(rf"[0-9a-f]{{{_HASH_LENGTH}}}")
-_HTTP_URL: Final = re.compile(r"https?://\S+")
+# No whitespace and no control characters (NUL fails a PostgreSQL insert, and the batch with it).
+_HTTP_URL: Final = re.compile(r"https?://[^\s\x00-\x1f\x7f-\x9f]+")
 
 
 class Utility(StrEnum):
@@ -215,7 +216,7 @@ class OutageTarget(db.Model):
 
     @validates("house_text")
     def _check_house_text(self, key: str, text: str | None) -> str | None:
-        cleaned = (text or "").strip() or None
+        cleaned = (text or "").replace("\x00", "").strip() or None  # as `_not_blank`: no NUL
         if cleaned is not None and len(cleaned) > HOUSE_TEXT_LENGTH:
             raise ValueError(f"{key} must be at most {HOUSE_TEXT_LENGTH} characters")
         return cleaned

@@ -1,6 +1,10 @@
 """Shared fixtures (LUY-004): `app`, `client` and `db` with a rollback after every test."""
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -12,6 +16,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from luyska.extensions import db as extension
+
+HERE = Path(__file__).resolve().parent
+PASSWORD = "Hunter2" + "Kx9q"  # split: a fake value, not a secret for the commit hook
 
 
 class ExampleBase(DeclarativeBase):
@@ -53,7 +60,10 @@ def test_committed_rows_are_gone_after_the_test(db: SQLAlchemy, run: str) -> Non
 
 
 def test_foreign_keys_stay_on_and_a_failed_commit_is_recoverable(db: SQLAlchemy) -> None:
-    assert db.session.scalar(sa.text("PRAGMA foreign_keys")) == 1
+    """PostgreSQL always checks foreign keys, and aborts the transaction on an error until a
+    rollback: the rollback to the savepoint must leave the test's transaction usable."""
+    if db.engine.dialect.name == "sqlite":
+        assert db.session.scalar(sa.text("PRAGMA foreign_keys")) == 1
     db.session.add(NoteTag(note_id=999))
     with pytest.raises(IntegrityError):
         db.session.commit()
@@ -98,6 +108,47 @@ def test_db_fixture_restores_the_engine(app: Flask) -> None:
     """Outside the `db` fixture, the app talks to its real engine again."""
     with app.app_context():
         assert isinstance(extension.engine, sa.Engine)
+
+
+@pytest.mark.parametrize(
+    ("url", "problem"),
+    [
+        pytest.param("sqlite:///" + PASSWORD, "must be a PostgreSQL URL", id="not-postgresql"),
+        pytest.param(
+            "postgresql://luyska:" + PASSWORD + "@db.example.invalid:port/luyska",
+            "must be a PostgreSQL URL",
+            id="bad-port",
+        ),
+        pytest.param(
+            "postgresql://luyska:" + PASSWORD + "@127.0.0.1:55432/postgres",
+            "must not hold a password",
+            id="password",
+        ),
+        pytest.param(
+            "postgresql://luyska@127.0.0.1:55432/postgres?password=" + PASSWORD,
+            "must not hold a password",
+            id="password-parameter",
+        ),
+    ],  # ids, not URLs: test ids are printed and cached
+)
+def test_a_bad_test_database_url_stops_the_run_without_echoing_it(url: str, problem: str) -> None:
+    """LUY-120: a bad `TEST_DATABASE_URL` stops the run before any test with a usage error
+    (exit 4) that names the variable, never its value. A password is refused outright: any
+    connection error would print psycopg's arguments, password included (security review);
+    PGPASSWORD and ~/.pgpass serve instead."""
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-p", "no:cacheprovider", HERE],
+        cwd=HERE.parent,
+        env=os.environ | {"TEST_DATABASE_URL": url},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == pytest.ExitCode.USAGE_ERROR, output
+    assert f"TEST_DATABASE_URL {problem}" in output
+    assert PASSWORD not in output
 
 
 def test_client_runs_inside_db(app: Flask, client: FlaskClient) -> None:

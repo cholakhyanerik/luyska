@@ -106,7 +106,8 @@ class AliasSource(StrEnum):
 
 
 def name_columns(**names: str | None) -> dict[str, str | None]:
-    """The columns to write for these names — each one cleaned, plus its norm.
+    """The columns to write for these names — each one cleaned (trimmed, NUL removed), plus
+    its norm.
 
     Keys are name columns (`name_hy`, `name_ru`, `name_en`; `name` for an alias). A required
     name (`name_hy`, `name`) must not be blank; an optional blank one becomes None, and so does
@@ -117,7 +118,7 @@ def name_columns(**names: str | None) -> dict[str, str | None]:
     columns: dict[str, str | None] = {}
     for key, name in names.items():
         norm_key = _NORM_OF[key]
-        cleaned = (name or "").strip() or None
+        cleaned = (name or "").replace("\x00", "").strip() or None  # PostgreSQL refuses NUL
         norm = None if cleaned is None else normalize_name(cleaned) or None
         if norm is None and key in _REQUIRED:
             raise ValueError(f"{key} must not be blank")

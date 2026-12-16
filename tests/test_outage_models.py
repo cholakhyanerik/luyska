@@ -1,6 +1,7 @@
 """Outage models: Outage and OutageTarget (LUY-009), UnparsedLine (LUY-011)."""
 
 import hashlib
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
@@ -25,6 +26,8 @@ from luyska.models import (
 )
 from luyska.models.outage import HOUSE_TEXT_LENGTH, LINE_LENGTH
 from luyska.times import YEREVAN, yerevan_moment
+
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 DAY = date(2026, 12, 16)
 SOURCE = "https://www.ena.am/Info.aspx?id=5&lang=1"
@@ -159,6 +162,8 @@ BAD_URLS = [
     "https://www.ena.am/a b",
     "HTTPS://www.ena.am/x",
     "https://" + "a" * 2048,
+    "https://www.ena.am/x\x00",  # NUL fails a PostgreSQL insert (LUY-120 review)
+    "https://www.ena.am/\x1b[31mx",
 ]
 
 
@@ -244,6 +249,7 @@ def test_house_text_is_trimmed_and_limited(yerevan: tuple[City, District, Street
     city, _, street = yerevan
     assert OutageTarget(city=city, street=street, house_text=" 30Ա ").house_text == "30Ա"
     assert OutageTarget(city=city, street=street, house_text="  ").house_text is None
+    assert OutageTarget(city=city, street=street, house_text="1\x00-15").house_text == "1-15"
     with pytest.raises(ValueError, match="house_text"):  # SQLite would store it; PostgreSQL not
         OutageTarget(city=city, street=street, house_text="1" * (HOUSE_TEXT_LENGTH + 1))
 
@@ -339,7 +345,7 @@ LOOKUPS = [
     ),
     pytest.param(
         sa.select(Outage.id).where(Outage.content_hash == digest(TEXT)),
-        "sqlite_autoindex_outage_1",  # the unique constraint's index
+        "sqlite_autoindex_outage_1|uq_outage_content_hash",  # the unique constraint's index
         id="by content hash",
     ),
     pytest.param(
@@ -356,20 +362,17 @@ LOOKUPS = [
     ),
     pytest.param(
         sa.select(UnparsedLine.id).where(UnparsedLine.content_hash == digest(TEXT)),
-        "sqlite_autoindex_unparsed_line_1",
+        "sqlite_autoindex_unparsed_line_1|uq_unparsed_line_content_hash",
         id="unparsed line by content hash",
     ),
 ]
 
 
 @pytest.mark.parametrize(("query", "index"), LOOKUPS)
-def test_lookups_use_an_index(db: SQLAlchemy, query: sa.Select, index: str) -> None:
-    if db.engine.dialect.name != "sqlite":
-        pytest.skip("EXPLAIN QUERY PLAN is SQLite's")
-    compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
-    plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
-    details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
+def test_lookups_use_an_index(
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
+) -> None:
+    assert_uses_index(query, index)
 
 
 # --- unparsed lines (LUY-011) ----------------------------------------------------------------
@@ -477,3 +480,21 @@ def test_scraped_text_loses_nul_characters() -> None:
     assert UnparsedLine(**line_fields(raw_text="Ա\x00Բ")).raw_text == "ԱԲ"
     with pytest.raises(ValueError, match="blank"):
         UnparsedLine(**line_fields(raw_text="\x00 "))
+
+
+def test_scraped_text_with_nul_characters_is_stored(
+    db: SQLAlchemy, yerevan: tuple[City, District, Street]
+) -> None:
+    """LUY-120: end to end, so a run on PostgreSQL shows the stripping reaches the database,
+    which refuses NUL in text (house texts: review of LUY-120)."""
+    city, _, street = yerevan
+    outage = make_outage(
+        raw_text=TEXT + "\x00",
+        targets=[OutageTarget(city=city, street=street, house_text="1\x00-15")],
+    )
+    db.session.add_all([outage, UnparsedLine(outage=outage, **line_fields(raw_text="Ա\x00Բ"))])
+    db.session.commit()
+    db.session.expunge_all()
+    assert db.session.scalar(sa.select(Outage.raw_text)) == TEXT
+    assert db.session.scalar(sa.select(UnparsedLine.raw_text)) == "ԱԲ"
+    assert db.session.scalar(sa.select(OutageTarget.house_text)) == "1-15"

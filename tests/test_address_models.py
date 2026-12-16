@@ -1,5 +1,7 @@
 """Address directory models (LUY-008): City, District, Street, StreetAlias."""
 
+from collections.abc import Callable
+
 import pytest
 import sqlalchemy as sa
 from flask_sqlalchemy import SQLAlchemy
@@ -21,6 +23,8 @@ from luyska.models import (
     street_district,
 )
 from luyska.models.address import NAME_LENGTH, SLUG_LENGTH
+
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 ADDRESS_TABLES = {"city", "district", "street", "street_alias", "street_district"}
 
@@ -120,6 +124,21 @@ def test_core_and_bulk_inserts_fill_in_the_norms(db: SQLAlchemy) -> None:
     assert db.session.scalar(sa.select(StreetAlias.norm)) == "агаян"
 
 
+def test_scraped_names_with_nul_characters_are_stored(db: SQLAlchemy) -> None:
+    """LUY-120 review: names reach the directory from scraped pages, and PostgreSQL refuses NUL
+    in text — one would fail the whole import. End to end, through the database."""
+    city = make_city()
+    street = make_street(city, name_ru="проспект\x00 Баграмяна")
+    street.aliases.append(
+        StreetAlias(name="Баграмяна\x00", language=Language.RU, source=AliasSource.ENA)
+    )
+    db.session.add(street)
+    db.session.commit()
+    db.session.expunge_all()
+    assert db.session.scalar(sa.select(Street.name_ru)) == "проспект Баграмяна"
+    assert db.session.scalar(sa.select(StreetAlias.name)) == "Баграмяна"
+
+
 def test_name_columns_clean_names_and_add_their_norms() -> None:
     assert name_columns(name_hy=" Երևան ", name_ru="", name_en="\u200b") == {
         "name_hy": "Երևան",
@@ -130,6 +149,7 @@ def test_name_columns_clean_names_and_add_their_norms() -> None:
         "norm_en": None,
     }
     assert name_columns(name="БАГРАМЯНА") == {"name": "БАГРАМЯНА", "norm": "баграмяна"}
+    assert name_columns(name="Բաղ\x00րամյան\x00") == {"name": "Բաղրամյան", "norm": "բաղրամյան"}
 
 
 @pytest.mark.parametrize(
@@ -385,14 +405,9 @@ LOOKUPS = [
 
 @pytest.mark.parametrize(("query", "index"), LOOKUPS)
 def test_lookups_by_normalised_name_use_an_index(
-    db: SQLAlchemy, query: sa.Select, index: str
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
 ) -> None:
-    if db.engine.dialect.name != "sqlite":
-        pytest.skip("EXPLAIN QUERY PLAN is SQLite's")
-    compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
-    plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
-    details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
+    assert_uses_index(query, index)
 
 
 def test_any_spelling_finds_the_street_by_its_norm(db: SQLAlchemy) -> None:

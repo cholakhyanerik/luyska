@@ -1,6 +1,7 @@
 """Report and Complaint models (LUY-011)."""
 
 import hashlib
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
@@ -28,6 +29,8 @@ from luyska.models import (
 )
 from luyska.models.report import BODY_LENGTH
 from luyska.times import utc_now, yerevan_moment
+
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 type Yerevan = tuple[City, District, Street]
 
@@ -328,10 +331,7 @@ LOOKUPS = [
 
 
 @pytest.mark.parametrize(("query", "index"), LOOKUPS)
-def test_lookups_use_an_index(db: SQLAlchemy, query: sa.Select, index: str) -> None:
-    if db.engine.dialect.name != "sqlite":
-        pytest.skip("EXPLAIN QUERY PLAN is SQLite's")
-    compiled = query.compile(db.engine, compile_kwargs={"literal_binds": True})
-    plan = db.session.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
-    details = " ".join(row[-1] for row in plan)
-    assert f"INDEX {index} " in f"{details} ", details  # the name may end the plan
+def test_lookups_use_an_index(
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
+) -> None:
+    assert_uses_index(query, index)

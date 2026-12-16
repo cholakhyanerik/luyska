@@ -1,6 +1,7 @@
 """Database and migrations setup (LUY-007): Flask-SQLAlchemy + Flask-Migrate."""
 
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -18,6 +19,7 @@ import pytest
 import sqlalchemy as sa
 from alembic.script import ScriptDirectory
 from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateIndex, CreateTable
@@ -32,24 +34,33 @@ from luyska.extensions import (
     _sqlite_foreign_keys,
     db,
 )
+from luyska.models import Report, Street, StreetAlias
 from luyska.times import YEREVAN, utc_now, yerevan_day_bounds
 
 ROOT = Path(__file__).resolve().parents[1]
 
 type FlaskCli = Callable[..., CompletedProcess[str]]  # the `flask_cli` fixture (conftest.py)
+type EmptyDatabaseApp = Callable[[], Flask]  # the `empty_database_app` fixture (conftest.py)
+type AssertUsesIndex = Callable[[sa.Select, str], None]  # the fixture (conftest.py)
 
 
 def sqlite_file_app(path: Path) -> Flask:
     return create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{path.as_posix()}"})
 
 
-def test_migration_test_apps_run_sqlite_like_the_dev_cli(tmp_path: Path) -> None:
+def test_migration_test_apps_run_sqlite_like_the_dev_cli(
+    tmp_path: Path, empty_database_app: EmptyDatabaseApp
+) -> None:
     """Only the `db` fixture's app uses `autocommit=False`; migrations are tested in SQLite's
-    legacy transaction mode, the one `flask db upgrade` runs in."""
-    app = sqlite_file_app(tmp_path / "mode.db")
-    with app.app_context(), db.engine.connect() as connection:
-        raw = connection.connection.driver_connection
-        assert raw.autocommit == sqlite3.LEGACY_TRANSACTION_CONTROL
+    legacy transaction mode, the one `flask db upgrade` runs in — the SQLite tests' own apps
+    and, in a SQLite run, those of `empty_database_app`."""
+    apps = [sqlite_file_app(tmp_path / "mode.db"), empty_database_app()]
+    for app in apps:
+        with app.app_context(), db.engine.connect() as connection:
+            if connection.dialect.name != "sqlite":
+                continue  # a PostgreSQL run (TEST_DATABASE_URL)
+            raw = connection.connection.driver_connection
+            assert raw.autocommit == sqlite3.LEGACY_TRANSACTION_CONTROL
 
 
 def test_extensions_are_bound_to_every_app() -> None:
@@ -293,12 +304,10 @@ def test_local_sqlite_lives_in_the_instance_folder(monkeypatch: pytest.MonkeyPat
         assert Path(db.engine.url.database) == Path(app.instance_path) / "luyska.db"
 
 
-def test_upgrade_and_check_on_an_empty_sqlite_file(tmp_path: Path) -> None:
-    """In process: migrations apply to an empty file, models and migrations agree, and the
+def test_upgrade_and_check_on_an_empty_database(empty_database_app: EmptyDatabaseApp) -> None:
+    """In process: migrations apply to an empty database, models and migrations agree, and the
     app's logging is left as it was (Alembic's ini must not rewire it)."""
-    path = tmp_path / "empty.db"
-    path.touch()
-    app = sqlite_file_app(path)  # configures logging itself (luyska.logs)
+    app = empty_database_app()  # configures logging itself (luyska.logs)
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
     with app.app_context():
@@ -318,69 +327,134 @@ def migration_revisions(app: Flask) -> list[str]:
     return [script.revision for script in reversed(list(scripts))]
 
 
-def sqlite_schema(app: Flask) -> set[tuple[str, str, str | None]]:
-    """Every table, index and constraint of the app's SQLite file, as SQLite stores its DDL."""
-    query = (
-        "SELECT type, name, sql FROM sqlite_master "
-        "WHERE name NOT LIKE 'sqlite_%' AND name != 'alembic_version'"
-    )
+SQLITE_SCHEMA = (
+    "SELECT type, name, sql FROM sqlite_master "
+    "WHERE name NOT LIKE 'sqlite_%' AND name != 'alembic_version'"
+)
+# Each column (type, NOT NULL, default), constraint (NOT NULL ones too, since PostgreSQL 18),
+# index (with its WHERE) and sequence, as the catalogs give their definitions, and any enum
+# or domain type (there must be none).
+POSTGRES_SCHEMA = sa.text("""
+    SELECT 'column', c.relname || '.' || a.attname,
+           format_type(a.atttypid, a.atttypmod)
+           || CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END
+           || coalesce(' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid), '')
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r'
+      AND a.attnum > 0 AND NOT a.attisdropped
+    UNION ALL
+    SELECT 'constraint', t.relname || '.' || con.conname, pg_get_constraintdef(con.oid)
+    FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid
+    WHERE con.connamespace = current_schema()::regnamespace
+    UNION ALL
+    SELECT 'index', indexname, indexdef FROM pg_indexes WHERE schemaname = current_schema()
+    UNION ALL
+    SELECT 'sequence', sequencename, data_type::text FROM pg_sequences
+    WHERE schemaname = current_schema()
+    UNION ALL
+    SELECT 'type', typname, typtype::text FROM pg_type
+    WHERE typnamespace = current_schema()::regnamespace AND typtype IN ('e', 'd')
+""")
+
+
+def sqlite_definition(sql: str | None) -> str | None:
+    """A CREATE TABLE with its columns and constraints sorted: SQLite keeps the statement as
+    written, and Alembic writes the constraints in another order than `create_all()`."""
+    if sql is None or not sql.startswith("CREATE TABLE "):
+        return sql
+    head, _, body = sql.partition("(\n\t")
+    return head + "(" + ", ".join(sorted(body.removesuffix("\n)").split(", \n\t"))) + ")"
+
+
+def schema(app: Flask, *, any_order: bool = False) -> set[tuple[str, str, str | None]]:
+    """Every table, column, index and constraint of the app's database (Alembic's own table
+    left out), as the database reports their definitions: comparable between two databases.
+    SQLite keeps each CREATE TABLE as written: `any_order` sorts its parts, for databases built
+    by different tools; the round trip compares the exact text."""
     with app.app_context(), db.engine.connect() as connection:
-        return {tuple(row) for row in connection.exec_driver_sql(query)}
+        if connection.dialect.name == "sqlite":
+            rows = connection.exec_driver_sql(SQLITE_SCHEMA)
+            if any_order:
+                return {(kind, name, sqlite_definition(sql)) for kind, name, sql in rows}
+            return {tuple(row) for row in rows}
+        rows = connection.execute(POSTGRES_SCHEMA)
+        return {tuple(row) for row in rows if not row[1].startswith("alembic_version")}
 
 
-def test_every_migration_reverts_exactly_what_it_applied(tmp_path: Path) -> None:
+def test_every_migration_reverts_exactly_what_it_applied(
+    empty_database_app: EmptyDatabaseApp,
+) -> None:
     """LUY-012: on an empty database, apply the migrations one at a time, then revert them one
     at a time: each downgrade restores the schema its upgrade started from (tables, indexes,
     constraints), down to an empty database; upgrading again gives the same schema, which
     matches the models."""
-    app = sqlite_file_app(tmp_path / "round-trip.db")
+    app = empty_database_app()
     revisions = migration_revisions(app)
     assert revisions
-    schemas = [sqlite_schema(app)]
+    schemas = [schema(app)]
     assert schemas[0] == set()
     with app.app_context():
         for revision in revisions:
             flask_migrate.upgrade(revision=revision)
-            schemas.append(sqlite_schema(app))
+            schemas.append(schema(app))
         for step in reversed(range(len(revisions))):
             flask_migrate.downgrade(revision=revisions[step - 1] if step else "base")
-            assert sqlite_schema(app) == schemas[step], revisions[step]
+            assert schema(app) == schemas[step], revisions[step]
         flask_migrate.upgrade()
-        assert sqlite_schema(app) == schemas[-1]
+        assert schema(app) == schemas[-1]
         flask_migrate.check()
 
 
-def check_constraints(app: Flask) -> dict[str, list[tuple[str, str]]]:
-    """Each table's CHECK constraints (name, SQL) as SQLite reports them."""
-    with app.app_context():
-        inspector = sa.inspect(db.engine)
-        return {
-            table: sorted((c["name"], c["sqltext"]) for c in inspector.get_check_constraints(table))
-            for table in inspector.get_table_names()
-            if table != "alembic_version"
-        }
-
-
-def test_migrations_create_the_check_constraints_of_the_models(tmp_path: Path) -> None:
-    """Alembic compares no CHECK constraints, so `flask db check` misses a new enum member or
-    check added to a model without a migration, and tests (schema from `create_all()`) pass
-    while production refuses the new value. Compare a migrated database with one built from
-    the models."""
-    migrated = sqlite_file_app(tmp_path / "migrated.db")
+def test_migrations_build_the_schema_of_the_models(empty_database_app: EmptyDatabaseApp) -> None:
+    """`flask db check` compares no CHECK constraints and no partial index's WHERE: a new enum
+    member or check added to a model without a migration passes it, and so do the tests
+    (schema from `create_all()`), while production refuses the new value. Compare a migrated
+    database with one built from the models, definition by definition."""
+    migrated, modelled = empty_database_app(), empty_database_app()
     with migrated.app_context():
         flask_migrate.upgrade()
-    modelled = sqlite_file_app(tmp_path / "modelled.db")
     with modelled.app_context():
         db.create_all()
-    checks = check_constraints(migrated)
-    assert checks["city"]
-    assert checks == check_constraints(modelled)
+    built = schema(migrated, any_order=True)
+    assert any("ck_city_settlementkind" in str(row) for row in built)
+    assert any("WHERE" in str(row[2]) for row in built if row[0] == "index")  # partial indexes
+    assert built == schema(modelled, any_order=True)
+
+
+def probe_schema(app: Flask, *, kinds: str, where: str) -> set[tuple[str, str, str | None]]:
+    """The schema of `app`'s database after creating a test-only table in it, with the CHECK
+    `kind IN (<kinds>)` and an index on `kind` for the rows `where` selects."""
+    metadata = sa.MetaData(naming_convention=NAMING_CONVENTION)
+    sa.Table(
+        "probe_kind",
+        metadata,
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("kind", sa.String(8), nullable=False),
+        sa.CheckConstraint(f"kind IN ({kinds})", name="kind"),
+        sa.Index(None, "kind", sqlite_where=sa.text(where), postgresql_where=sa.text(where)),
+    )
+    with app.app_context():
+        metadata.create_all(db.engine)
+    return schema(app, any_order=True)
+
+
+def test_schema_snapshots_tell_checks_and_partial_indexes_apart(
+    empty_database_app: EmptyDatabaseApp,
+) -> None:
+    """The comparison above has teeth: another CHECK or another partial index WHERE differs."""
+    base = {"kinds": "'a', 'b'", "where": "kind = 'a'"}
+    built = probe_schema(empty_database_app(), **base)
+    assert probe_schema(empty_database_app(), **base) == built
+    assert probe_schema(empty_database_app(), **base | {"kinds": "'a', 'c'"}) != built
+    assert probe_schema(empty_database_app(), **base | {"where": "kind = 'b'"}) != built
 
 
 def test_migrations_render_for_postgresql(capsys: pytest.CaptureFixture[str]) -> None:
-    """Tests have no PostgreSQL server, so every migration, up and down, is rendered as its
-    offline SQL (`flask db upgrade --sql`): no SQLite-only operation, no native enum type
-    (enums are VARCHAR + a named CHECK constraint)."""
+    """Without a server too (CI has none): every migration, up and down, renders as its
+    offline SQL (`flask db upgrade --sql`), with no SQLite-only operation and no native enum
+    type (enums are VARCHAR + a named CHECK constraint)."""
     app = create_app({"SQLALCHEMY_DATABASE_URI": "postgresql+psycopg://luyska@localhost/luyska"})
     with app.app_context():
         flask_migrate.upgrade(sql=True)
@@ -394,18 +468,87 @@ def test_migrations_render_for_postgresql(capsys: pytest.CaptureFixture[str]) ->
     assert "DROP TABLE city;" in downgrade
 
 
-def test_flask_db_upgrade_cli_on_an_empty_sqlite_file(tmp_path: Path, flask_cli: FlaskCli) -> None:
+def test_the_suite_runs_on_the_database_test_database_url_names(app: Flask) -> None:
+    """LUY-120: with `TEST_DATABASE_URL`, database tests run on a PostgreSQL database this run
+    created (conftest.py); without it, on in-memory SQLite."""
+    with app.app_context():
+        url = db.engine.url
+    if os.environ.get("TEST_DATABASE_URL", "").strip():
+        assert url.get_backend_name() == "postgresql"
+        assert url.database is not None
+        assert url.database.startswith("luyska_test_")
+    else:
+        assert url.get_backend_name() == "sqlite"
+        assert not url.database
+
+
+def test_times_read_back_in_utc_whatever_the_session_zone(db: SQLAlchemy) -> None:
+    """PostgreSQL test databases run their sessions in Yerevan time, as a provider may set any
+    zone (conftest.py): a stored time still reads back as the same moment in UTC (D-029)."""
+    probe = probe_table(sa.MetaData())
+    probe.create(db.session.connection())  # rolled back with the test
+    ten_in_yerevan = datetime(2026, 12, 15, 10, 0, tzinfo=YEREVAN)
+    db.session.execute(probe.insert(), {"id": 1, "at": ten_in_yerevan})
+    at = db.session.execute(sa.select(probe.c.at)).scalar_one()
+    assert at == ten_in_yerevan
+    assert at.tzinfo is UTC
+    if db.engine.dialect.name == "postgresql":
+        assert db.session.execute(sa.text("SHOW timezone")).scalar_one() == "Asia/Yerevan"
+
+
+@pytest.mark.parametrize(
+    ("query", "index"),
+    [
+        pytest.param(
+            sa.select(Street.id).where(Street.slug == "x"),
+            "ix_street_city_id_norm_hy",
+            id="index without the column",
+        ),
+        pytest.param(
+            sa.select(Street.id).where(Street.slug == "x"), "ix_street_nowhere", id="no such index"
+        ),
+        pytest.param(  # SQLite: SCAN … USING COVERING INDEX; PostgreSQL: a skip scan
+            sa.select(Street.id).where(Street.norm_hy == "x"),
+            "ix_street_city_id_norm_hy",
+            id="column second in the index",
+        ),
+        pytest.param(
+            sa.select(Report.id).where(Report.created_at >= utc_now()),
+            "ix_report_street_id_created_at",
+            id="another index leads with the column",
+        ),
+    ],
+)
+def test_index_checks_fail_when_the_index_cannot_serve_the_query(
+    assert_uses_index: AssertUsesIndex, query: sa.Select, index: str
+) -> None:
+    """The model tests' index check has teeth on both databases (review of LUY-120): an index
+    the query cannot look up by its leading column fails it, even if the database would read
+    the whole index."""
+    with pytest.raises(AssertionError):
+        assert_uses_index(query, index)
+
+
+def test_index_checks_follow_joins(assert_uses_index: AssertUsesIndex) -> None:
+    """Every table of the query counts, not only the first (PostgreSQL drops the others'
+    indexes too)."""
+    query = sa.select(Street.id).join(Street.aliases).where(StreetAlias.norm == "баграмяна")
+    assert_uses_index(query, "ix_street_alias_norm")
+
+
+def test_flask_db_upgrade_cli_on_an_empty_database(
+    tmp_path: Path, flask_cli: FlaskCli, empty_database_app: EmptyDatabaseApp
+) -> None:
     """End to end, from an unrelated directory: the CLI finds the migrations in the package,
     and in a fresh process (no test module has imported the models) `create_app()` registers
     every model, so `flask db check` sees no drift instead of tables to drop."""
-    path = tmp_path / "empty.db"
-    path.touch()
-    env = {ENV_VAR: "development", "DATABASE_URL": f"sqlite:///{path.as_posix()}"}
+    url = empty_database_app().config["SQLALCHEMY_DATABASE_URI"]
+    env = {ENV_VAR: "development", "DATABASE_URL": url}
     result = flask_cli(tmp_path, "--app", "luyska", "db", "upgrade", env=env)
     assert result.returncode == 0, result.stderr
     result = flask_cli(tmp_path, "--app", "luyska", "db", "check", env=env)
     assert result.returncode == 0, result.stderr
-    engine = sa.create_engine(env["DATABASE_URL"])
+    engine = sa.create_engine(url)
     try:
         assert "alembic_version" in sa.inspect(engine).get_table_names()
     finally:
