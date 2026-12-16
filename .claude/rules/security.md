@@ -29,6 +29,11 @@ paths:
   Users touch only their own data: queries filter by the owner (`Place.user_id`,
   `Complaint.user_id`), never `db.session.get(Model, id)` alone; tests use a second user.
 - **Webhook and cron endpoints** require a secret header compared with `hmac.compare_digest`.
+- **Text length before text work:** cap user text (search queries, `/check` addresses, form
+  fields) at the boundary before normalising or keying it: CPython's NFKC is quadratic on long
+  runs of compatibility characters (U+FDFA), and `normalize_name` / `street_key` read all they
+  get (`translit_key` reads `MAX_KEY_TEXT`, D-040). Algorithms on such text stay linear; time a
+  hostile input in a test (`test_transliteration_runs_in_linear_time`).
 - **Abuse:** rate-limit login, `/check`, "no power" reports and new complaints; a report shows on
   the map only after 3+ reports from one street, counted per utility and only from accounts
   with a linked Telegram account or a place on that street (email accounts are free to make);

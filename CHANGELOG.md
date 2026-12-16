@@ -3,6 +3,48 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.5] - 2026-12-16
+
+### Added
+- `luyska.addresses.translit` (LUY-018, D-040): `to_latin()` writes Armenian as OSM's English
+  street names do («Բաղրամյան» → "Baghramyan", «Երևան» → "Yerevan", «ՉԱՐԲԱԽ» → "CHARBAKH");
+  `to_cyrillic()` writes it with Russian habits (Ho dropped, «յ» joined to its vowel: «Ованнисян»,
+  «Мясникян», «Аэрация», «София») and reproduces ENA's own Russian page for 39 of the 42 paired
+  rows of `docs/street-sources.md`.
+- `translit_key()`: one key for a name's spellings in Armenian, Russian and Latin script, never
+  stored — «Բաղրամյան», «Баграмяна», "Baghramyan", "Bagramian" share `bagramyan`; ENA's
+  «ШИРАКИ», "SASUNCI DAVITH", "VRTHANES PHAPHAZYAN" and chat Latin "Xorenaci" meet OSM's names.
+  Spelling variants are folded to a fixed point, genitive endings dropped (Armenian «ի», «ու»,
+  Russian «а», «я», «ы»). Composed with `street_key()` for full names. On the 2026-12-16
+  snapshot it agrees word by word with OSM's English for 1 056 of 1 165 words and Russian for
+  925 of 1 119; both transliterations of all 1 385 Armenian names keep the name's key; all
+  4 272 names keep their key when keyed again (LUY-018).
+- Fixed before release from the reviewer agent: a lone Ho (an initial) and «ՀՀ» keep their
+  letter in Russian and their key; marks inside a word («Ո՞ւր») and Ukrainian or Belarusian
+  letters no longer split or unsettle a key; caps lock's «ԵՐևԱՆ» stays in capitals; doubled
+  vowels stay two, so «Վահան» is not «Վան» and "Mahari" not «Մառ» (LUY-018).
+- 583 tests: the task's round trip, OSM and ENA spellings that share a key, names that must not,
+  every Armenian and Cyrillic letter, idempotence, a seeded round trip over 9 000 random words,
+  and timed hostile inputs.
+
+### Changed
+- TASKS: LUY-124 takes slugs from `to_latin()`; LUY-021 also finds names by `translit_key()`
+  prefixes, a last word cut inside a digraph included; LUY-037 and LUY-052 refuse over-long
+  text before normalising it; new LUY-127 (Armenian type words typed in Latin, found by the
+  reviewer agent). `rules/parsers.md` and `rules/i18n.md` point to the module and its
+  invariants; `rules/security.md` asks for user text to be capped before any text work.
+
+### Security
+- `translit_key()`, `to_latin()` and `to_cyrillic()` take bounded time on hostile input (search
+  text will reach them, LUY-021, LUY-037), found before release by the reviewer and
+  security-auditor agents: a regex ending strip backtracked (20 000 characters: 8 s) and is a
+  loop; two per-letter copies were quadratic; a vowel run lost one letter per fold pass
+  (20 000 characters: 13 s) and now folds to two inside the loop, whose passes are bounded;
+  NFKC is quadratic on long compatibility forms (U+FDFA × 166 000: 4.6 s), so a key reads its
+  first `MAX_KEY_TEXT` (1 000) characters. Regression tests time each case (LUY-018).
+- `normalize_name()` and `street_key()` still read all they get: the search and `/check`
+  boundaries cap user text first (LUY-037, LUY-052, `rules/security.md`).
+
 ## [0.2.4] - 2026-12-16
 
 ### Added

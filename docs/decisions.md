@@ -638,3 +638,55 @@ Format: `D-NNN · date · decision` — why; alternatives.
   language or by position alone (failed above); Unicode's full confusables table (Greek and
   symbols this data never has; the build's review flags mixed scripts instead, LUY-126);
   initials as a filter (ENA's ru and en pages disagree on them, `docs/street-sources.md`).
+- **D-040 · 2026-12-16 · Transliteration (LUY-018): `luyska.addresses.translit` writes
+  Armenian in Latin script as OSM's English names do (`to_latin`: Ghat "gh", Xeh "kh", Keh "k",
+  Tso "ts", Ja "j", «ու» "u"; Yech "ye", Vo "vo", «և» "yev" only at a word's start; for slugs)
+  and in Russian with Russian habits (`to_cyrillic`: Ho dropped, «յ» joined to its vowel, «э»
+  after a vowel but Ini, a final «իա» as «ия»); nothing converts back to Armenian: one
+  `translit_key()` per name, never stored, compares spellings in all three scripts — the
+  Latin spelling with its variants folded to a fixed point (j/dj/dzh/zh, c/tz/ts, x/kh, gh/g,
+  q/k, h outside sh/ch/kh dropped, i/y glides, "ye" = "e", doubled consonants once, vowel
+  runs twice at most), then each
+  word's genitive ending dropped (trailing i, u, y and an "a" after a consonant, two letters
+  kept), a "y" beside no vowel read as "i". No transliteration aliases are stored: what
+  `to_latin` and `to_cyrillic` write keeps the Armenian name's key.** Why: Russian and Latin
+  back to Armenian has no single answer (one Russian letter writes Gim, Ghat and Ho), while a
+  shared key needs none. Measured on the 2026-12-16 snapshot's 844 hy/ru/en name triples, word
+  by word: `to_latin` equals OSM's `name:en` word for 675 of 1 165 (the misses are mostly the
+  Armenian genitive OSM drops, and translations: Old, New, Brothers); keys agree with OSM's
+  English for 1 056 and Russian for 925 of 1 119 (misses: translations, Russian name forms such
+  as «Давид», Ghat as «х», adjectives such as «Аштаракское»); for all 1 385 hy names the key of
+  both transliterations equals the name's key; every one of 4 272 names (hy, ru, en, old and
+  alternative) keeps its key when keyed again; distinct street keys share a translit key only
+  for spelling variants of one street (Չոլագյան / Չօլագյան, a Russian `name` of Abrahamyan, a
+  Latin `name` of Chrik) and once wrongly (Արմեն / Արմենուհի Տիգրանյան); single words and
+  address-only names collide more (8 word keys): a key finds candidates and an equal key is no
+  exact hit — the matcher and search rank exact names first. `to_cyrillic` writes ENA's own
+  Russian for 39 of the 42 paired rows of `docs/street-sources.md` (the rest: ENA's other
+  initials and a dropped first name), and keys match ENA's English (TH, PH, Q, C, DJ) for the
+  same 39. Russian drops Ho at a word's start (27 of 30 snapshot words) and splits mid-word (12
+  dropped, 11 «г»): dropping it always follows «Ованес Туманян», «Ваан Терьян», «Шаумян» and
+  keeps the round trip; Yech after a vowel is "e" in OSM's English (Daniel, Musaelyan, +3
+  exact words). The genitive is folded in the key, not in the transliterations, which stay
+  faithful to the Armenian they get. Ho right after Seh, Za, Ken, Keh, Tso, Tsa or Dza reads as
+  the Latin digraph (s + h = Sha): no such pair in 12 857 snapshot name tags, so it stays a
+  documented limit. Before release a regex ending strip backtracked (20 000 characters took
+  8 s; a loop now), and the reviewer agent found a lone Ho, marks inside a word, Ukrainian
+  letters and caps lock's «ԵՐևԱՆ» mishandled; doubled vowels folded made «Վահան» «Վան» and
+  "Mahari" «Մառ», so only consonants fold (costs one Russian word: «Абрамяна»). The
+  security-auditor agent then showed that unfolded vowel runs lost one letter per fold pass
+  (20 000 characters: 13 s), hence runs capped at two inside the loop and at most 8 passes
+  (no hostile string needs more than 4), and that NFKC is quadratic on long compatibility
+  forms (U+FDFA × 166 000: 4.6 s), hence a key reads its first 1 000 characters
+  (`MAX_KEY_TEXT`: no name or query is that long) and the search and `/check` boundaries cap
+  text before any normalising (LUY-037, LUY-052); `normalize_name` keeps reading all it gets,
+  as stored norms must not change. The transliterations do not clean (controls and direction
+  characters pass through): they get the directory's cleaned names, and slugs are checked for
+  `[a-z0-9-]` (LUY-124, LUY-126).
+  About 20 µs per key, 90 ms for the snapshot's names. Alternatives: reverse transliteration
+  into Armenian candidates (ambiguous at every Gim, Ghat, Ho, Tyun, Peh); stored
+  transliteration aliases (a key covers them; `AliasSource.TRANSLITERATION` stays for aliases
+  a later task may need); Ho as «г» mid-word (breaks the round trip for an even split); a
+  fold of Russian «г» between vowels for Ho («Ваган»: +10 Russian words, −2 English, a less
+  predictable key); Latin "x" as "ks" (chat Latin writes Xeh "x": Xorenaci); BGN's middle
+  dot for Ho clusters (no such name).

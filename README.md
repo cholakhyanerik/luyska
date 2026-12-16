@@ -2,10 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.4 — foundation done, address directory started.** The app starts, answers
+> Status: **0.2.5 — foundation done, address directory started.** The app starts, answers
 > `GET /healthz`, logs requests, keeps time in UTC (shown in Yerevan time) and migrates the
 > database to the full 0.2 schema, tested on SQLite and PostgreSQL 18. Street names: a raw
-> OpenStreetMap snapshot script, a name normaliser and a matching key; no data or pages yet.
+> OpenStreetMap snapshot script, a name normaliser, a matching key and transliteration between
+> Armenian, Russian and Latin script; no data or pages yet.
 > Next: the Yerevan address directory (0.3). Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
