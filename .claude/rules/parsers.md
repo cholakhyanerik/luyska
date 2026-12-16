@@ -50,8 +50,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel) from it and
   `data/street_overrides.json`, which wins. Entries: streets, blocks and metro stations, each
   with a slug unique per city and ≥ 1 district. An `old_name` / `alt_name` that equals another
-  entry's current name is never an alias; address-only and non-Armenian names are filtered
-  (rules in LUY-124). Never hand-edit the built file: change the overrides.
+  entry's current name by `street_key()` (key and type, not only the norm) is never an alias;
+  address-only and non-Armenian names are filtered (rules in LUY-124). Never hand-edit the
+  built file: change the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,
   counts, strict timestamps, fixed messages) or escaped and bounded text; names reach the
   site and alerts only after the loader's validation and the build's review (LUY-126,
@@ -60,10 +61,19 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
   transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.
 - `normalize_name()` (`luyska/addresses/normalize.py`) is the one normal form: stored in the
-  `norm_*` / `norm` columns and applied to every searched text. Keep it idempotent; after a
-  change, the seed re-computes stored norms (LUY-016). Bulk writers (seed, alias learning) take
-  names from `name_columns()`, never raw strings; linking a street to a district checks that
-  both are in the same city (nothing in the database does).
+  `norm_*` / `norm` columns and applied to every searched text (case, «ё», «և», dashes,
+  spaces, invisible characters and stray marks, look-alike letters of another script inside a
+  word). Keep it idempotent; after a change, the seed re-computes stored norms (LUY-016). Bulk
+  writers (seed, alias learning) take names from `name_columns()`, never raw strings; linking a
+  street to a district checks that both are in the same city (nothing in the database does).
+- `street_key()` (same module, D-039) is what the matcher compares, never stored: type words,
+  ordinal suffixes and trailing «ի» out, the head type word returned as a `StreetType` and the
+  initials apart (they tell same-surname streets apart). A new type word goes in `_TYPE_WORDS`
+  in normal form (a test checks), an abbreviation with its period; genitive forms also in
+  `_MODIFIERS`. After changing the rules, check the snapshot's names and aliases that share a
+  key and type (LUY-124's build lists them): only spelling variants of one street may.
+  Comments and docstrings avoid words made only of look-alike letters (RUF002/003); tests
+  write mixed-script strings with `\N{…}` escapes (tool input decodes `\u`).
 
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original

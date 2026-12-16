@@ -314,6 +314,10 @@ def test_a_place_needs_a_user_and_a_city(db: SQLAlchemy, yerevan: Yerevan) -> No
         ("\u2066Տուն\u2069", "Տուն"),
         ("Տ\u00adուն\ufeff", "Տուն"),
         ("\ud800x", "x"),  # a lone surrogate (UTF-8 cannot store it)
+        ("21\u034f", "21"),  # a grapheme joiner hides a difference too
+        ("\u3164", None),  # a Hangul filler is a letter that shows nothing
+        ("Տուն\u180e\u206a\ufff9", "Տուն"),  # other format characters
+        ("🏠\ufe0f", "🏠\ufe0f"),  # a variation selector styles an emoji: kept
         ("👨\u200d👩\u200d👧", "👨\u200d👩\u200d👧"),  # ZWJ joins an emoji: kept
         ("   ", None),
         (None, None),

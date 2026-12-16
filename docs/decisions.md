@@ -589,3 +589,52 @@ Format: `D-NNN · date · decision` — why; alternatives.
   `foreach` and marker elements (one large request that fails as a whole); classified output
   (filters in two places); a committed snapshot (megabytes the built directory already holds);
   always asking the primary first (13 slow failures when it hangs).
+- **D-039 · 2026-12-16 · Matching key (LUY-017): `normalize_name()` stays the stored form and
+  gains form-only steps — combining marks NFKC could not join go, dashes (Armenian hyphen, en
+  and em dash, minus) become a hyphen, more invisible characters go, and a script fold (in a
+  word whose letters are mostly of one script, Armenian, Cyrillic or Latin, look-alike letters
+  of the other two take that script; a tie or a letter without a look-alike changes nothing);
+  everything else lives in a new `street_key(name) → StreetKey(key, type, initials)` that is
+  never stored: type words dropped at any position, the head one returned as a
+  language-independent `StreetType`, initials (a letter with a period) returned apart,
+  ordinals reduced to their number, hyphens split, every trailing «ի» of a word dropped with
+  the «յ» of a vowel stem; abbreviations are type words only with their period; the head is
+  chosen among type words that modify no other (a genitive modifies; of two side by side the
+  first does in Armenian and English, the second in Russian) by rank (lane, dead end, passage,
+  row > street-like > block), then the last.** Why: stored norms and typed text must fold the
+  same way, so form-only steps belong to the stored form (no norm has been seeded yet,
+  LUY-016); type words, ordinals and the «ի» fold would make a street and its lane share a
+  norm, and the matcher needs the type beside the key (D-037), so they stay out of it, as D-032
+  planned. Evidence from the 2026-12-16 snapshot (1 315 hy names; ru and en too): every type
+  word OSM uses (by last word of the hy names, first and last of the ru and en ones, so OSM's
+  own words count: "deadlock", "backstreet", «միկրոշրջան», «շարքեր»); 19 hy names keep no
+  type (proper names such as «Հյուսիսային ճառագայթ», OSM typos for LUY-124's review). A head
+  chosen by language (first type word in Russian) merged «улица Тычина 1-й переулок» with
+  «… 1-й тупик» (OSM's ru names often keep the Armenian order), a genitive list alone missed
+  «переулок шоссе Тбилисян», and last-wins made «1-й переулок … 5-я улица» a street (the
+  reviewer agent; the rank raises hy/ru type agreement from 5 421 to 5 433 of 5 458 elements).
+  With the final rules every key two different hy, ru or en names share belongs to spelling
+  variants of one street (9 hy pairs: Շովրոյան / Շովրոյանի, «Սայաթ Նովա» / «Սայաթ-Նովայի»),
+  every key is its own key and every norm stays put. «ի» goes from every word, not only the
+  last: ENA writes «ԴԱՎԹԱՇԵՆ-4» for «Դավթաշենի 4-րդ», and «Արգիշտիի» / «Արգիշտի» need all
+  trailing ones; a vowel stem keeps a «յ» before it (Գայի, Սայաթ-Նովայի), which goes too. A
+  period is required because «Սարի Թաղ» is a name and ENA always writes «թաղ.»; one-letter
+  abbreviations are never type words, as «Գ.» and «Փ.» are initials. The security-auditor
+  agent showed that a mark after a folded letter joined it one call later (norms not
+  idempotent, 4 109 of 300 000 fuzzed names), that invisible characters outside the set (the
+  grapheme joiner, Hangul fillers, variation selectors, tags, U+061C) split words and stayed in
+  norms (user text lacked some too: `models/text.py` now drops the ones emoji never need), that
+  a lone surrogate would fail the lookup's encoding, and that dropping initials outright loses
+  the only clue between same-surname streets (19 snapshot surnames are also another street's
+  exact key) — hence `initials`; it also showed that 13 OSM old/alt names equal another
+  street's (key, type) but not its norm, so LUY-124 compares aliases by key. The reviewer
+  agent found the Armenian hyphen in 4 ordinals, the «-ու» genitives of type words and
+  hyphen-joined type words. The fold maps by sight, not by keyboard (Latin «o» becomes «օ», not
+  «ո»): single foreign letters come from copied text and ENA's en page, while a layout slip
+  changes the rest of the word. Measured: 9 µs per name, about 12 ms for the directory.
+  Alternatives: type words, initials and ordinals inside `normalize_name` (street and lane
+  share a norm; the type lost); a stored type column (D-032 deferred it; the build can add one
+  if the seed needs it); a fold by keyboard layout (wrong for the observed cases); the head by
+  language or by position alone (failed above); Unicode's full confusables table (Greek and
+  symbols this data never has; the build's review flags mixed scripts instead, LUY-126);
+  initials as a filter (ENA's ru and en pages disagree on them, `docs/street-sources.md`).

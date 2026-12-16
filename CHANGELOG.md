@@ -3,6 +3,49 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.4] - 2026-12-16
+
+### Added
+- `luyska.addresses.normalize.street_key()`: the key the street matcher (LUY-019) compares,
+  never stored, with the name's `StreetType` (street, avenue, lane, dead end, highway, square,
+  alley, bridge, passage, row, block, station) and its initials beside it. It drops type words
+  in Armenian, Russian and English at any position (full words, genitives, and abbreviations
+  with their period: «փող.», «ул.», "str.", «մ/կայ.») and returns the head one, so «ՄԱՐՇԱԼ
+  ԲԱԲԱՋԱՆՅԱՆ փող.» keeps apart from its lane and «Ազատության պողոտա նրբանցք» is a lane; returns
+  initials apart («Գ.ՆԺԴԵՀԻ», "QOCHAR V."); reduces ordinals to their number («2-րդ», «1ին»,
+  «2-й», «13th»); splits hyphens; drops a word's final «ի» (with a vowel stem's «յ»), so ENA's
+  «ԴԱՎԹԱՇԵՆ-4», «ՍԻԼԻԿՅԱՆ 13 փող.» and «ՏԻԳՐԱՆ ՊԵՏՐՈՍՅԱՆ» meet OSM's «Դավթաշենի 4-րդ
+  թաղամաս», «Սիլիկյան թաղամաս 13-րդ փողոց» and «Տիգրան Պետրոսյանի» (D-039, LUY-017).
+- Type words come from the 2026-12-16 OSM snapshot (OSM's own words included: "deadlock",
+  «միկրոշրջան», «շարքեր») and ENA's log. Over the snapshot's hy, ru and en names, names that
+  share a key and type are spelling variants of one street (9 hy pairs, Շովրոյան /
+  Շովրոյանի), every key is its own key; 9 µs per name (LUY-017).
+- Table tests: ENA's Armenian, Russian and English spellings, OSM's names, pairs that must
+  share a key, same-named objects the type tells apart (street and lane, station and street),
+  initials, and a check that every type word is in normal form with one type (LUY-017).
+
+### Changed
+- `normalize_name()` folds look-alike letters of another script inside a word into the
+  word's script (OSM's Armenian name with a Latin «L», ENA's English names with a Cyrillic
+  «E», typed text; a tie or a letter without a look-alike changes nothing), turns dashes into
+  a hyphen (Armenian hyphen, en and em dash, minus) and drops combining marks NFKC could not
+  join to a letter. Stored norms change for such names: the seed (LUY-016) computes them.
+- TASKS: LUY-019 builds on `street_key()` (a row without a type takes any type, an empty key
+  matches nothing, initials prefer a matching first name); LUY-124 finds spelling variants by
+  a shared key and refuses aliases that equal another street's key, not only its norm.
+
+### Fixed
+- README's status line named 0.2.2 after 0.2.3 shipped.
+
+### Security
+- Invisible characters: names drop the grapheme joiner, Hangul fillers, variation
+  selectors, tag characters, U+061C and lone surrogates (a surrogate failed the lookup's
+  encoding; the others hid a difference and split words, defeating the script fold); user
+  text (`luyska.models.text`) drops those emoji never need. A test keeps the name set a
+  superset of the user-text set (security-auditor agent, LUY-017).
+- A combining mark after a look-alike letter joined it one call later, so a norm changed when
+  normalised again; such marks go first now (security-auditor agent, LUY-017).
+
 ## [0.2.3] - 2026-12-16
 
 ### Added

@@ -1,41 +1,300 @@
-"""One normal form for place names, so spellings that differ only in form compare equal.
+"""Normal forms for place names: `normalize_name()` for storage and lookups, `street_key()` for
+matching.
 
 `normalize_name()` is stored next to every name in the address directory (`norm_*` columns,
 indexed) and applied to every name we look up, so both sides always go through this one
 function. Steps:
 
-- invisible format characters go (soft hyphen, zero-width space and joiners, direction marks,
-  byte order mark: scraped HTML carries `&shy;` and `&#8203;`);
+- invisible characters go (soft hyphen, zero-width space and joiners, direction marks, byte
+  order mark, variation selectors, Hangul fillers: scraped HTML carries `&shy;` and `&#8203;`);
 - Unicode NFKC, case folding, NFKC again (compatibility forms such as fullwidth digits and
   ligatures become plain letters; the second pass recomposes what folding decomposed);
-- Russian «ё» loses its dots (announcements and maps write both);
+- combining marks left over (none joins a letter there) go;
+- Russian «ё» loses its dots (announcements and maps write both); dashes (Armenian hyphen,
+  en and em dash, minus sign) become a hyphen-minus;
+- look-alike letters of another script inside a word take the word's script — the script most
+  of its letters are in (a Latin L in an Armenian name on OSM, Cyrillic E in ENA's English
+  names, typed input); a tie changes nothing, and a letter without a look-alike stays;
 - Armenian «և» → «եվ»: case folding turns the ligature into classical «եւ», while capitals are
   written «ԵՎ» (ENA's «ԵՐԵՎԱՆ» vs «Երևան»). In reformed spelling «ւ» follows «ե» only in the
   ligature, so the rewrite touches nothing else;
 - runs of whitespace → one space, trimmed.
 
 Changing these steps changes stored values: re-run the directory seed (`flask seed-addresses`,
-LUY-016) after any change, and keep the function idempotent (tests check it). Street-type words,
-initials and ordinals come next (LUY-017).
+LUY-016) after any change, and keep the function idempotent (tests check it).
+
+`street_key()` goes further, for the matcher only (LUY-019; never stored): it drops street-type
+words and returns the head one as a `StreetType` (the type decides between a street and its
+lane, D-037), drops initials, unifies ordinals and folds a final «ի». See its docstring.
 """
 
 import re
 import unicodedata
-from typing import Final
+from collections.abc import Iterator
+from enum import StrEnum
+from itertools import pairwise
+from typing import Final, NamedTuple
 
-__all__ = ["normalize_name"]
+__all__ = ["StreetKey", "StreetType", "normalize_name", "street_key"]
 
 _WHITESPACE: Final = re.compile(r"\s+")
-# Unicode format characters (category Cf) that turn up in web text; none is part of a name.
-_INVISIBLE: Final = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
-_LETTER_FIXES: Final = str.maketrans({"ё": "е"})
+# Characters that are never part of a name and show nothing: format characters (category Cf:
+# soft hyphen, zero-width and direction marks, byte order mark, tags), the grapheme joiner,
+# variation selectors, Hangul fillers (letters that render blank) and lone surrogates (UTF-8
+# cannot store them). A superset of `luyska.models.text.INVISIBLE` (a test checks).
+_INVISIBLE: Final = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f"
+    "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0"
+    "\ufff9-\ufffb\ud800-\udfff\U000e0000-\U000e007f\U000e0100-\U000e01ef]"
+)
+# Combining marks NFKC could not join to a letter: a look-alike swapped in by the fold would
+# join them on the next call, so they go first (the fold must stay idempotent).
+_MARKS: Final = re.compile(
+    "[\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]"
+)
+_LETTER_FIXES: Final = str.maketrans(
+    {"ё": "е"} | dict.fromkeys("\u058a\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-")
+)
 _ARMENIAN_EV_FOLDED: Final = "եւ"  # what case folding makes of «և»
 _ARMENIAN_EV: Final = "եվ"
+
+# --- Script folding ---------------------------------------------------------------------------
+_LETTERS: Final = re.compile(r"[^\W\d_]+")  # a word: a run of letters
+_ARMENIAN, _CYRILLIC, _LATIN, _OTHER = range(4)
+# Case-folded letters that look alike (in capitals or small letters) across the three scripts,
+# per target script: a letter maps only to a letter of another script.
+_TO_SCRIPT: Final = {
+    _LATIN: str.maketrans(
+        {
+            **dict(zip("авекмнорстухіјѕ", "abekmhopctyxijs", strict=True)),  # Cyrillic
+            **dict(zip("օոսհցզլ", "onuhgql", strict=True)),  # Armenian
+        }
+    ),
+    _CYRILLIC: str.maketrans(
+        {
+            **dict(zip("abcehkmoptxy", "авсенкмортху", strict=True)),
+            "օ": "о",  # Armenian
+        }
+    ),
+    _ARMENIAN: str.maketrans(
+        {
+            **dict(zip("onuhgql", "օոսհցզլ", strict=True)),  # Latin
+            "о": "օ",  # Cyrillic
+        }
+    ),
+}
+
+
+def _script(letter: str) -> int:
+    code = ord(letter)
+    if 0x0531 <= code <= 0x058F:
+        return _ARMENIAN
+    if 0x0400 <= code <= 0x052F:
+        return _CYRILLIC
+    if code < 0x0250:  # Basic Latin to Latin Extended-B
+        return _LATIN
+    return _OTHER
+
+
+def _fold_word(match: re.Match[str]) -> str:
+    word = match.group()
+    counts = [0, 0, 0, 0]
+    for letter in word:
+        counts[_script(letter)] += 1
+    top = max(counts)
+    if top == len(word) or counts.count(top) > 1:
+        return word  # one script, or no majority
+    script = counts.index(top)
+    return word.translate(_TO_SCRIPT[script]) if script in _TO_SCRIPT else word
 
 
 def normalize_name(name: str) -> str:
     """The normal form of a place name (see the module docstring); `""` for blank input."""
     visible = _INVISIBLE.sub("", name)
     folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", visible).casefold())
-    folded = folded.translate(_LETTER_FIXES).replace(_ARMENIAN_EV_FOLDED, _ARMENIAN_EV)
+    if not folded.isascii():  # an ASCII text has no marks and one script
+        folded = _MARKS.sub("", folded).translate(_LETTER_FIXES)
+        folded = _LETTERS.sub(_fold_word, folded)
+    folded = folded.replace(_ARMENIAN_EV_FOLDED, _ARMENIAN_EV)
     return _WHITESPACE.sub(" ", folded).strip()
+
+
+# --- Matching key ---------------------------------------------------------------------------
+class StreetType(StrEnum):
+    """What a street-type word names, whatever its language (փողոց = улица = street)."""
+
+    STREET = "street"
+    AVENUE = "avenue"
+    LANE = "lane"
+    DEAD_END = "dead-end"
+    HIGHWAY = "highway"
+    SQUARE = "square"
+    ALLEY = "alley"
+    BRIDGE = "bridge"
+    PASSAGE = "passage"
+    ROW = "row"
+    BLOCK = "block"
+    STATION = "station"
+
+
+class StreetKey(NamedTuple):
+    """`street_key()`'s result: the name without type words, initials and ordinal forms; the
+    head type word's type; the initials' letters, in order (they tell «Գ. ՔՈՉԱՐ» from another
+    Քոչար: the matcher prefers a street whose first word starts so, LUY-019)."""
+
+    key: str
+    type: StreetType | None
+    initials: tuple[str, ...] = ()
+
+
+# Type words as `normalize_name` leaves them. Abbreviations count only with their period
+# (ENA always writes it; «թաղ» alone is part of «Սարի Թաղ»); slash forms with or without.
+# Sources: OSM's names (last words of 1 315 hy, first and last of the ru and en names) and
+# ENA's emergency log (`docs/street-sources.md`). ENA's ru «проезд» and en «passage» stand for
+# «նրբ.» (a lane); they are kept as passages, as OSM uses them: only the hy page is matched.
+_TYPE_WORDS: Final[dict[StreetType, str]] = {
+    StreetType.STREET: "փողոց փող. улица улицы ул. street str. st.",
+    StreetType.AVENUE: "պողոտա պողոտայի պող. проспект проспекта просп. пр. пр-т avenue ave. av.",
+    StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet",
+    StreetType.DEAD_END: "փակուղի փակուղու փակ. тупик тупика туп. deadlock deadstreet cul-de-sac",
+    StreetType.HIGHWAY: (
+        "խճուղի խճուղու խճ. մայրուղի մայրուղու ավտոմայրուղի ավտոմայրուղու ճանապարհ шоссе"
+        " дорога автострада highway road"
+    ),
+    StreetType.SQUARE: "հրապարակ հրապ. площадь площади пл. square sq.",
+    StreetType.ALLEY: "ծառուղի ծառուղու аллея аллеи alley",
+    StreetType.BRIDGE: "կամուրջ կամրջի мост моста bridge",
+    StreetType.PASSAGE: "անցուղի անցուղու անցում проезд проезда passage pass",
+    StreetType.ROW: "շարք շարքեր линия линии ряд line lines",
+    StreetType.BLOCK: (
+        "թաղամաս թաղ. զանգված միկրոշրջան массив массива микрорайон микрорайона мкр."
+        " квартал квартала кварт. block microdistrict district massive massif taghamas"
+    ),
+    StreetType.STATION: (
+        "կայարան կայ. մետրո մետրոյի մ/կայ մ/կայ. станция метро м/кай м/кай. м/ст м/ст."
+        " station metro m/kay m/kay."
+    ),
+}
+_TYPE_OF: Final[dict[str, StreetType]] = {
+    word: street_type for street_type, words in _TYPE_WORDS.items() for word in words.split()
+}
+# Genitive forms modify the head and never are it: «переулок проспекта Азатутян» is a lane, as
+# is «Գոգոլի փողոցի նրբանցք». An Armenian genitive in «ի» is found by that letter; the others
+# are listed. «линии» stays out: OSM writes it as a plural («5-я и 6-я линии»).
+_MODIFIERS: Final = frozenset(
+    {
+        "улицы", "проспекта", "переулка", "тупика", "площади", "аллеи", "моста", "проезда",
+        "массива", "микрорайона", "квартала",
+        "պողոտայի", "փակուղու", "խճուղու", "մայրուղու", "ավտոմայրուղու", "ծառուղու", "կամրջի",
+        "անցուղու", "մետրոյի",
+    }
+)  # fmt: skip
+# Among type words that modify none, the more specific is the head: a lane, dead end, passage
+# or row belongs to a street, a street to a block («1-й переулок … 5-я улица» is a lane).
+_RANK: Final = {
+    StreetType.LANE: 2, StreetType.DEAD_END: 2, StreetType.PASSAGE: 2, StreetType.ROW: 2,
+    StreetType.BLOCK: 0,
+}  # fmt: skip
+_FINAL_I: Final = "ի"
+_VOWEL_STEM: Final = re.compile("(?<=[աոե])յ$")  # Սայաթ-Նովայի: «յ» joins «ի» to a vowel
+# Ordinals: «2-րդ», «1ին», «9-ի» (Մայիսի 9-ի), «2-й», «13th», «1-st», also with a letter after
+# the number and a hyphen (OSM's 19th-with-a-letter street of Սարի Թաղ) → the number and its
+# letter. Only a whole word: a number with a letter and no ordinal suffix (a house) stays.
+_ORDINAL: Final = re.compile(
+    r"(?<!\w)(\d+)(?:([^\W\d_])-)?-?(?:րդ|ին|ի|ая|ый|ой|ий|ое|ья|ье|го|й|я|е|st|nd|rd|th)(?!\w)"
+)
+_PUNCTUATION: Final = re.compile(r"[^\w\s./-]|_")  # quotes, brackets, commas → separators
+_TOKEN: Final = re.compile(r"[^\s.]+\.?")  # a period ends a token: «Գ.ՆԺԴԵՀԻ» is two
+_INITIAL: Final = re.compile(r"[^\W\d_]\.")  # one letter and a period
+
+
+class _TypeWord(NamedTuple):
+    position: int  # among the name's tokens
+    token: str
+    type: StreetType
+    modifier: bool
+
+
+def _tokens(text: str) -> Iterator[str]:
+    """The tokens of `text`; a hyphen separates words unless the token is a type word (пр-т)."""
+    for token in _TOKEN.findall(text):
+        if "-" in token and token not in _TYPE_OF:
+            yield from (part for part in token.split("-") if part)  # «դավթաշեն-4», «սարի-թաղամաս»
+        else:
+            yield token
+
+
+def _type_of(token: str) -> tuple[StreetType, bool] | None:
+    """The token's street type and whether it is a genitive (a modifier); None for a name."""
+    if (found := _TYPE_OF.get(token)) is not None:
+        return found, token in _MODIFIERS
+    if token.endswith(_FINAL_I) and (found := _TYPE_OF.get(token.rstrip(_FINAL_I))) is not None:
+        return found, True  # «թաղամասի», «փողոցի»
+    return None
+
+
+def _head(found: list[_TypeWord]) -> int:
+    """Which of the name's type words is the head (see `street_key`)."""
+    modifier = [word.modifier for word in found]
+    for i, (first, second) in enumerate(pairwise(found)):
+        if second.position == first.position + 1:  # side by side: one modifies the other
+            if _script(first.token[0]) == _CYRILLIC:
+                modifier[i + 1] = True  # «переулок шоссе Тбилисян», «пер. ул. …»
+            else:
+                modifier[i] = True  # «Ազատության պողոտա նրբանցք», "Azatutyan Avenue lane"
+    heads = [i for i, is_modifier in enumerate(modifier) if not is_modifier] or range(len(found))
+    return max(heads, key=lambda i: (_RANK.get(found[i].type, 1), i))
+
+
+def _word(token: str) -> str:
+    """A name word: no period, final «ի» folded with the «յ» of a vowel stem; `""` if none."""
+    word = token.rstrip(".")
+    return _VOWEL_STEM.sub("", word.rstrip(_FINAL_I) or word)
+
+
+def street_key(name: str) -> StreetKey:
+    """The key the matcher compares street, block and station names by, and the name's type.
+
+    On top of `normalize_name`:
+    - type words go (ул., пр., փող., պող., street, «մ/կայ.» …, at any position); the type is
+      the head one. A genitive modifies («переулок проспекта Азатутян», «Գոգոլի փողոցի
+      նրբանցք»), and of two side by side the first does in Armenian and English («Ազատության
+      պողոտա նրբանցք», "Azatutyan Avenue lane"), the second in Russian («переулок шоссе
+      Тбилисян»). Of the rest, a lane, dead end, passage or row beats a street, avenue and the
+      like, which beat a block; then the last wins (OSM's Armenian word order «улица Тычина 1-й
+      тупик» is a dead end). Inner ones carry no meaning the head lacks: «Սիլիկյան թաղամաս
+      13-րդ փողոց» and ENA's «ՍԻԼԻԿՅԱՆ 13 փող.» get one key. A name of type words only keeps
+      all but the head in its key («Կամուրջ փողոց» → «կամուրջ», street); a lone type word
+      stays, without a type;
+    - initials go to `initials`: a letter with a period, before or after the name
+      («Գ.ՆԺԴԵՀԻ», "QOCHAR V."); longer abbreviations of first names stay words;
+    - ordinals become their number: «2-րդ», «1-ին», «2-й», «13-я», «13th» → «2», «1», «13»
+      (ENA writes «ՍԻԼԻԿՅԱՆ 13», OSM «13-րդ»);
+    - hyphens separate words: «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ», «ԽՆԿՈ-ԱՊՈՐ» = «Խնկո Ապոր»;
+    - a final «ի» goes from every Armenian word (Պետրոսյան = Պետրոսյանի, Արգիշտիի = Արգիշտի),
+      with the «յ» a vowel stem takes before it (Սայաթ-Նովայի = Սայաթ-Նովա): ENA and OSM differ
+      in the genitive. Two names that differ only so share a key; the type and the matcher's
+      candidates decide (LUY-019).
+    Word order, first names and synonyms are left to the matcher: «Գ. ՔՈՉԱՐ փող.» →
+    «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
+    when nothing is left (blank input, initials only): it matches nothing.
+    """
+    text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", normalize_name(name)))
+    found: list[_TypeWord] = []
+    words: list[str] = []
+    initials: list[str] = []
+    for position, token in enumerate(_tokens(text)):
+        if (type_of := _type_of(token)) is not None:
+            found.append(_TypeWord(position, token, *type_of))
+        elif _INITIAL.fullmatch(token) is not None:
+            initials.append(token[0])
+        elif word := _word(token):
+            words.append(word)
+    if not found:
+        return StreetKey(" ".join(words), None, tuple(initials))
+    head = _head(found)
+    if not words:  # only type words (and initials): the others name it
+        words = [w for i, t in enumerate(found) if i != head if (w := _word(t.token))]
+        if not words:
+            return StreetKey(_word(found[head].token), None, tuple(initials))
+    return StreetKey(" ".join(words), found[head].type, tuple(initials))
