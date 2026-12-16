@@ -553,3 +553,39 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (`.osm.pbf`, no service terms, but needs a PBF reader — the fallback if Overpass stays
   unusable); querying Overpass from the cron (a runtime dependency, discouraged by its terms); the
   directory file at the repo root (missing from the image).
+- **D-038 · 2026-12-16 · Raw street snapshot (LUY-014): one JSON file, `data/raw/yerevan-osm.json`
+  (git-ignored; `--out` inside the repository only there), holding the city, its 12 districts
+  sorted by relation id and, per district, the elements as Overpass returned them, with the
+  endpoint and both data timestamps per part and the oldest `timestamp_osm_base` on top; one
+  city query and one query per district area; the 12 district relation ids are pinned; an
+  answer is accepted only when it is JSON without a `remark`, every element has only the keys
+  our queries produce, a string type, an integer id, string tags and in-range coordinates,
+  both timestamps match
+  `YYYY-MM-DDTHH:MM:SSZ`, the district set is the pinned one and every district has named
+  highways with centres; anything else, plus 429, 500 and 502–504 and network errors, is
+  retried — six attempts by default (`--attempts` up to 20), alternating the two servers, the
+  one that answered last asked first, 10 → 120 s backoff, `Retry-After` up to 300 s; other
+  statuses, redirects included, stop the run; only gzip is offered and at most one compression
+  layer accepted, 16 MB per answer, 64 MB of accepted answers per run, 240 s per attempt; only
+  checked values are printed, id lists cut to five; a failed run leaves the
+  previous file.** Why: per-district queries give LUY-015 its membership without geometry and
+  stay small (Kentron's address names: 217 grouped counts, 26 KB, instead of every address);
+  raw elements keep classification in one place, LUY-124's tested build. Overpass reports a
+  timeout or memory stop as status 200 with partial elements and a `remark`, which would
+  silently drop streets; a server without area data answers with no elements, so an empty or
+  odd answer gets the other server's turn instead of ending the run (the reviewer agent).
+  Asking the last good server first spares a busy primary 12 more requests. The
+  security-auditor agent showed that OSM names, remarks and timestamps reached the terminal
+  raw — escape sequences that write the clipboard or fake lines, and text in Claude's context
+  when Claude runs the script — so districts are named by relation id and remarks by a fixed
+  word; that stacked gzip layers decompressed 565 bytes into 256 MiB before the cap; that NaN,
+  overflowing numbers, unknown keys, deep nesting, lone surrogates and odd tag types crashed
+  the run or reached the file; and that the district
+  count alone let a substituted boundary through. The first live run met both servers busy
+  (502/504) for 4.5 minutes and gave up cleanly, hence `--attempts`; the next wrote 3.5 MB
+  (1 315 street names, 10 stations, every element passing the checks), 7 districts from the
+  primary and 5 from the mirror. A 400 means our query is
+  wrong and a 403 a block, so repeating them only adds load. Alternatives: one query with
+  `foreach` and marker elements (one large request that fails as a whole); classified output
+  (filters in two places); a committed snapshot (megabytes the built directory already holds);
+  always asking the primary first (13 slow failures when it hangs).

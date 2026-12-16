@@ -29,6 +29,7 @@ Per-address alerts about **power, water and gas outages in Armenia** — a websi
 - Hosting: Cloudflare (Container + Worker + Cron Triggers)
 
 ## Quick start
+
 ```bash
 uv sync                 # install from uv.lock
 cp .env.example .env    # local secrets, LOG_LEVEL (optional); .flaskenv selects development
@@ -38,6 +39,7 @@ curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests
 TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  # on PostgreSQL 18
 uv run ruff check .     # lint
+uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
 ```
 
 ## Links

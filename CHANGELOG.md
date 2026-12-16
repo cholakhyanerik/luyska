@@ -3,6 +3,35 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.3] - 2026-12-16
+
+### Added
+- `scripts/fetch_streets.py`: a raw OpenStreetMap snapshot of Yerevan for the street
+  directory, run by hand (never by the app) into git-ignored `data/raw/yerevan-osm.json`. One
+  query lists the 12 districts (their relation ids pinned), then one query per district area
+  returns named highways with centres, blocks, metro stations and the address street and
+  block names as counts grouped on the server, so no address object is downloaded (D-038,
+  LUY-014). First snapshot (OSM data of 2026-12-16): 3.5 MB, 1 315 street names, 10 metro
+  stations, 114 block elements; both servers answered after the usual 502/504 retries.
+- Overpass manners: a User-Agent naming the app and its site, one connection, backoff with
+  `Retry-After`, the other server on failure and the last good server asked first;
+  `--attempts` for busy days (LUY-014).
+- Answer checks: a `remark` (Overpass's partial "runtime error" answers), malformed elements,
+  NaN, lone surrogates, loose timestamps, a changed district set or a district without
+  streets or centres get the other server's turn, never into the file; unknown element keys,
+  out-of-range coordinates, deep nesting, stacked compression, more than 16 MB per answer or
+  64 MB of accepted answers per run and slow attempts are refused (LUY-014).
+- Tasks: new LUY-126 loads and validates the snapshot as untrusted input before LUY-124
+  builds from it; LUY-065's `.dockerignore` excludes `data/`.
+
+### Security
+- OSM text never reaches the terminal: districts are named by relation id, server remarks by
+  a fixed word and timestamps only when they match strictly, so escape sequences or
+  instructions edited into OSM cannot reach a terminal or a Claude session (LUY-014
+  security review).
+- `--out` inside the repository is refused outside `data/raw/`, so raw data cannot land in
+  the package or a tracked folder (LUY-014 security review).
+
 ## [0.2.2] - 2026-12-16
 
 ### Added

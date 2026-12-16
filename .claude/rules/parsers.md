@@ -44,12 +44,18 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 
 ## Address directory (D-032, D-037)
 - Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through
-  Overpass by hand (identifying User-Agent, one connection; the app never calls Overpass); the
-  build writes `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel)
-  from it and `data/street_overrides.json`, which wins. Entries: streets, blocks and metro
-  stations, each with a slug unique per city and ≥ 1 district. An `old_name` / `alt_name` that
-  equals another entry's current name is never an alias; address-only and non-Armenian names
-  are filtered (rules in LUY-124). Never hand-edit the built file: change the overrides.
+  Overpass by hand into git-ignored `data/raw/yerevan-osm.json` (D-038: per district, raw
+  elements as Overpass returned them, address tags as server-side counts; identifying
+  User-Agent, one connection; the app never calls Overpass). The build writes
+  `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel) from it and
+  `data/street_overrides.json`, which wins. Entries: streets, blocks and metro stations, each
+  with a slug unique per city and ≥ 1 district. An `old_name` / `alt_name` that equals another
+  entry's current name is never an alias; address-only and non-Armenian names are filtered
+  (rules in LUY-124). Never hand-edit the built file: change the overrides.
+- OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,
+  counts, strict timestamps, fixed messages) or escaped and bounded text; names reach the
+  site and alerts only after the loader's validation and the build's review (LUY-126,
+  LUY-124).
 - Models: `luyska/models/address.py` — `City` (kind city/village, marz), `District`, `Street`
   (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
   transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.

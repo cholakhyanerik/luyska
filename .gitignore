@@ -31,6 +31,8 @@ instance/
 *.pfx
 credentials*.json
 service-account*.json
+# Raw OSM snapshot from scripts/fetch_streets.py (rebuilt by hand; the directory is built from it)
+data/raw/
 
 # Cloudflare / Node (deploy/worker)
 .dev.vars
