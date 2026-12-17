@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.15] - 2026-12-17
+
+### Added
+- House-number parser (LUY-020, D-048), `luyska.addresses.houses.parse_houses()`: houses, letters,
+  slashes, lists and ranges as ENA writes them and people type them in three languages, a lane or
+  section before the house («2 փակ. 6»), rooms and flats (personal data) left out, and whatever is no house
+  (a kiosk) kept as unread. `target_columns()` gives the columns of `OutageTarget`. Of the 788
+  rows with a street type in ENA's log of 2026-12-17 all but 6 kiosks are read.
+- `normalize.type_word()`: the street type one word names, with or without its period.
+
 ## [0.2.14] - 2026-12-17
 
 ### Added

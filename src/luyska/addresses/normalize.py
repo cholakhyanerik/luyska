@@ -36,7 +36,7 @@ from enum import StrEnum
 from itertools import pairwise, product
 from typing import Final, NamedTuple
 
-__all__ = ["INVISIBLE", "StreetKey", "StreetType", "normalize_name", "street_key"]
+__all__ = ["INVISIBLE", "StreetKey", "StreetType", "normalize_name", "street_key", "type_word"]
 
 _WHITESPACE: Final = re.compile(r"\s+")
 # Characters that are never part of a name and show nothing: every default-ignorable code point
@@ -287,6 +287,14 @@ def _type_of(token: str) -> tuple[StreetType, bool] | None:
     if token.endswith(_FINAL_I) and (found := _TYPE_OF.get(token.rstrip(_FINAL_I))) is not None:
         return found, True  # «թաղամասի», «փողոցի»
     return _LATIN_TYPE_OF.get(token)
+
+
+def type_word(word: str) -> StreetType | None:
+    """The street type one word names, an abbreviation also without its period (ENA's «14ՓԱԿ»);
+    None for any other word. Inside names use `street_key`, where the period decides."""
+    token = normalize_name(word)
+    found = _type_of(token) or _type_of(f"{token.removesuffix('.')}.")
+    return None if found is None else found[0]
 
 
 def _head(found: list[_TypeWord]) -> int:

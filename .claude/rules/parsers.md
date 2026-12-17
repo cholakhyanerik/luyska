@@ -119,6 +119,10 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   before the rules; an old name that another entry still has goes under `former`, after checking
   that the whole street was renamed. New ENA spellings join
   `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output.
+- Houses (D-048, `luyska/addresses/houses.py`): `parse_houses(text)` reads what follows the
+  street's type word → `way` (lane or section before the house: match "<street> <way>" first),
+  `ranges`, `unread` (store it as an `UnparsedLine`, never drop it). A range is every number in
+  it: ENA names no side. New real forms join the lists in `tests/test_houses.py`.
 - Transliteration (D-040, `luyska/addresses/translit.py`): `to_latin` (OSM's English scheme,
   for slugs) and `to_cyrillic` (Russian habits; it reproduces ENA's Russian page) only go out
   of Armenian. Spellings in other scripts are compared by `translit_key()` (never stored),

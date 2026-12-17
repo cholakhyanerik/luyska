@@ -897,3 +897,25 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (incomplete, as "taghamas" alone was); comparing tokens by `translit_key()` (a circular import,
   about 20 µs per Latin word, and "poxota" still missed); "pogh." as a short form (it is «փող.» and
   «պող.» at once).
+- **D-048 · 2026-12-17 · House numbers (LUY-020): a range is every number from end to end, both
+  sides of the street, without a parity column; a lane, dead end or section before the house is
+  returned apart (`way`), and when it is no street of its own it stays in `house_text` and the
+  target is `partial`; text that is no house goes to `unread` and makes no target; a number
+  after a space is a house of its own; rooms («20 հասցեի 67, 70 տարածքներ») and flats are left
+  out.** Why: on ENA's page of 2026-12-17 no announcement names a side of a street, and five of
+  its ranges join an even and an odd end (1–4, 32–73, 217–238, 241–242, 252–265), so a range means all
+  of it; for «17–41» the other side may be spared, which LUY-058 shows as "possibly your address"
+  (a false alarm costs less than a missed outage). House 6 of Աճառյան's 2nd dead end is not
+  Աճառյան 6: the matcher finds the dead end as a street, and 39 of the 788 rows have such a way.
+  A kiosk («կրպակ», «ՏՆԱԿ», 6 rows) must not alert the whole street, and a dropped text would
+  hide an outage, so it is stored for review. Numbers keep their text: «30Ա» is 30 with
+  `exact` False. Alternatives: an additive `side` column (nothing to fill it with); the way as a
+  column of its own (the text says it, and matching parses that anyway); refusing a whole row
+  for one unread part (loses the houses that were read). The security-auditor agent found flat
+  numbers left in the text («12кв5») and a removed flat joining its neighbours into a range («5 кв.
+  3-40»): flats go in every order and form seen, a comma in their place, and an item that still
+  names one is unread. A range over 500 wide is never `exact`. The reviewer agent found houses lost or
+  invented without a trace on ENA's own forms («3, 4, 5, 8 փողոցներ» was four houses, «20 հասցեի և
+  22 հասցեի տարածքներ» one): what could be read in two ways is unread now, company names in «» and
+  parts of a building («16 корп. 2») are set aside as one piece, only a list of numbers goes as
+  rooms, and a test checks over 5 000 random mixes that no number disappears.

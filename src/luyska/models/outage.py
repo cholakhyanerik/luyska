@@ -17,8 +17,9 @@
   what is set: houses → those houses; a street without houses → the whole street
   (`whole_street`); a district without a street → the whole district; only a city → the whole
   city. `house_from` to `house_to` are inclusive numbers for range matching (a single house:
-  from = to); `house_text` keeps the announcement's form («30Ա», «21-23»). `partial`: the
-  announcement says only part of it is affected («մասնակի»), shown as "possibly your address".
+  from = to); `house_text` keeps the announcement's form («30Ա», «21-23», «2 փակ. 6»).
+  `partial`: the announcement says only part of it is affected («մասնակի»), or names a lane the
+  directory lacks; shown as "possibly your address".
   CHECK constraints refuse houses (numbers or text) without a street, half a range and
   reversed ranges; `house_text` is at most `HOUSE_TEXT_LENGTH` characters. Nothing
   checks that the street and district are in the target's city: the resolver (LUY-027) does.

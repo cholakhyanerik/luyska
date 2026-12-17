@@ -21,7 +21,7 @@
   without a house → the whole street; a district without a street → the whole district; only a
   city → the whole city — and `level` is derived, never stored (on a loaded place, changed
   relationships count after the flush). `house` keeps the user's form («30Ա», «21/2»);
-  matching parses it with the house-number parser (LUY-020, LUY-058). A house needs a street
+  matching parses it with `luyska.addresses.houses` (LUY-058). A house needs a street
   (CHECK). Nothing checks that the street and district are in the place's city, or that a
   user follows an address once: the add-place service does (LUY-049, LUY-056).
 - `label` («Տուն», «Ծնողներ») is optional and fits an inline button (24 characters, design
