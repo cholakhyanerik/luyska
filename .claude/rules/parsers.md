@@ -90,10 +90,16 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Models: `luyska/models/address.py` — `City` (kind city/village, marz), `District`, `Street`
   (many districts), `StreetAlias` (other spellings, `source` = directory / ena /
   transliteration / manual). Names hy/ru/en; the street's own names are never repeated as aliases.
+- Seed (D-045, `luyska/addresses/seed.py`, `flask seed-addresses`): loads `data/settlements.json`
+  (by hand: slug, names, kind, marz) and every `data/<settlement>_streets.json`; run it after
+  each change of those files or of `normalize_name()`. It matches by slug and keeps ids; rows
+  that left the files stay and are listed; the files own the district links and `directory`
+  aliases of their streets, aliases of other sources stay. Villages that share a name carry the
+  marz in the slug. A new column in the files needs a line in `read_directory()`.
 - `normalize_name()` (`luyska/addresses/normalize.py`) is the one normal form: stored in the
   `norm_*` / `norm` columns and applied to every searched text (case, «ё», «և», dashes,
   spaces, invisible characters and stray marks, look-alike letters of another script inside a
-  word). Keep it idempotent; after a change, the seed re-computes stored norms (LUY-016). Bulk
+  word). Keep it idempotent; after a change, `flask seed-addresses` re-computes stored norms. Bulk
   writers (seed, alias learning) take names from `name_columns()`, never raw strings; linking a
   street to a district checks that both are in the same city (nothing in the database does).
 - `street_key()` (same module, D-039) is what the matcher compares, never stored: type words,

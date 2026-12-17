@@ -2,12 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.11 — foundation done, address directory started.** The app starts, answers
+> Status: **0.2.12 — foundation done, address directory started.** The app starts, answers
 > `GET /healthz`, logs requests and migrates the database to the full 0.2 schema (SQLite and
 > PostgreSQL 18). Yerevan's street directory is built from OpenStreetMap: 12 districts and
-> 1 350 streets, blocks and metro stations, not in the database yet; no pages yet.
-> Next: the directory seed and the street matcher
-> (0.3). Plan: [TASKS.md](TASKS.md).
+> 1 350 streets, blocks and metro stations; `flask seed-addresses` loads it. No pages yet.
+> Next: the street matcher (0.3). Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -34,6 +33,7 @@ Per-address alerts about **power, water and gas outages in Armenia** — a websi
 uv sync                 # install from uv.lock
 cp .env.example .env    # local secrets, LOG_LEVEL (optional); .flaskenv selects development
 uv run flask --app luyska db upgrade    # local database: src/instance/luyska.db
+uv run flask --app luyska seed-addresses   # districts and streets → database (safe to repeat)
 uv run flask --app luyska run --debug   # local site, http://127.0.0.1:5000
 curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
 uv run pytest           # tests

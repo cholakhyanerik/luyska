@@ -85,7 +85,7 @@ Planned layout (`src/` layout from `uv init`):
 
 ```
 src/luyska/  __init__.py (create_app) · config.py · extensions.py (db, migrate) · migrations/
-             wsgi.py (servers) · version.py · health.py · models/ · web/ · bot/ · parsers/
+             wsgi.py (servers) · version.py · cli.py · health.py · models/ · web/ · bot/ · parsers/
              addresses/ · notifications/ · translations/ · templates/ · static/{css,js,img,fonts}/
 tests/       unit + parser tests, fixtures/ with real announcements
 scripts/     clean.py, the street directory's fetch and build, one-off tools
@@ -100,6 +100,7 @@ uv sync                                   # install exactly from uv.lock
 cp .env.example .env                      # local secrets; .flaskenv already selects development
 uv run flask --app luyska run --debug     # local site
 uv run flask --app luyska db upgrade      # apply migrations
+uv run flask --app luyska seed-addresses  # street directory → database (safe to repeat)
 uv run flask --app luyska parse-outages   # run parsers once
 uv run ruff format . && uv run ruff check .
 uv run pytest

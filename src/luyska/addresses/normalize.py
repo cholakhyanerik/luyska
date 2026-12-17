@@ -21,8 +21,8 @@ function. Steps:
   ligature, so the rewrite touches nothing else;
 - runs of whitespace → one space, trimmed.
 
-Changing these steps changes stored values: re-run the directory seed (`flask seed-addresses`,
-LUY-016) after any change, and keep the function idempotent (tests check it).
+Changing these steps changes stored values: re-run the directory seed (`flask seed-addresses`)
+after any change, and keep the function idempotent (tests check it).
 
 `street_key()` goes further, for the matcher only (LUY-019; never stored): it drops street-type
 words and returns the head one as a `StreetType` (the type decides between a street and its

@@ -20,9 +20,10 @@ street names.
 - Indexes serve equality lookups: cities by `norm_*`; districts and streets by (`city_id`,
   `norm_*`); street aliases by `norm`. Prefix search runs on an in-memory copy (LUY-021).
 - `slug`: lower-case Latin words joined by hyphens, unique per city (cities: unique across the
-  country — villages that share a name get the marz appended by the seed). It names the place
-  in URLs (`/hy/yerevan/kentron/baghramyan`, LUY-039) and is the key the directory seed updates
-  by (LUY-016). The ORM refuses anything else; bulk loaders check their own input.
+  country — villages that share a name carry their marz, `norashen-ararat`; the seed checks it).
+  It names the place in URLs (`/hy/yerevan/kentron/baghramyan`, LUY-039) and is the key
+  the directory seed updates by (LUY-016). The ORM refuses anything else; bulk loaders check
+  their own input.
 - A street may cross districts: `Street.districts` (association table `street_district`).
   Nothing checks that a linked district is in the street's city: the code that links them does.
 - `StreetAlias` holds other spellings of a street — old names, ENA's spellings, transliterations,

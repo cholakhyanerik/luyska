@@ -827,3 +827,24 @@ Format: `D-NNN · date · decision` — why; alternatives.
   one (loses Republic Square, Victory Bridge and Russian declension); declining Russian place
   names («Авана»: needs a dictionary; OSM has both); OSM's old spellings as aliases
   (`translit_key()` already equates q and k; the rest is nobody's usual spelling).
+- **D-045 · 2026-12-17 · Directory seed (LUY-016): settlements live in their own hand-made file,
+  `src/luyska/addresses/data/settlements.json` (slug → names, kind, marz), and
+  `<settlement>_streets.json` belongs to the settlement its name says. Slugs are written there,
+  never derived; of settlements in different marzes that share an Armenian name all but one must
+  end in their marz (`norashen-ararat`), or the seed refuses the file. `flask seed-addresses`
+  compares rows in Python and writes only differences: matched by slug, ids kept, rows that left
+  the files kept as they are and listed. The files own the district links and the `directory`
+  aliases of the streets they hold; aliases from ENA, an admin or a transliteration stay and win
+  over a directory alias of the same norm (also on streets that left, and when the street takes
+  the name: a rename may be reverted). Every norm in the tables is recomputed, not only those
+  of the files; aliases are replaced, not updated.** Why: the build script writes the street file
+  from OSM, and the city is neither built nor about to change; villages need no street file. A
+  slug derived from the name would change for the first Norashen when the second arrives, and it
+  is in URLs. Comparing in Python gives the report (added, changed, left) and touches no row on
+  an ordinary release, on SQLite and PostgreSQL alike (under 2 s with start-up). A directory
+  alias dropped by the build was usually wrong and would repeat its wrong match, so it must go;
+  a learned one was confirmed by a person (LUY-102). Updating alias norms one by one can meet the
+  unique constraint (street, norm) halfway, and nothing refers to an alias by id. Alternatives:
+  a `city` entry in each street file (a file per village for one line); `ON CONFLICT` upserts
+  (two dialects, no report, still a second pass for old norms); deleting what left (places and
+  outages refer to it); a data migration (the directory changes more often than the schema).

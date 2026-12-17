@@ -304,12 +304,15 @@ def test_flaskenv_holds_only_public_settings() -> None:
 
 def test_fresh_clone_runs_the_cli_in_development(tmp_path: Path, flask_cli: FlaskCli) -> None:
     """Without `.env` (fresh clone), the committed `.flaskenv` selects development, so
-    `flask routes` works with neither `--app` nor any setting."""
+    `flask routes` works with neither `--app` nor any setting, and `flask --help` (what the
+    `luyska` script points to) lists the app's own commands."""
     (tmp_path / ".flaskenv").write_bytes((ROOT / ".flaskenv").read_bytes())
     (tmp_path / ".env").touch()
     result = flask_cli(tmp_path, "routes")
     assert result.returncode == 0, result.stderr
     assert "/healthz" in result.stdout
+    result = flask_cli(tmp_path, "--help")
+    assert (result.returncode, "seed-addresses" in result.stdout) == (0, True), result.stderr
 
 
 # --- server entry point ---------------------------------------------------------------------

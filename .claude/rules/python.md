@@ -33,7 +33,11 @@ paths:
 - The app version is `luyska.version.VERSION` (package metadata, read once at import);
   never parse `pyproject.toml` at runtime. `/healthz` (blueprint `health`, no URL prefix)
   stays a liveness check: no database or network calls (D-021).
-- CLI commands are Flask CLI commands (`flask --app luyska <cmd>`); the `luyska` console
+- CLI commands are Flask CLI commands (`flask --app luyska <cmd>`) in `luyska/cli.py`, added by
+  `register_commands()`: thin, a service does the work, the command commits and prints to
+  stdout, a known failure raises `click.ClickException` (exit 1). Test them with
+  `app.test_cli_runner()` inside `db`. `flask --help` lists them (with `--app` before `--help`
+  Flask skips `.flaskenv` and the app refuses to start). The `luyska` console
   script only prints a pointer (D-013).
 
 ## Logging (D-028)

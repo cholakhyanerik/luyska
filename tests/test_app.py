@@ -42,4 +42,6 @@ def test_console_script_still_works(capsys: pytest.CaptureFixture[str]) -> None:
     (script,) = entry_points(group="console_scripts", name="luyska")
     assert script.load() is luyska.main
     luyska.main()
-    assert "flask --app luyska run" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "flask --app luyska run" in out
+    assert "`uv run flask --help`" in out  # `--app` before `--help` skips `.flaskenv`

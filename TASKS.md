@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-016, LUY-019, LUY-127, LUY-020
+- **Next up:** LUY-019, LUY-127, LUY-020, LUY-021
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.3.0 — Address directory (Yerevan)
 
-- **LUY-016** `feature` `S` — `flask seed-addresses` loads cities, districts, streets idempotently
-  - Done when: it reads the directory file from the installed package (`districts` by slug with names, `streets` linking to them by slug; the file has no city entry: Yerevan's slug and names join it or the seed); blocks and stations load as streets (their names carry the type word), `aliases_*` as aliases with source `directory`; a street that left the file stays in the database and is reported (places and outages refer to it); running twice leaves the same row counts; upserts by slug take names from `name_columns()`, and a run after a `normalize_name` change rewrites every stored `norm_*` (test with a renamed street); villages sharing a name in different marzes get distinct slugs (`norashen-ararat`).
 - **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
   - Done when: ≥ 98 % correct on 100 real street spellings from ENA's Armenian pages (D-037); a street's own name beats another street's alias, but a renamed street with a leftover segment returns both (all 24 ways of Պապ Թագավորի, 101 addresses, have `old_name` Ամիրյան; the street still called Ամիրյան is 1 way, 16 addresses: an ENA row «ԱՄԻՐՅԱՆ» must reach both — the build lists such names as clashes and stores none, D-042); the type word decides between same-named objects («ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ փող.» is the street, not its lane; Սասունցի Դավիթ station or street) — it compares `street_key()` keys and types (D-039): a row without a type word («ԴԱՎԹԱՇԵՆ-4», type None) takes any type, an empty key matches nothing, a key shared by two entries of one type returns both as candidates, and a name with initials («Գ. ՔՈՉԱՐ») prefers a street whose first word starts with them and never counts as an exact hit on a street named by the surname alone; the shortened, synonym and old-name cases of `docs/street-sources.md` resolve through aliases (Զարյան → Նաիրի Զարյան, Ծովակալ Իսակովի → Ադմիրալ Իսակովի, Նորքի 9 → Սարգիս Բաղդասարյան); ambiguous names return candidates.
 - **LUY-127** `feature` `S` — Armenian type words typed in Latin («poghots», «poxota», «nrbantsk»)
@@ -154,7 +152,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
-  - Done when: a deploy applies pending migrations before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; the PostgreSQL major version the tests run on (`postgres:18` in the python rules, D-036) is the provider's; tests.
+  - Done when: a deploy applies pending migrations, then runs `flask seed-addresses` (idempotent, D-045), before traffic switches; SSL enforced: production sets `sslmode=verify-full` and `sslrootcert=system` in the engine's `connect_args`, which win over URL parameters, so `?sslmode=disable` cannot downgrade it (psycopg's default `prefer` falls back to plaintext; check in the Linux image that `system` finds the CA bundle); small pool with `pool_pre_ping`; the PostgreSQL major version the tests run on (`postgres:18` in the python rules, D-036) is the provider's; tests.
 - **LUY-071** `ops` `S` — Deploy path: local `wrangler deploy` script vs Actions (public repo: minutes free; but a Cloudflare API token would live in repo secrets) — decide and implement
   - Done when: decision recorded; one command deploys; README documents it; a pushed security fix can be live within the hour (`/healthz` shows the running version, D-021).
 - **LUY-072** `ops` `S` — Sentry, Cloudflare Web Analytics, uptime check on `/healthz`

@@ -18,7 +18,8 @@ __all__ = ["create_app", "main"]
 
 
 def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
-    """Build a new app: settings, then extensions (database, migrations), then blueprints.
+    """Build a new app: settings, then extensions (database, migrations), then blueprints and
+    CLI commands.
 
     Settings come from the environment variables at call time (`luyska.config`: `LUYSKA_ENV`
     picks development, testing or production; production refuses to start with a missing or
@@ -39,6 +40,7 @@ def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
     migrate.init_app(app, db)
     _import_models()
     _register_blueprints(app)
+    _register_commands(app)
     remove_library_handlers()  # after the imports that may attach them (pyTelegramBotAPI)
     return app
 
@@ -59,8 +61,14 @@ def _register_blueprints(app: Flask) -> None:
         app.register_blueprint(blueprint)
 
 
+def _register_commands(app: Flask) -> None:
+    from luyska.cli import register_commands  # here for the same reason as the blueprints
+
+    register_commands(app)
+
+
 def main() -> None:
     """Console script `luyska`: the app itself runs through the Flask CLI."""
     print("Luyska: start the site with `uv run flask --app luyska run`.")
     print("Local secrets go in `.env` (copy `.env.example`); `.flaskenv` selects development.")
-    print("All commands: `uv run flask --app luyska --help`.")
+    print("All commands: `uv run flask --help`.")

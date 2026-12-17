@@ -3,6 +3,22 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.12] - 2026-12-17
+
+### Added
+- `flask seed-addresses` (LUY-016, D-045) loads Yerevan, its 12 districts, 1 350 streets, blocks
+  and stations and 260 aliases into the database. It may run any number of times: rows are
+  matched by slug, keep their ids and are written only when something differs. What left the
+  directory stays and is listed; aliases learned from other sources stay; every stored norm is
+  recomputed, so a run after a change of `normalize_name()` leaves none stale.
+- `src/luyska/addresses/data/settlements.json`: cities and villages by slug, with names, kind and
+  marz. Villages that share a name carry their marz in the slug (checked).
+- `luyska/cli.py`, the home of the app's commands.
+
+### Fixed
+- The `luyska` command pointed to `flask --app luyska --help`, which printed a traceback instead
+  of the app's commands; it names `flask --help` now.
+
 ## [0.2.11] - 2026-12-17
 
 ### Fixed
