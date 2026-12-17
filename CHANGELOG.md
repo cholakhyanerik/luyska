@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.7] - 2026-12-17
+
+### Changed
+- uv 0.13.16 → 0.13.17; `uv_build` lower bound raised to 0.13.17. Transitive updates:
+  multidict 7.2.1 → 7.3.0, urllib3 2.8.0 → 2.8.1. `uv audit` finds no known vulnerabilities in
+  the 45 locked packages; both pinned Actions are the latest releases.
+
 ## [0.2.6] - 2026-12-16
 
 ### Added
