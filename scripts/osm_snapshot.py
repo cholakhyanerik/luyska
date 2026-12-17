@@ -594,10 +594,13 @@ def _change(before: object, after: object, cut: bool) -> str:
     return "; ".join(parts) or "another order"
 
 
-def diff_summary(old: object, new: object, *, limit: int = DIFF_LIMIT) -> list[str]:
+def diff_summary(
+    old: object, new: object, *, limit: int = DIFF_LIMIT, what: str = "directory"
+) -> list[str]:
     """Lines comparing the committed directory (`old`) with a new build (`new`), both keyed by
-    slug: the counts, then up to `limit` removed, changed and added entries, in that order (a
-    changed one field by field: old → new, or what a list gained and lost). Entries show
+    slug: the counts (after `what`, the part compared), then up to `limit` removed, changed and
+    added entries, in that order (a changed one field by field: old → new, or what a list
+    gained and lost). Entries show
     `DIFF_FIELDS` fields and lists `DIFF_ITEMS` items at most; with a `limit` of 0 nothing is
     cut. OSM text is printed only through `show()`; entries of another shape raise
     `SnapshotError`."""
@@ -608,7 +611,7 @@ def diff_summary(old: object, new: object, *, limit: int = DIFF_LIMIT) -> list[s
         s for s in before_all.keys() & after_all.keys() if before_all[s] != after_all[s]
     )
     lines = [
-        f"directory: {len(before_all)} → {len(after_all)} entries; {len(added)} added, "
+        f"{what}: {len(before_all)} → {len(after_all)} entries; {len(added)} added, "
         f"{len(removed)} removed, {len(changed)} changed"
     ]
     cut = limit > 0

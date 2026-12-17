@@ -37,13 +37,23 @@ DEFAULT_OUT: Final = RAW_DIR / "yerevan-osm.json"
 CITY_RELATION: Final = 364087  # Yerevan, admin_level=4
 AREA_OFFSET: Final = 3_600_000_000  # Overpass area id = relation id + this
 # The 12 districts (admin_level=5), pinned: a changed set stops the run for a human to check
-# (a vandalised or substituted boundary would otherwise flow into LUY-015).
-DISTRICTS: Final = frozenset(
-    {
-        13404214, 13404215, 13404216, 13404217, 13404218, 13404219,
-        13404220, 13404250, 13404296, 13404297, 13404298, 13404299,
-    }
-)  # fmt: skip
+# (a vandalised or substituted boundary would otherwise flow into the directory). The slugs are
+# ours (D-043): they are in URLs and the seed updates by them, so they never change.
+DISTRICT_SLUGS: Final[Mapping[int, str]] = {
+    13404214: "nubarashen",
+    13404215: "shengavit",
+    13404216: "erebuni",
+    13404217: "nork-marash",
+    13404218: "kentron",
+    13404219: "malatia-sebastia",
+    13404220: "nor-nork",
+    13404250: "avan",
+    13404296: "kanaker-zeytun",
+    13404297: "arabkir",
+    13404298: "davtashen",
+    13404299: "ajapnyak",
+}
+DISTRICTS: Final = frozenset(DISTRICT_SLUGS)
 
 ENDPOINTS: Final = (
     "https://overpass-api.de/api/interpreter",

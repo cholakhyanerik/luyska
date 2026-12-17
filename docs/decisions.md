@@ -774,3 +774,30 @@ Format: `D-NNN · date · decision` — why; alternatives.
   47 of 50, from «улица Нар-Дос», 9 of 40); transliterated ru names where OSM has none (D-040:
   not stored; LUY-128 writes them); a test that rebuilds the file (the snapshot is not in the
   repository: a test compares the file with the overrides instead).
+- **D-043 · 2026-12-17 · Districts (LUY-015): the directory file gets a `districts` map (slug →
+  names hy/ru/en) and everything names districts by slug. Slugs, pinned beside the OSM relation
+  ids in `fetch_streets.DISTRICT_SLUGS`: `ajapnyak`, `arabkir`, `avan`, `davtashen`, `erebuni`,
+  `kanaker-zeytun`, `kentron`, `malatia-sebastia`, `nor-nork`, `nork-marash`, `nubarashen`,
+  `shengavit`; the English name is the slug's words. Names are OSM's except where
+  `data/street_overrides.json` corrects them: en Nor Nork, Nork-Marash, Kanaker-Zeytun (OSM:
+  «Nor Norq», «Norq Marash», «Qanaqer-Zeytun»), hy and ru «Նորք-Մարաշ», «Норк-Мараш» (OSM has no
+  hyphen), ru «Аджапняк» (OSM: «Ачапняк»). A district without a name in each language, or two of
+  one name, stop the build.** Why: the municipality's English pages (yerevan.am) write these
+  forms (its menu alone has «Norq-Marash»), as do Wikipedia and OSM's own names of Nor Nork's
+  blocks; «ջ» is «дж», and our street names already say «Аджапняк». Slugs are in URLs and the seed
+  updates by them, so they are code next to the ids they belong to, not derived from a name
+  anyone can edit in OSM; names without a correction still come from OSM, so a change there shows
+  in the printed diff (a corrected name stays ours whatever OSM says). The reviewer agent showed
+  that the guard against old names that are a district's missed OSM's own spelling of a corrected
+  name and the city's ru and en names, and that «Նորք Մարաշ» and «Նորք-Մարաշ» passed as two
+  districts: the guard takes every spelling, and districts are compared by `street_key()`. The
+  security-auditor agent showed that renaming a district in OSM freed its real name for a
+  one-segment street, that «Կենտրոն վարչական շրջան» was not seen as the district, that a district
+  could take the city's name, and that a street's `name:en` «Kentron» took the name and the slug:
+  the guard also reads the committed districts, knows the words for a district and covers ru and
+  en names; a test holds all 36 names and the id of each slug, so a renaming needs a deliberate
+  edit. The file is one city's, so a link inside its `districts` map is a link inside the
+  city (tested). The ids alone changed in the streets: mapped to slugs, the old file equals the
+  new one. Alternatives: all names by hand (nothing would notice a real renaming); slugs in the
+  overrides (a deleted line would change a URL); slugs from `slugify(name:en)` («nor-norq», and a
+  vandal's); a city entry in the file (LUY-016 decides, with the villages).

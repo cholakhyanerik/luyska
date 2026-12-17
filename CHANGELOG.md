@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.9] - 2026-12-17
+
+### Added
+- Yerevan's 12 districts (LUY-015, D-043): `yerevan_streets.json` has a `districts` map (slug →
+  Armenian, Russian and English name). The slugs are pinned beside the OSM relation ids in
+  `scripts/fetch_streets.py`; names are OSM's unless `data/street_overrides.json` corrects them
+  in its new `districts` section (Nor Nork, Nork-Marash, Kanaker-Zeytun, «Аджапняк»).
+- The build stops when a district lacks a name in one of the languages or shares one with another
+  district, and prints what changed in the districts before the streets.
+
+### Changed
+- Streets in the directory, and `districts` in the overrides, name districts by slug instead of
+  OSM relation id; the links, names, slugs and aliases of all 1 350 entries are the same.
+
+### Security
+- A district's or the city's name in OSM can no longer become a street's alias or its Russian or
+  English name, in any language, spelling (OSM's, ours, the committed one) or wording
+  («վարչական շրջան», «район»); only the current Armenian names were checked. No entry was
+  affected. A district cannot take the city's name either.
+
 ## [0.2.8] - 2026-12-17
 
 ### Added

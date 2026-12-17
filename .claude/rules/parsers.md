@@ -44,7 +44,7 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
   (no personal email), only allow-listed hosts.
 
-## Address directory (D-032, D-037, D-042)
+## Address directory (D-032, D-037, D-042, D-043)
 - Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through
   Overpass by hand into git-ignored `data/raw/yerevan-osm.json` (D-038: per district, raw
   elements as Overpass returned them, address tags as server-side counts; identifying
@@ -52,14 +52,20 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Build (D-042): `scripts/build_streets.py` (rules in its docstring) writes
   `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel) from the snapshot
   and `data/street_overrides.json`, which wins. One entry per normalised Armenian name: streets,
-  blocks and metro stations (type word in the name), each with ≥ 1 district (OSM relation ids)
-  and `aliases_hy/ru/en` when it has any. Never hand-edit the built file: change the overrides
-  (each says `why`) and rebuild; a test compares the two.
+  blocks and metro stations (type word in the name), each with ≥ 1 district (slugs of the
+  file's `districts` map) and `aliases_hy/ru/en` when it has any. Never hand-edit the built
+  file: change the overrides (each says `why`) and rebuild; a test compares the two.
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the
     name, a longer or a shorter form of it. What the list shows as partial needs a person: accept it
     in the overrides with the evidence.
+  - Districts (D-043): the 12 pinned relations and their slugs are
+    `fetch_streets.DISTRICT_SLUGS` (slugs never change); names are OSM's unless the overrides'
+    `districts` correct them, hy/ru/en all required. English follows yerevan.am: Nork, Kanaker
+    (no «q»). Compare district names by `street_key()`: hyphens vary («Նորք Մարաշ»).
+    No street takes a district's or the city's name (`Builder.is_settlement`); a test holds
+    the 36 names, so a real renaming edits it too.
   - Slugs stay: an entry keeps its committed slug whatever OSM's English says (URLs; the seed
     updates by slug). To change one, set `slug` in the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,

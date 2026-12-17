@@ -1,9 +1,13 @@
-"""Build Yerevan's street directory from the raw OSM snapshot (LUY-124, D-037, D-042).
+"""Build Yerevan's street directory from the raw OSM snapshot (LUY-124, D-037, D-042, D-043).
 
 Reads the snapshot through `osm_snapshot.load()` only, applies `data/street_overrides.json`
 (hand-made, always wins) and writes `src/luyska/addresses/data/yerevan_streets.json`, which
 ships in the package. Prints the counts, the review list (what a person should look at) and the
 difference from the committed file. OSM text is printed only through `osm_snapshot.show()`.
+
+Districts are the 12 pinned boundaries (`fetch_streets.DISTRICT_SLUGS`): slug → names, OSM's
+unless the overrides correct them. One without a name in hy, ru and en, or two of one name, stop
+the build. Streets name their districts by slug.
 
 An entry is one normalised Armenian name: every road, block or station that carries it.
 - Roads: ways of `ROAD_CLASSES`; a name found only on other ways (footway, steps,
@@ -28,12 +32,14 @@ An entry is one normalised Armenian name: every road, block or station that carr
   updates by it); a new one gets its English name's, else `to_latin()` of the Armenian one; the
   overrides file wins. Two entries with one slug stop the build.
 
-`data/street_overrides.json`: `{"about": …, "streets": {"<Armenian name>": {…}}}`. The name
-(with its type word) is shown as written there. Fields: `why` (required), `name_ru`, `name_en`
-(null: none), `slug`, `merge` (names in the snapshot that mean this entry: their elements join
-it, the spellings become aliases), `aliases`, `districts` (OSM relation ids, added), `drop`
-(true: no entry). A name the snapshot does not have makes a new entry if it has `districts`;
-naming an address-only value accepts it. An override that matches nothing is listed.
+`data/street_overrides.json`: `{"about": …, "districts": {"<slug>": {…}}, "streets":
+{"<Armenian name>": {…}}}`. A district has `why` (required) and any of `name_hy`, `name_ru`,
+`name_en`; `districts` may be missing. A street's name (with its type word) is shown as written
+there. Fields: `why` (required), `name_ru`, `name_en` (null: none), `slug`, `merge` (names in
+the snapshot that mean this entry: their elements join it, the spellings become aliases),
+`aliases`, `districts` (slugs, added), `drop` (true: no entry). A name the snapshot does not
+have makes a new entry if it has `districts`; naming an address-only value accepts it. An
+override that matches nothing is listed.
 
 Usage: uv run python scripts/build_streets.py [--dry-run] [--limit N]
        [--snapshot PATH] [--overrides PATH] [--out PATH]
@@ -44,13 +50,13 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from itertools import zip_longest
 from pathlib import Path
 from typing import Any, Final, NamedTuple
 
-from fetch_streets import DEFAULT_OUT, DISTRICTS, ROOT
+from fetch_streets import DEFAULT_OUT, DISTRICT_SLUGS, ROOT
 from osm_snapshot import (
     DIFF_LIMIT,
     REVIEW_LIMIT,
@@ -94,17 +100,24 @@ ROAD_CLASSES: Final = frozenset(
     }
 )
 HY, RU, EN = Language.HY, Language.RU, Language.EN
+DISTRICT_OF: Final = {slug: relation for relation, slug in DISTRICT_SLUGS.items()}
 # The type word of a block or station whose name has none.
 _TYPED: Final = {
     StreetType.BLOCK: {HY: "{} թաղամաս", RU: "квартал {}", EN: "{} block"},
     StreetType.STATION: {HY: "{} մետրոյի կայարան", RU: "станция метро {}", EN: "{} metro station"},
 }
+# Beside a district's name they still mean the district, as «թաղամաս» does («Կենտրոն վարչական
+# շրջան»); in `street_key()` form.
+_DISTRICT_WORDS: Final = frozenset(
+    {"վարչական", "շրջան", "համայնք", "административный", "район", "община", "community"}
+)
 _NUMBER: Final = re.compile("[0-9]+")
 _SEVERAL: Final = re.compile("[,;]")  # an address value of several names, or a whole address
 
 HEAD: Final = {
-    "about": "Streets, blocks and metro stations of Yerevan. Built by scripts/build_streets.py "
-    "from OpenStreetMap and data/street_overrides.json: never edit by hand.",
+    "about": "Districts, streets, blocks and metro stations of Yerevan. Built by "
+    "scripts/build_streets.py from OpenStreetMap and data/street_overrides.json: never edit by "
+    "hand.",
     "source": "OpenStreetMap",
     "attribution": "© OpenStreetMap contributors",
     "attribution_url": "https://www.openstreetmap.org/copyright",
@@ -147,6 +160,7 @@ BUILD_REASONS: Final = (
 Norm = str
 Entry = dict[str, Any]
 Votes = dict[Language, Counter[str]]
+DistrictNames = Mapping[int, Mapping[Language, str]]  # relation id → names set by hand
 
 
 class BuildError(ValueError):
@@ -161,11 +175,17 @@ class Override:
     slug: str | None = None
     merge: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
-    districts: frozenset[int] = frozenset()
+    districts: frozenset[int] = frozenset()  # relation ids
     drop: bool = False
 
 
+class Overrides(NamedTuple):
+    streets: tuple[Override, ...]
+    districts: DistrictNames
+
+
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
+_DISTRICT_FIELDS: Final = {"name_hy": HY, **_NAME_FIELDS}
 _FIELDS: Final = frozenset(
     {"why", "slug", "merge", "aliases", "districts", "drop"} | _NAME_FIELDS.keys()
 )
@@ -209,45 +229,70 @@ def _name_list(value: object, where: str) -> tuple[str, ...]:
     return names
 
 
-def _override(name: str, raw: object) -> Override:
-    where = f"override {show(name)}"
+def _fields(raw: object, known: Set[str], where: str) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise BuildError(f"{where}: not an object")
-    if unknown := sorted(raw.keys() - _FIELDS):
+    if unknown := sorted(raw.keys() - known):
         raise BuildError(f"{where}: unknown field {show(unknown[0])}")
     if not (isinstance(raw.get("why"), str) and raw["why"].strip()):
         raise BuildError(f"{where}: why is missing")
+    return raw
+
+
+def _name_in(value: object, language: Language, where: str) -> str:
+    name = _name(value, where)
+    if language_of(name) is not language:
+        raise BuildError(f"{where}: not in the script of its language")
+    return name
+
+
+def _district(slug: str) -> int:
+    if slug not in DISTRICT_OF:
+        raise BuildError(f"district override {show(slug)}: not the slug of a pinned district")
+    return DISTRICT_OF[slug]
+
+
+def _district_names(slug: str, raw: object) -> dict[Language, str]:
+    where = f"district override {show(slug)}"
+    fields = _fields(raw, {"why", *_DISTRICT_FIELDS}, where)
+    return {
+        language: _name_in(fields[key], language, f"{where}, {key}")
+        for key, language in _DISTRICT_FIELDS.items()
+        if key in fields
+    }
+
+
+def _override(name: str, value: object) -> Override:
+    where = f"override {show(name)}"
+    raw = _fields(value, _FIELDS, where)
     if language_of(_name(name, where)) is not HY:
         raise BuildError(f"{where}: the name is not Armenian")
     slug = raw.get("slug")
     if slug is not None and not _is_slug(slug):
         raise BuildError(f"{where}: slug is not lower-case Latin words joined by hyphens")
     districts = raw.get("districts", [])
-    if not (isinstance(districts, list) and all(d in DISTRICTS for d in map(_whole, districts))):
-        raise BuildError(f"{where}: districts are not pinned relation ids")
+    if not (
+        isinstance(districts, list)
+        and all(isinstance(slug, str) and slug in DISTRICT_OF for slug in districts)
+    ):
+        raise BuildError(f"{where}: districts are not slugs of pinned districts")
     drop = raw.get("drop", False)
     if not isinstance(drop, bool):
         raise BuildError(f"{where}: drop is not true or false")
     names: dict[Language, str | None] = {}
     for key, language in _NAME_FIELDS.items():
         if key in raw:
-            value = None if raw[key] is None else _name(raw[key], f"{where}, {key}")
-            if value is not None and language_of(value) is not language:
-                raise BuildError(f"{where}, {key}: not in the script of its language")
-            names[language] = value
+            blank = raw[key] is None
+            names[language] = None if blank else _name_in(raw[key], language, f"{where}, {key}")
     return Override(
         name=name,
         names=names,
         slug=slug,
         merge=_name_list(raw.get("merge", []), f"{where}, merge"),
         aliases=_name_list(raw.get("aliases", []), f"{where}, aliases"),
-        districts=frozenset(districts),
+        districts=frozenset(DISTRICT_OF[slug] for slug in districts),
         drop=drop,
     )
-
-
-def _whole(value: object) -> int:
-    return value if type(value) is int else 0
 
 
 def _is_slug(value: object) -> bool:
@@ -256,13 +301,18 @@ def _is_slug(value: object) -> bool:
     )
 
 
-def read_overrides(path: Path = OVERRIDES) -> tuple[Override, ...]:
+def read_overrides(path: Path = OVERRIDES) -> Overrides:
     raw = _read_json(path)
-    if not (isinstance(raw, dict) and raw.keys() == {"about", "streets"}):
-        raise BuildError(f"{path}: not an object of about and streets")
-    if not isinstance(raw["streets"], dict):
-        raise BuildError(f"{path}: streets are not an object")
-    return tuple(_override(name, fields) for name, fields in raw["streets"].items())
+    if not (isinstance(raw, dict) and raw.keys() - {"districts"} == {"about", "streets"}):
+        raise BuildError(f"{path}: not an object of about, districts and streets")
+    districts = raw.get("districts", {})
+    for key, part in (("districts", districts), ("streets", raw["streets"])):
+        if not isinstance(part, dict):
+            raise BuildError(f"{path}: {key} are not an object")
+    return Overrides(
+        tuple(_override(name, fields) for name, fields in raw["streets"].items()),
+        {_district(slug): _district_names(slug, fields) for slug, fields in districts.items()},
+    )
 
 
 # --- Building blocks --------------------------------------------------------------------------
@@ -447,6 +497,7 @@ class Note(NamedTuple):
 
 
 class Built(NamedTuple):
+    districts: dict[str, Entry]
     streets: dict[str, Entry]
     review: tuple[Review, ...]
     foreign: int  # address values that are not Armenian, dropped
@@ -454,9 +505,15 @@ class Built(NamedTuple):
 
 class Builder:
     def __init__(
-        self, snapshot: Snapshot, overrides: Iterable[Override], kept: Mapping[Norm, str]
+        self,
+        snapshot: Snapshot,
+        overrides: Iterable[Override],
+        kept: Mapping[Norm, str],
+        district_names: DistrictNames,
+        committed: Mapping[str, Entry],
     ) -> None:
         self.snapshot = snapshot
+        self.districts = _districts(snapshot, district_names)
         self.kept = kept
         self.groups: dict[Norm, Group] = {}
         self.addresses: dict[Norm, Address] = {}
@@ -467,11 +524,19 @@ class Builder:
         self.accepted = NameIndex()  # aliases
         self.by_hand = NameIndex()  # the overrides' aliases and merged spellings
         self.refused = NameIndex()  # old names left out
-        self.settlements = {  # the city and its districts: a district is a target of its own
+        # The city and its districts, each a target of its own: OSM's spellings, ours and the
+        # committed ones (a district renamed in OSM does not free its name).
+        self.settlements = {
             street_key(name).key
-            for tags in (snapshot.city, *(district.tags for district in snapshot.districts))
-            if (name := armenian_name(tags)) is not None
-        }
+            for names in (
+                *(
+                    _own_names(tags)
+                    for tags in (snapshot.city, *(d.tags for d in snapshot.districts))
+                ),
+                *(_names(entry) for entry in (*self.districts.values(), *committed.values())),
+            )
+            for name in names
+        } - {""}
         self.overrides: dict[Norm, Override] = {}
         self.target: dict[Norm, Norm] = {}  # merged spelling → entry
         self.merged: set[Norm] = set()  # merged spellings the snapshot has
@@ -502,7 +567,8 @@ class Builder:
 
     def is_settlement(self, name: str) -> bool:
         key = street_key(name)
-        return key.key in self.settlements and key.type in (None, StreetType.BLOCK)
+        words = " ".join(word for word in key.key.split() if word not in _DISTRICT_WORDS)
+        return words in self.settlements and key.type in (None, StreetType.BLOCK)
 
     def typed(
         self, name: str, kind: StreetType, language: Language, ref: str, key: str
@@ -576,7 +642,11 @@ class Builder:
                 continue
             if language_of(text) is not language:
                 self.note(WRONG_SCRIPT, ref, key=key, text=text)
-            elif (typed := self.typed(text, kind, language, ref, key)) is not None:
+            elif (typed := self.typed(text, kind, language, ref, key)) is None:
+                continue
+            elif norm not in self.overrides and self.is_settlement(typed):
+                self.note(SETTLEMENT, ref, key=key, text=text)
+            else:
                 votes[language][typed] += 1
         group.districts |= districts
         (group.elements if own else group.merged_elements)[ref] = kind
@@ -831,6 +901,7 @@ class Builder:
         ]
         streets = {slugs[norm]: _entry(group) for norm, group in self.groups.items()}
         return Built(
+            self.districts,
             dict(sorted(streets.items())),
             sort_review((*review, *self.snapshot.review)),
             self.foreign,
@@ -843,9 +914,41 @@ def _reference(note: Note, slugs: Mapping[Norm, str]) -> str:
     return " / ".join(filter(None, (note.ref, *(slugs[norm] for norm in note.entries), more)))
 
 
+def _own_names(tags: Mapping[str, str]) -> list[str]:
+    return [tags[key] for key in ("name", "name:hy", "name:ru", "name:en") if key in tags]
+
+
+def _names(entry: Entry) -> list[str]:
+    names = (entry.get(f"name_{language}") for language in Language)
+    return [name for name in names if isinstance(name, str)]  # a committed file may be odd
+
+
+def _districts(snapshot: Snapshot, by_hand: DistrictNames) -> dict[str, Entry]:
+    """The districts' names by slug: every page and alert shows them, so none may be missing."""
+    found: dict[str, Entry] = {}
+    # By key: «Նորք Մարաշ» is «Նորք-Մարաշ». The city's names are taken.
+    owners = {
+        (language, street_key(name).key): "of the city"
+        for name in _own_names(snapshot.city)
+        if (language := language_of(name)) is not None
+    }
+    for district in snapshot.districts:
+        slug, tags = DISTRICT_SLUGS[district.relation], district.tags
+        names = {HY: armenian_name(tags), RU: tags.get("name:ru"), EN: tags.get("name:en")}
+        names |= by_hand.get(district.relation, {})
+        for language, name in names.items():
+            key = street_key(name or "").key
+            if name is None or language_of(name) is not language or not key:
+                raise BuildError(f"district {slug} has no name in {language}: set one by hand")
+            if (other := owners.setdefault((language, key), slug)) != slug:
+                raise BuildError(f"districts {other} and {slug} have one name in {language}")
+        found[slug] = {f"name_{language}": names[language] for language in Language}
+    return dict(sorted(found.items()))
+
+
 def _entry(group: Group) -> Entry:
     entry: Entry = {f"name_{language}": group.names[language] for language in Language}
-    entry["districts"] = [str(relation) for relation in sorted(group.districts)]
+    entry["districts"] = sorted(DISTRICT_SLUGS[relation] for relation in group.districts)
     for language in Language:
         if names := sorted(a for a in group.aliases.values() if language_of(a) is language):
             entry[f"aliases_{language}"] = names
@@ -853,38 +956,49 @@ def _entry(group: Group) -> Entry:
 
 
 def build(
-    snapshot: Snapshot, overrides: Iterable[Override] = (), kept: Mapping[Norm, str] | None = None
+    snapshot: Snapshot,
+    overrides: Iterable[Override] = (),
+    kept: Mapping[Norm, str] | None = None,
+    district_names: DistrictNames | None = None,
+    committed: Mapping[str, Entry] | None = None,
 ) -> Built:
-    """The directory's entries by slug and the review list (see the module docstring). `kept`
-    maps an Armenian name's norm to the slug the committed file gives it."""
-    return Builder(snapshot, overrides, kept or {}).build()
+    """The directory's districts and entries by slug and the review list (see the module
+    docstring). `kept` maps an Armenian name's norm to the slug the committed file gives it,
+    `committed` holds that file's districts."""
+    return Builder(snapshot, overrides, kept or {}, district_names or {}, committed or {}).build()
 
 
 # --- Files ------------------------------------------------------------------------------------
-def dump(streets: Mapping[str, Entry], timestamp: str) -> str:
+def dump(districts: Mapping[str, Entry], streets: Mapping[str, Entry], timestamp: str) -> str:
     """The directory file: one entry per line, so a git diff shows entries."""
     head = json.dumps({**HEAD, "osm_timestamp": timestamp}, ensure_ascii=False, indent=2)
-    lines = ",\n".join(
-        f"    {json.dumps(slug)}: {json.dumps(entry, ensure_ascii=False)}"
-        for slug, entry in streets.items()
-    )
-    return f'{head.removesuffix("\n}")},\n  "streets": {{\n{lines}\n  }}\n}}\n'
+    parts = [head.removesuffix("\n}")]
+    for key, entries in (("districts", districts), ("streets", streets)):
+        lines = ",\n".join(
+            f"    {json.dumps(slug)}: {json.dumps(entry, ensure_ascii=False)}"
+            for slug, entry in entries.items()
+        )
+        parts.append(f'  "{key}": {{\n{lines}\n  }}')
+    return ",\n".join(parts) + "\n}\n"
 
 
-def read_streets(path: Path) -> dict[str, Any]:
-    """The entries of the committed file; none when there is no file yet."""
+def read_directory(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The districts and the streets of the committed file; none when there is no file yet."""
     if not path.exists():
-        return {}
+        return {}, {}
     raw = _read_json(path)
-    streets = raw.get("streets") if isinstance(raw, dict) else None
-    if not isinstance(streets, dict):
-        raise BuildError(f"{path}: streets are not an object")
-    for slug, entry in streets.items():
-        if not (
-            _is_slug(slug) and isinstance(entry, dict) and isinstance(entry.get("name_hy"), str)
-        ):
-            raise BuildError(f"{path}: {show(slug)} is not an entry under its slug")
-    return streets
+    if not isinstance(raw, dict):
+        raise BuildError(f"{path}: not an object")
+    districts, streets = raw.get("districts", {}), raw.get("streets")
+    for key, entries in (("districts", districts), ("streets", streets)):
+        if not isinstance(entries, dict):
+            raise BuildError(f"{path}: {key} are not an object")
+        for slug, entry in entries.items():
+            if not (
+                _is_slug(slug) and isinstance(entry, dict) and isinstance(entry.get("name_hy"), str)
+            ):
+                raise BuildError(f"{path}: {show(slug)} is not an entry under its slug")
+    return districts, streets
 
 
 def kept_slugs(streets: Mapping[str, Entry]) -> dict[Norm, str]:
@@ -898,7 +1012,8 @@ def summary(built: Built) -> str:
     aliases = sum(len(entry.get(f"aliases_{lang}", ())) for entry in entries for lang in Language)
     missing = {lang: sum(entry[f"name_{lang}"] is None for entry in entries) for lang in (RU, EN)}
     return (
-        f"{len(entries)} entries ({len(entries) - blocks - stations} streets, {blocks} blocks, "
+        f"{len(built.districts)} districts, {len(entries)} entries "
+        f"({len(entries) - blocks - stations} streets, {blocks} blocks, "
         f"{stations} stations), {aliases} aliases; without a Russian name {missing[RU]}, without "
         f"an English one {missing[EN]}; {built.foreign} address values not Armenian, dropped"
     )
@@ -919,9 +1034,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         snapshot = load(args.snapshot)
-        committed = read_streets(args.out)
-        built = build(snapshot, read_overrides(args.overrides), kept_slugs(committed))
-        changes = diff_summary(committed, built.streets, limit=DIFF_LIMIT if args.limit > 0 else 0)
+        districts, streets = read_directory(args.out)
+        overrides = read_overrides(args.overrides)
+        built = build(
+            snapshot, overrides.streets, kept_slugs(streets), overrides.districts, districts
+        )
+        limit = DIFF_LIMIT if args.limit > 0 else 0
+        changes = [
+            *diff_summary(districts, built.districts, limit=limit, what="districts"),
+            *diff_summary(streets, built.streets, limit=limit),
+        ]
     except (SnapshotError, BuildError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -929,7 +1051,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("\n".join((*review_lines(built.review, args.limit), *changes)))
     if not args.dry_run:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        text = dump(built.streets, snapshot.timestamp_osm_base)
+        text = dump(built.districts, built.streets, snapshot.timestamp_osm_base)
         args.out.write_text(text, encoding="utf-8", newline="\n")
         print(f"written: {args.out}")
     return 0

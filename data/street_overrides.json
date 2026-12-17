@@ -1,5 +1,11 @@
 {
-  "about": "Hand-made corrections to OpenStreetMap for scripts/build_streets.py; they win over OSM. A key is the entry's Armenian name with its type word, shown as written here. Fields and rules: the script's docstring. Every entry says why.",
+  "about": "Hand-made corrections to OpenStreetMap for scripts/build_streets.py; they win over OSM. A district's key is its slug, a street's its Armenian name with its type word, shown as written here. Fields and rules: the script's docstring. Every entry says why.",
+  "districts": {
+    "ajapnyak": {"name_ru": "Аджапняк", "why": "OSM: «Ачапняк»; Armenian «ջ» is «дж», as in the streets named after it."},
+    "kanaker-zeytun": {"name_en": "Kanaker-Zeytun", "why": "OSM: «Qanaqer-Zeytun»; spelt as on yerevan.am."},
+    "nor-nork": {"name_en": "Nor Nork", "why": "OSM: «Nor Norq»; spelt as on yerevan.am and as OSM's own names of its blocks."},
+    "nork-marash": {"name_hy": "Նորք-Մարաշ", "name_ru": "Норк-Мараш", "name_en": "Nork-Marash", "why": "OSM: «Norq Marash» without the hyphen that the other double names have; spelt as on yerevan.am."}
+  },
   "streets": {
     "Ալմա-Աթայի փողոց": {"merge": ["Ալմա-Աթաի փողոց"], "why": "Typo: the genitive of Ալմա-Աթա takes «յ»."},
     "Արամ Չոլագյան փողոց": {"merge": ["Արամ Չօլագյան փողոց"], "why": "One way carries both spellings; reformed spelling has «ո» inside a word."},
@@ -35,7 +41,7 @@
     "Միքայել Չայլախյան փողոց": {"merge": ["Այգեստան 9 փողոց"], "why": "Renamed: old_name on all 5 ways; the 2 ways 83 m away that kept it have no addresses (the street has 81)."},
     "Սուրեն Սաֆարյան փողոց": {"merge": ["Նորքի 10-րդ փողոց"], "why": "Renamed: old_name; 2 ways of Nork and 15 addresses kept the number, as the other Nork streets did in ENA's log."},
     "Օհան Դուրյան փողոց": {"merge": ["Նորքի 5-րդ փողոց"], "why": "Renamed: old_name on all 5 ways; 1 way 153 m away and all 82 addresses kept it."},
-    "Բագրևանդի 51-րդ փողոց": {"districts": [13404250], "name_ru": "51-я улица Багреванда", "name_en": "Bagrevand 51st street", "why": "OSM way 733382262 has only the English name; as the 50th street's."},
+    "Բագրևանդի 51-րդ փողոց": {"districts": ["avan"], "name_ru": "51-я улица Багреванда", "name_en": "Bagrevand 51st street", "why": "OSM way 733382262 has only the English name; as the 50th street's."},
 
     "1-ին մաս թաղամաս": {"drop": true, "why": "«Part 1» of a housing estate: names no block, and no address uses it."},
     "3-րդ մաս թաղամաս": {"drop": true, "why": "«Part 3» of a housing estate: names no block, and no address uses it."},

@@ -1,6 +1,7 @@
 """Street directory build (LUY-124, D-037, D-042): each rule on small snapshots, the overrides
 file, slugs, the command, and the committed directory itself."""
 
+import dataclasses
 import importlib.util
 import json
 import random
@@ -38,9 +39,14 @@ osm = load_script("osm_snapshot")
 streets = load_script("build_streets")
 
 IDS = sorted(fetch_streets.DISTRICTS)
-HOME, NEXT_DOOR, FAR = IDS[:3]
+AVAN, EREBUNI, KENTRON = "avan", "erebuni", "kentron"  # the slugs of the next three
+NEXT_DOOR, FAR, HOME = (streets.DISTRICT_OF[slug] for slug in (AVAN, EREBUNI, KENTRON))
 STAMP = "2026-12-16T15:48:08Z"
-DISTRICT_NAMES = {HOME: "Կենտրոն", NEXT_DOOR: "Ավան", FAR: "Էրեբունի"}
+DISTRICT_TAGS = {
+    HOME: {"name": "Կենտրոն", "name:ru": "Кентрон", "name:en": "Kentron"},
+    NEXT_DOOR: {"name": "Ավան", "name:ru": "Аван", "name:en": "Avan"},
+    FAR: {"name": "Էրեբունի", "name:ru": "Эребуни", "name:en": "Erebuni"},
+}
 
 
 def element(
@@ -82,7 +88,7 @@ def snapshot(*items: Any, **others: list[Any]) -> Any:
         osm.District(
             relation,
             STAMP,
-            {"name": DISTRICT_NAMES[relation]},
+            DISTRICT_TAGS[relation],
             tuple(i for i in found if isinstance(i, osm.Element)),
             tuple(i for i in found if isinstance(i, osm.AddressName)),
         )
@@ -144,7 +150,7 @@ def test_a_footway_of_a_mapped_street_is_neither_listed_nor_gives_it_a_district(
         way(1, "Արամի փողոց"),
         next_door=[way(2, "Արամի փողոց", "footway", name_en="Wrong street")],
     )
-    assert entry(built, "Արամի փողոց")["districts"] == [str(HOME)]
+    assert entry(built, "Արամի փողոց")["districts"] == [KENTRON]
     assert entry(built, "Արամի փողոց")["name_en"] is None
     assert built.review == ()
 
@@ -202,7 +208,7 @@ def test_russian_and_english_names_are_the_majority_over_the_segments() -> None:
         "name_hy": "Թերյան փողոց",
         "name_ru": "улица Теряна",
         "name_en": "Teryan street",  # with «Teryan Street»: 3 of 5
-        "districts": [str(HOME)],
+        "districts": [KENTRON],
     }
 
 
@@ -311,7 +317,7 @@ def test_a_lane_named_after_its_street_is_its_own_entry() -> None:
         "name_hy": "Սուվորովի նրբանցք",
         "name_ru": None,
         "name_en": None,
-        "districts": [str(HOME)],
+        "districts": [KENTRON],
     }
     assert reviewed(built, streets.ADDRESS_OTHER_TYPE) == [
         ("13 addresses / suvorovi-nrbantsk / suvorov-street", "Սուվորովի նրբանցք")
@@ -349,13 +355,13 @@ def test_the_commonest_spelling_of_an_address_only_street_names_it() -> None:
 def test_a_shorter_name_in_another_district_is_another_street() -> None:
     """«Քոչինյան փողոց» in Nor Nork is not «Անտոն Քոչինյանի փողոց» in Kentron."""
     built = build(*MAPPED, far=[street_address("Սաֆարյանի փողոց", 4)])
-    assert entry(built, "Սաֆարյանի փողոց")["districts"] == [str(FAR)]
+    assert entry(built, "Սաֆարյանի փողոց")["districts"] == [EREBUNI]
 
 
 def test_addresses_are_summed_over_the_districts() -> None:
     few = street_address("Լենինգրադյան փողոց", 2)
     built = build(few, next_door=[street_address("Լենինգրադյան փողոց", 1)])
-    assert entry(built, "Լենինգրադյան փողոց")["districts"] == [str(HOME), str(NEXT_DOOR)]
+    assert entry(built, "Լենինգրադյան փողոց")["districts"] == [AVAN, KENTRON]
 
 
 def test_an_address_only_name_equal_to_two_entries_is_listed() -> None:
@@ -379,7 +385,7 @@ def test_an_address_only_name_that_is_an_accepted_old_name_makes_no_entry() -> N
     assert names(built) == ["Քըրք Քըրքորյանի փողոց"]
     found = entry(built, "Քըրք Քըրքորյանի փողոց")
     assert found["aliases_hy"] == ["Լենինգրադյան փողոց"]
-    assert found["districts"] == [str(HOME), str(NEXT_DOOR)]
+    assert found["districts"] == [AVAN, KENTRON]
 
 
 def test_an_address_only_name_that_is_an_old_name_left_out_is_listed() -> None:
@@ -403,9 +409,118 @@ def test_an_address_only_name_that_is_an_old_name_left_out_is_listed() -> None:
 def test_a_street_lists_every_district_of_its_ways_and_of_three_addresses() -> None:
     crossing = way(1, "Արամի փողոց")
     built = build(crossing, next_door=[crossing], far=[street_address("Արամի փողոց", 2)])
-    assert entry(built, "Արամի փողոց")["districts"] == [str(HOME), str(NEXT_DOOR)]
+    assert entry(built, "Արամի փողոց")["districts"] == [AVAN, KENTRON]
     built = build(crossing, far=[street_address("Արամի փողոց", 3)])
-    assert entry(built, "Արամի փողոց")["districts"] == [str(HOME), str(FAR)]
+    assert entry(built, "Արամի փողոց")["districts"] == [EREBUNI, KENTRON]
+
+
+def test_the_districts_come_by_slug_with_their_names() -> None:
+    built = build(way(1, "Արամի փողոց"))
+    assert built.districts == {
+        AVAN: {"name_hy": "Ավան", "name_ru": "Аван", "name_en": "Avan"},
+        EREBUNI: {"name_hy": "Էրեբունի", "name_ru": "Эребуни", "name_en": "Erebuni"},
+        KENTRON: {"name_hy": "Կենտրոն", "name_ru": "Кентрон", "name_en": "Kentron"},
+    }
+    assert list(built.districts) == [AVAN, EREBUNI, KENTRON]
+
+
+def with_district(tags: dict[str, str], by_hand: Any = None) -> Any:
+    """A build whose district HOME has these tags."""
+    snap = snapshot(way(1, "Արամի փողոց"))
+    changed = tuple(
+        dataclasses.replace(d, tags=tags) if d.relation == HOME else d for d in snap.districts
+    )
+    return streets.build(dataclasses.replace(snap, districts=changed), district_names=by_hand)
+
+
+def test_a_district_name_set_by_hand_wins_over_osm() -> None:
+    names_by_hand = {HOME: {streets.HY: "Նորք-Մարաշ", streets.EN: "Nork-Marash"}}
+    tags = {"name": "Նորք Մարաշ", "name:ru": "Норк Мараш", "name:en": "Norq Marash"}
+    assert with_district(tags, names_by_hand).districts[KENTRON] == {
+        "name_hy": "Նորք-Մարաշ",
+        "name_ru": "Норк Мараш",
+        "name_en": "Nork-Marash",
+    }
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"name": "Kentron"}, "district kentron has no name in hy"),
+        ({"name:ru": None}, "district kentron has no name in ru"),
+        ({"name:en": "Кентрон"}, "district kentron has no name in en"),
+        ({"name:ru": "К. Н."}, "district kentron has no name in ru"),  # initials only: no key
+        ({"name": "Երևան"}, "districts of the city and kentron have one name in hy"),
+        ({"name:en": "AVAN"}, "districts (avan|kentron) and (avan|kentron) have one name in en"),
+    ],
+)
+def test_a_district_without_a_name_of_its_own_stops_the_build(
+    change: dict[str, str | None], message: str
+) -> None:
+    tags = {**DISTRICT_TAGS[HOME], **change}
+    with pytest.raises(streets.BuildError, match=message):
+        with_district({key: name for key, name in tags.items() if name})
+
+
+def test_two_districts_whose_names_differ_by_a_hyphen_stop_the_build() -> None:
+    """Regression (the reviewer agent): district names are compared by `street_key()`."""
+    names_by_hand = {
+        HOME: {streets.HY: "Նորք-Մարաշ"},
+        NEXT_DOOR: {streets.HY: "Նորք Մարաշ"},
+    }
+    with pytest.raises(streets.BuildError, match="have one name in hy"):
+        with_district(DISTRICT_TAGS[HOME], names_by_hand)
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        {"old_name_en": "Nor Norq"},  # OSM's spelling, corrected by hand
+        {"old_name_en": "Nor Nork"},  # ours
+        {"old_name_ru": "Нор-Норк"},
+        {"old_name": "Nor Norq block"},
+        {"old_name_en": "Yerevan"},
+        {"old_name_ru": "Ереван"},
+        {"old_name": "Էրեբունի վարչական շրջան"},
+        {"old_name": "Էրեբունու համայնք", "old_name_ru": "Эребуни район"},
+        {"old_name": "Հին Նորք"},  # committed before OSM renamed the district
+    ],
+)
+def test_no_spelling_of_a_district_or_the_city_is_an_old_name(old: dict[str, str]) -> None:
+    """Regression (the reviewer agent): where a name was corrected, OSM's own was free to take,
+    and so were the city's Russian and English names."""
+    city = {"name": "Երևան", "name:ru": "Ереван", "name:en": "Yerevan"}
+    tags = {"name": "Նոր Նորք", "name:ru": "Нор Норк", "name:en": "Nor Norq"}
+    snap = snapshot(way(1, "Նոր փողոց", name_en="New street", **old))
+    districts = tuple(
+        dataclasses.replace(d, tags=tags) if d.relation == HOME else d for d in snap.districts
+    )
+    built = streets.build(
+        dataclasses.replace(snap, city=city, districts=districts),
+        district_names={HOME: {streets.EN: "Nor Nork"}},
+        committed={KENTRON: {"name_hy": "Հին Նորք", "name_ru": None, "name_en": 5}},
+    )
+    assert not any(key.startswith("aliases") for key in entry(built, "Նոր փողոց"))
+    assert len(reviewed(built, streets.SETTLEMENT)) == 1
+
+
+def test_a_street_does_not_take_a_districts_name_in_russian_or_english() -> None:
+    """Regression (the security-auditor agent): it took the slug too, for good."""
+    built = build(
+        way(1, "Փորձնական փողոց", name_ru="Аван район", name_en="Kentron"),
+        way(2, "Ավան փողոց", name_ru="улица Аван", name_en="Avan street"),
+    )
+    assert list(built.streets) == ["avan-street", "pordznakan-poghots"]
+    assert built.streets["pordznakan-poghots"]["name_ru"] is None
+    assert built.streets["avan-street"]["name_ru"] == "улица Аван"
+    assert [text for _, text in reviewed(built, streets.SETTLEMENT)] == ["Аван район", "Kentron"]
+
+
+def test_a_districts_name_in_any_language_is_no_old_name_of_a_street() -> None:
+    """Only the Armenian names were checked: an English `old_name` took a whole district."""
+    built = build(way(1, "Նոր փողոց", name_en="New street", old_name_en="Avan", old_name_ru="Аван"))
+    assert not entry(built, "Նոր փողոց").keys() & {"aliases_ru", "aliases_en"}
+    assert len(reviewed(built, streets.SETTLEMENT)) == 2
 
 
 # --- Blocks and stations -------------------------------------------------------------------------
@@ -419,13 +534,13 @@ def test_blocks_and_stations_get_a_type_word_in_every_language() -> None:
             "name_hy": "Չարբախ թաղամաս",
             "name_ru": "квартал Чарбах",
             "name_en": "Charbakh block",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
         },
         "charbakh-metro-station": {
             "name_hy": "Չարբախ մետրոյի կայարան",
             "name_ru": "станция метро Чарбах",
             "name_en": "Charbakh metro station",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
         },
     }
     assert built.review == ()
@@ -725,7 +840,7 @@ def test_an_override_merges_variants() -> None:
             "name_hy": "Շովրոյան փողոց",
             "name_ru": "улица Шовроян",
             "name_en": "Shovroyan street",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
             "aliases_hy": ["Շովրոյանի փողոց"],
         }
     }
@@ -800,7 +915,7 @@ def test_overrides_win_over_osm() -> None:
                 name_en="Melkumov street",
                 slug="melkumov",
                 aliases=["Հին փողոց", "улица Старая"],
-                districts=[FAR],
+                districts=[EREBUNI],
             )
         ],
     )
@@ -809,7 +924,7 @@ def test_overrides_win_over_osm() -> None:
             "name_hy": "Մելքումովի փողոց",
             "name_ru": None,
             "name_en": "Melkumov street",
-            "districts": [str(HOME), str(FAR)],
+            "districts": [EREBUNI, KENTRON],
             "aliases_hy": ["Հին փողոց"],
             "aliases_ru": ["улица Старая"],
         }
@@ -825,7 +940,7 @@ def test_an_override_can_rename_drop_and_add() -> None:
         overrides=[
             override("Ռազմիկի փողոց", merge=["Ռազմիկի փ."], name_ru="улица Размика"),
             override("1-ին մաս թաղամաս", drop=True),
-            override("Գործկոմի փողոց", districts=[HOME], name_en="Gortskom street"),
+            override("Գործկոմի փողոց", districts=[KENTRON], name_en="Gortskom street"),
         ],
     )
     assert built.streets == {
@@ -833,13 +948,13 @@ def test_an_override_can_rename_drop_and_add() -> None:
             "name_hy": "Գործկոմի փողոց",
             "name_ru": None,
             "name_en": "Gortskom street",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
         },
         "razmik-street": {  # the merged way's own names: the entry has no other
             "name_hy": "Ռազմիկի փողոց",
             "name_ru": "улица Размика",
             "name_en": "Razmik street",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
             "aliases_hy": ["Ռազմիկի փ."],
         },
     }
@@ -848,7 +963,7 @@ def test_an_override_can_rename_drop_and_add() -> None:
 
 def test_naming_an_address_only_value_accepts_it() -> None:
     built = build(street_address("Պարոնյան փողոց", 1), overrides=[override("Պարոնյան փողոց")])
-    assert entry(built, "Պարոնյան փողոց")["districts"] == [str(HOME)]
+    assert entry(built, "Պարոնյան փողոց")["districts"] == [KENTRON]
     assert built.review == ()
 
 
@@ -917,9 +1032,13 @@ def test_overrides_that_contradict_each_other_stop_the_build(
     ("text", "message"),
     [
         ("{", "is not JSON"),
-        ("[]", "not an object of about and streets"),
+        ("[]", "not an object of about, districts and streets"),
         ('{"about": "", "streets": []}', "streets are not an object"),
-        ('{"about": "", "streets": {}, "more": 1}', "not an object of about and streets"),
+        ('{"about": "", "districts": [], "streets": {}}', "districts are not an object"),
+        (
+            '{"about": "", "streets": {}, "more": 1}',
+            "not an object of about, districts and streets",
+        ),
         ('{"about": "", "streets": {"Ա": {"why": "x"}, "Ա": {"why": "y"}}}', '"Ա" is there twice'),
     ],
 )
@@ -950,8 +1069,9 @@ def test_a_malformed_overrides_file_is_refused(tmp_path: Path, text: str, messag
         ("Ա", {"why": "x", "name_ru": 5}, "name_ru: not a clean name"),
         ("Ա", {"why": "x", "merge": "Բ"}, "merge: not a list"),
         ("Ա", {"why": "x", "aliases": [""]}, "aliases: not a clean name"),
-        ("Ա", {"why": "x", "districts": [1]}, "districts are not pinned"),
-        ("Ա", {"why": "x", "districts": [[]]}, "districts are not pinned"),
+        ("Ա", {"why": "x", "districts": [13404218]}, "districts are not slugs of"),
+        ("Ա", {"why": "x", "districts": [[]]}, "districts are not slugs of"),
+        ("Ա", {"why": "x", "districts": ["centre"]}, "districts are not slugs of"),
         ("Ա", {"why": "x", "drop": "no"}, "drop is not true or false"),
     ],
 )
@@ -960,6 +1080,27 @@ def test_a_malformed_override_is_refused(
 ) -> None:
     path = tmp_path / "overrides.json"
     path.write_text(json.dumps({"about": "", "streets": {name: fields}}), encoding="utf-8")
+    with pytest.raises(streets.BuildError, match=message):
+        streets.read_overrides(path)
+
+
+@pytest.mark.parametrize(
+    ("slug", "fields", "message"),
+    [
+        ("centre", {"why": "x"}, 'district override "centre": not the slug of a pinned'),
+        ("kentron", [], 'district override "kentron": not an object'),
+        ("kentron", {"name_en": "Centre"}, "why is missing"),
+        ("kentron", {"why": "x", "slug": "centre"}, 'unknown field "slug"'),
+        ("kentron", {"why": "x", "name_hy": "Kentron"}, "name_hy: not in the script"),
+        ("kentron", {"why": "x", "name_ru": None}, "name_ru: not a clean name"),
+    ],
+)
+def test_a_malformed_district_override_is_refused(
+    tmp_path: Path, slug: str, fields: object, message: str
+) -> None:
+    path = tmp_path / "overrides.json"
+    text = json.dumps({"about": "", "districts": {slug: fields}, "streets": {}})
+    path.write_text(text, encoding="utf-8")
     with pytest.raises(streets.BuildError, match=message):
         streets.read_overrides(path)
 
@@ -1033,7 +1174,7 @@ def test_the_review_list_puts_the_loaders_items_last() -> None:
 
 # --- The command ---------------------------------------------------------------------------------
 def raw_snapshot(*elements: dict[str, Any]) -> dict[str, Any]:
-    """A snapshot as `fetch_streets.py` writes it, all elements in the first district."""
+    """A snapshot as `fetch_streets.py` writes it, all elements in district HOME."""
     return {
         "city": {
             "relation": fetch_streets.CITY_RELATION,
@@ -1043,9 +1184,13 @@ def raw_snapshot(*elements: dict[str, Any]) -> dict[str, Any]:
         "districts": [
             {
                 "relation": relation,
-                "tags": {"name": f"Շրջան {i}"},
+                "tags": {
+                    "name": f"Շրջան {i}",
+                    "name:ru": f"Район {i}",
+                    "name:en": f"District {i}",
+                },
                 "timestamp_osm_base": STAMP,
-                "elements": list(elements) if i == 0 else [],
+                "elements": list(elements) if relation == HOME else [],
             }
             for i, relation in enumerate(IDS)
         ],
@@ -1084,13 +1229,16 @@ def test_the_command_writes_the_directory_and_prints_review_and_diff(
     hostile = raw_way(2, name="Evil \x1b[2J")
     assert command(aram, hostile) == 0
     printed = capsys.readouterr().out
-    assert printed.splitlines() == [
-        f"OSM data of {STAMP}: 1 entries (1 streets, 0 blocks, 0 stations), 0 aliases; without a"
-        " Russian name 0, without an English one 0; 0 address values not Armenian, dropped",
+    lines = [line for line in printed.splitlines() if '"District ' not in line]
+    assert lines == [
+        f"OSM data of {STAMP}: 12 districts, 1 entries (1 streets, 0 blocks, 0 stations), 0"
+        " aliases; without a Russian name 0, without an English one 0; 0 address"
+        " values not Armenian, dropped",
         f"review list: 1 items (1 {osm.ODD})",
         f'  way 2: name: {osm.ODD}: "Evil \\x1b[2J"',
+        "districts: 0 → 12 entries; 12 added, 0 removed, 0 changed",
         "directory: 0 → 1 entries; 1 added, 0 removed, 0 changed",
-        f'+ aram-street: districts=["{HOME}"], name_en="Aram street", name_hy="Արամի փողոց",'
+        '+ aram-street: districts=["kentron"], name_en="Aram street", name_hy="Արամի փողոց",'
         ' name_ru="улица Арама"',
         f"written: {out}",
     ]
@@ -1104,7 +1252,7 @@ def test_the_command_writes_the_directory_and_prints_review_and_diff(
             "name_hy": "Արամի փողոց",
             "name_ru": "улица Арама",
             "name_en": "Aram street",
-            "districts": [str(HOME)],
+            "districts": [KENTRON],
         }
     }
     assert command(aram) == 0
@@ -1121,6 +1269,24 @@ def test_a_rebuild_keeps_the_committed_slugs_and_shows_the_change(
     assert '~ aram-street: name_en: "Aram street" → "Pwned street"' in capsys.readouterr().out
 
 
+def test_the_command_writes_the_districts_and_shows_a_renamed_one(
+    command: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    by_hand = {"kentron": {"why": "a test", "name_en": "Kentron"}}
+    overrides = {"about": "", "districts": by_hand, "streets": {}}
+    assert command(raw_way(1, name="Արամի փողոց")) == 0
+    assert "districts: 0 → 12 entries; 12 added" in capsys.readouterr().out
+    (tmp_path / "overrides.json").write_text(json.dumps(overrides), encoding="utf-8")
+    assert command(raw_way(1, name="Արամի փողոց")) == 0
+    number = IDS.index(HOME)
+    printed = capsys.readouterr().out
+    assert "districts: 12 → 12 entries; 0 added, 0 removed, 1 changed" in printed
+    assert f'~ kentron: name_en: "District {number}" → "Kentron"' in printed
+    written = json.loads((tmp_path / "sub" / "out.json").read_text(encoding="utf-8"))
+    assert len(written["districts"]) == 12
+    assert written["districts"]["kentron"]["name_en"] == "Kentron"
+
+
 def test_a_dry_run_writes_nothing(
     command: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1134,7 +1300,10 @@ def test_a_dry_run_writes_nothing(
     [
         ("snapshot.json", None, "error: cannot read"),
         ("overrides.json", "{", "is not JSON"),
-        ("sub/out.json", "[]", "streets are not an object"),
+        ("sub/out.json", "[]", "not an object"),
+        ("sub/out.json", "{}", "streets are not an object"),
+        ("sub/out.json", '{"districts": 1, "streets": {}}', "districts are not an object"),
+        ("sub/out.json", '{"districts": {"a": {}}, "streets": {}}', "is not an entry under its"),
         ("sub/out.json", '{"streets": {"A b": {"name_hy": "Ա"}}}', "is not an entry under its"),
         ("sub/out.json", '{"streets": {"a-b": {"name_hy": 1}}}', "is not an entry under its slug"),
     ],
@@ -1198,7 +1367,6 @@ def test_every_entry_can_be_stored(directory: dict[str, Any]) -> None:
         assert len(slug) <= SLUG_LENGTH, slug
         assert fields <= entry.keys() <= fields | {"aliases_hy", "aliases_ru", "aliases_en"}, slug
         assert entry["districts"], slug
-        assert {int(d) for d in entry["districts"]} <= fetch_streets.DISTRICTS, slug
         columns = name_columns(**{key: entry[key] for key in ("name_hy", "name_ru", "name_en")})
         assert {key: columns[key] for key in entry.keys() & columns.keys()} == {
             key: entry[key] for key in entry.keys() & columns.keys()
@@ -1210,6 +1378,50 @@ def test_every_entry_can_be_stored(directory: dict[str, Any]) -> None:
             stored = [normalize_name(name) for name in found if name]
             assert len(set(stored)) == len(stored), slug
     assert len(norms) == len(directory["streets"])
+
+
+# Relation id, slug, names: written out, so that no wrong pair in `DISTRICT_SLUGS` passes.
+THE_DISTRICTS = [
+    (13404299, "ajapnyak", "Աջափնյակ", "Аджапняк", "Ajapnyak"),
+    (13404297, "arabkir", "Արաբկիր", "Арабкир", "Arabkir"),
+    (13404250, "avan", "Ավան", "Аван", "Avan"),
+    (13404298, "davtashen", "Դավթաշեն", "Давташен", "Davtashen"),
+    (13404216, "erebuni", "Էրեբունի", "Эребуни", "Erebuni"),
+    (13404296, "kanaker-zeytun", "Քանաքեռ-Զեյթուն", "Канакер-Зейтун", "Kanaker-Zeytun"),
+    (13404218, "kentron", "Կենտրոն", "Кентрон", "Kentron"),
+    (13404219, "malatia-sebastia", "Մալաթիա-Սեբաստիա", "Малатия-Себастия", "Malatia-Sebastia"),
+    (13404220, "nor-nork", "Նոր Նորք", "Нор Норк", "Nor Nork"),
+    (13404217, "nork-marash", "Նորք-Մարաշ", "Норк-Мараш", "Nork-Marash"),
+    (13404214, "nubarashen", "Նուբարաշեն", "Нубарашен", "Nubarashen"),
+    (13404215, "shengavit", "Շենգավիթ", "Шенгавит", "Shengavit"),
+]
+
+
+def test_the_directory_has_the_12_districts(directory: dict[str, Any]) -> None:
+    """Their slugs are in URLs and the seed updates by them: they never change (D-043)."""
+    assert {relation: slug for relation, slug, *_ in THE_DISTRICTS} == fetch_streets.DISTRICT_SLUGS
+    assert list(directory["districts"].items()) == [
+        (slug, {"name_hy": name_hy, "name_ru": name_ru, "name_en": name_en})
+        for _, slug, name_hy, name_ru, name_en in THE_DISTRICTS
+    ]
+    for slug, entry in directory["districts"].items():
+        columns = name_columns(**entry)
+        assert {key: columns[key] for key in entry} == entry, slug
+
+
+def test_every_link_joins_a_street_and_a_district_of_the_city(directory: dict[str, Any]) -> None:
+    """The file is one city's: a link to a slug outside its `districts` would leave it."""
+    linked = set()
+    for slug, entry in directory["streets"].items():
+        assert entry["districts"] == sorted(set(entry["districts"])), slug
+        linked.update(entry["districts"])
+    assert linked == directory["districts"].keys()
+    for slug, districts in {
+        "marshal-baghramyan-avenue": ["arabkir", "kentron"],
+        "nor-nork-block-1": ["nor-nork"],
+        "nork-15th-street": ["nork-marash"],
+    }.items():
+        assert directory["streets"][slug]["districts"] == districts
 
 
 def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]) -> None:
@@ -1248,7 +1460,13 @@ def test_the_directory_was_built_with_the_committed_overrides(
 ) -> None:
     """The raw snapshot is not in the repository, so CI cannot rebuild the file; an edited
     override without a rebuild must not pass, though."""
-    for item in streets.read_overrides():
+    overrides = streets.read_overrides()
+    for relation, names in overrides.districts.items():
+        district = directory["districts"][fetch_streets.DISTRICT_SLUGS[relation]]
+        assert {f"name_{language}": name for language, name in names.items()}.items() <= (
+            district.items()
+        )
+    for item in overrides.streets:
         if item.drop:
             assert item.name not in by_name
             continue
@@ -1259,4 +1477,5 @@ def test_the_directory_was_built_with_the_committed_overrides(
             assert directory["streets"][item.slug] is entry
         aliases = {a for key, found in entry.items() if key.startswith("aliases") for a in found}
         assert {*item.merge, *item.aliases} <= aliases, item.name
-        assert {str(district) for district in item.districts} <= set(entry["districts"])
+        linked = {fetch_streets.DISTRICT_SLUGS[district] for district in item.districts}
+        assert linked <= set(entry["districts"])
