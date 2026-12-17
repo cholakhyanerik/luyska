@@ -33,7 +33,7 @@ import re
 import unicodedata
 from collections.abc import Iterator
 from enum import StrEnum
-from itertools import pairwise
+from itertools import pairwise, product
 from typing import Final, NamedTuple
 
 __all__ = ["INVISIBLE", "StreetKey", "StreetType", "normalize_name", "street_key"]
@@ -158,9 +158,10 @@ class StreetKey(NamedTuple):
 _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.STREET: "փողոց փող. улица улицы ул. street str. st.",
     StreetType.AVENUE: "պողոտա պողոտայի պող. проспект проспекта просп. пр. пр-т avenue ave. av.",
-    StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet",
+    StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet nrb.",
     StreetType.DEAD_END: (
-        "փակուղի փակուղու փակ. тупик тупика туп. dead-end deadend deadlock deadstreet cul-de-sac"
+        "փակուղի փակուղու փակ. тупик тупика туп. dead-end deadend deadlock deadstreet"
+        " cul-de-sac pak."
     ),
     StreetType.HIGHWAY: (
         "խճուղի խճուղու խճ. մայրուղի մայրուղու ավտոմայրուղի ավտոմայրուղու ճանապարհ шоссе"
@@ -173,7 +174,7 @@ _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.ROW: "շարք շարքեր линия линии ряд line lines",
     StreetType.BLOCK: (
         "թաղամաս թաղ. զանգված միկրոշրջան մ/շ մ/շ. մկշ. массив массива микрорайон микрорайона мкр."
-        " квартал квартала кварт. block microdistrict district massive massif taghamas"
+        " квартал квартала кварт. block microdistrict district massive massif"
     ),
     StreetType.STATION: (
         "կայարան կայ. մետրո մետրոյի մ/կայ մ/կայ. станция метро м/кай м/кай. м/ст м/ст."
@@ -194,13 +195,48 @@ _MODIFIERS: Final = frozenset(
         "անցուղու", "մետրոյի",
     }
 )  # fmt: skip
+# Armenian type words typed in Latin letters («poghots», «poxota», «nrbantsq»): every spelling of
+# the letters below, so that a lookup stays one dict access. Chat Latin writes both Ghat and Xeh
+# "x"; that holds for type words only, a name's letters are `translit_key`'s business. Short
+# forms are listed in `_TYPE_WORDS`, but for «pogh.», which is «փող.» and «պող.».
+_LATIN_SPELLINGS: Final[dict[str, str]] = {
+    "ու": "u ou", "յի": "yi i",
+    "ա": "a", "բ": "b", "գ": "g", "զ": "z", "ե": "e", "թ": "t th", "ի": "i", "խ": "kh x",
+    "ծ": "ts c tz", "կ": "k", "հ": "h", "ղ": "gh x g kh", "ճ": "ch j tch", "մ": "m", "յ": "y",
+    "ն": "n", "շ": "sh", "ո": "o", "պ": "p", "ջ": "j dj", "ռ": "r", "ս": "s", "վ": "v",
+    "տ": "t", "ր": "r", "ց": "ts c tz", "փ": "p ph", "ք": "k q",
+}  # fmt: skip
+_FINAL_I: Final = "ի"
+_LATIN_UNIT: Final = re.compile("ու|յի|.")
+
+
+def _in_latin(word: str) -> Iterator[str]:
+    """Every Latin spelling of an Armenian word by `_LATIN_SPELLINGS`."""
+    units = (_LATIN_SPELLINGS[unit].split() for unit in _LATIN_UNIT.findall(word))
+    return map("".join, product(*units))
+
+
+def _latin_type_words() -> dict[str, tuple[StreetType, bool]]:
+    """Latin spelling → type, and whether it is a genitive, which modifies («poghotsi»)."""
+    found: dict[str, tuple[StreetType, bool]] = {}
+    for word, street_type in _TYPE_OF.items():
+        if not word.isalpha() or _script(word[0]) != _ARMENIAN:
+            continue  # an abbreviation, or another language's word
+        for spelling in _in_latin(word):
+            found[spelling] = street_type, word in _MODIFIERS
+        if not word.endswith((_FINAL_I, "ու")):
+            for spelling in _in_latin(word + _FINAL_I):
+                found.setdefault(spelling, (street_type, True))
+    return found
+
+
+_LATIN_TYPE_OF: Final = _latin_type_words()
 # Among type words that modify none, the more specific is the head: a lane, dead end, passage
 # or row belongs to a street, a street to a block («1-й переулок … 5-я улица» is a lane).
 _RANK: Final = {
     StreetType.LANE: 2, StreetType.DEAD_END: 2, StreetType.PASSAGE: 2, StreetType.ROW: 2,
     StreetType.BLOCK: 0,
 }  # fmt: skip
-_FINAL_I: Final = "ի"
 # The genitive of a name in «ի» is «ու»: Խորենացի → Խորենացու, Արծրունի → Արծրունու.
 _GENITIVE_U: Final = re.compile("(?<=..[^ու])ու$")
 _VOWEL_STEM: Final = re.compile("(?<=[աոե])յ$")  # Սայաթ-Նովայի: «յ» joins «ի» to a vowel
@@ -208,7 +244,14 @@ _VOWEL_STEM: Final = re.compile("(?<=[աոե])յ$")  # Սայաթ-Նովայի: 
 # the number and a hyphen (OSM's 19th-with-a-letter street of Սարի Թաղ) → the number and its
 # letter. Only a whole word: a number with a letter and no ordinal suffix (a house) stays.
 _ORDINAL: Final = re.compile(
-    r"(?<!\w)(\d+)(?:([^\W\d_])-)?-?(?:րդ|ին|ի|ая|ый|ой|ий|ое|ья|ье|го|й|я|е|st|nd|rd|th)(?!\w)"
+    r"(?<!\w)(\d+)(?:([^\W\d_])-)?-?(?:րդ|ին|ի|ая|ый|ой|ий|ое|ья|ье|го|й|я|е|in|i|st|nd|rd|th)(?!\w)"
+)
+# In a Latin word an apostrophe marks an aspirate («p'oghots'»): it joins, except before the
+# English possessive ("Children's"). Elsewhere it separates: "`" is typed for the Armenian comma.
+_APOSTROPHE: Final = re.compile(
+    "(?<=[a-z])['`\N{MODIFIER LETTER TURNED COMMA}\N{MODIFIER LETTER APOSTROPHE}"
+    "\N{MODIFIER LETTER REVERSED COMMA}\N{LEFT SINGLE QUOTATION MARK}"
+    "\N{RIGHT SINGLE QUOTATION MARK}](?!s(?!\\w))(?=[a-z]|(?!\\w))"
 )
 # ENA joins a block's letter and number, OSM puts a hyphen between («Գ1», «Գ-1»).
 _LETTER_NUMBER: Final = re.compile(r"(?<!\w)([^\W\d_])(\d+)ի?(?!\w)")
@@ -243,7 +286,7 @@ def _type_of(token: str) -> tuple[StreetType, bool] | None:
         return found, token in _MODIFIERS
     if token.endswith(_FINAL_I) and (found := _TYPE_OF.get(token.rstrip(_FINAL_I))) is not None:
         return found, True  # «թաղամասի», «փողոցի»
-    return None
+    return _LATIN_TYPE_OF.get(token)
 
 
 def _head(found: list[_TypeWord]) -> int:
@@ -280,9 +323,10 @@ def street_key(name: str) -> StreetKey:
       13-րդ փողոց» and ENA's «ՍԻԼԻԿՅԱՆ 13 փող.» get one key. A name of type words only keeps
       all but the head in its key («Կամուրջ փողոց» → «կամուրջ», street); a lone type word
       stays, without a type;
+      Armenian type words count in Latin letters too («Baghramyan poghota», «poxota»);
     - initials go to `initials`: a letter with a period, before or after the name
       («Գ.ՆԺԴԵՀԻ», "QOCHAR V."); longer abbreviations of first names stay words;
-    - ordinals become their number: «2-րդ», «1-ին», «2-й», «13-я», «13th» → «2», «1», «13»
+    - ordinals become their number: «2-րդ», «1-ին» ("1-in"), «2-й», «13-я», «13th» → «2», «1», «13»
       (ENA writes «ՍԻԼԻԿՅԱՆ 13», OSM «13-րդ»);
     - hyphens separate words: «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ», «ԽՆԿՈ-ԱՊՈՐ» = «Խնկո Ապոր»;
       so do a letter and the number after it: «Գ1» = «Գ-1»;
@@ -295,7 +339,8 @@ def street_key(name: str) -> StreetKey:
     «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
     when nothing is left (blank input, initials only): it matches nothing.
     """
-    text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", normalize_name(name)))
+    text = _APOSTROPHE.sub("", normalize_name(name))
+    text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", text))
     text = _LETTER_NUMBER.sub(r"\1 \2", text)
     text = _DEAD_END.sub(lambda found: found[0].replace(" ", "-"), text)
     found: list[_TypeWord] = []

@@ -121,6 +121,11 @@ _DISTRICT_WORDS: Final = frozenset(
     {"վարչական", "շրջան", "համայնք", "административный", "район", "община", "community"}
 )
 _NUMBER: Final = re.compile("[0-9]+")
+_GLUE: Final = re.compile(
+    "(?<=[^\\W\\d_])[/'`\N{MODIFIER LETTER TURNED COMMA}\N{MODIFIER LETTER APOSTROPHE}"
+    "\N{MODIFIER LETTER REVERSED COMMA}\N{LEFT SINGLE QUOTATION MARK}"
+    "\N{RIGHT SINGLE QUOTATION MARK}](?=[^\\W\\d_])"
+)
 _ONE_WORD: Final = re.compile(r"[^\W\d_]+")
 _SEVERAL: Final = re.compile("[,;]")  # an address value of several names, or a whole address
 
@@ -398,6 +403,12 @@ def elect(votes: Counter[str], name_hy: str) -> str | None:
     )
 
 
+def _apart(name: str) -> str:
+    """`name` with words glued by an apostrophe or a slash taken apart: `street_key()` joins Latin
+    letters at an apostrophe, so "Nor'Nork" would be no district."""
+    return _GLUE.sub(" ", name)
+
+
 def _sound(name: str) -> str:
     return translit_key(street_key(name).key)
 
@@ -605,9 +616,11 @@ class Builder:
         self.notes.append(Note(reason, ref, entries[:SHOWN], more, key, text))
 
     def is_settlement(self, name: str) -> bool:
-        key = street_key(name)
-        words = " ".join(word for word in key.key.split() if word not in _DISTRICT_WORDS)
-        return words in self.settlements and key.type in (None, StreetType.BLOCK)
+        for key in map(street_key, {name, _apart(name)}):
+            words = " ".join(word for word in key.key.split() if word not in _DISTRICT_WORDS)
+            if words in self.settlements and key.type in (None, StreetType.BLOCK):
+                return True
+        return False
 
     def typed(
         self, name: str, kind: StreetType, language: Language, ref: str, key: str
@@ -812,7 +825,8 @@ class Builder:
         """The name as it is and in the directory's wording: entries are indexed by the latter,
         so OSM's spelling of a current name («Qanaqer 5th street») would look free."""
         language = language_of(name) or HY
-        return {name, worded(name, self.groups[norm].names[HY] or "", language, self.words)}
+        name_hy = self.groups[norm].names[HY] or ""
+        return {name, _apart(name), worded(name, name_hy, language, self.words)}
 
     def former_name_problem(self, norm: Norm, name: str) -> bool:
         """Whether an old name is another place's: lists it. ENA drops first names, so a short

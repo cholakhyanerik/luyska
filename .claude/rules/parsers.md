@@ -106,7 +106,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   ordinal suffixes and trailing «ի» out, the head type word returned as a `StreetType` and the
   initials apart (they tell same-surname streets apart). A new type word goes in `_TYPE_WORDS`
   in normal form (a test checks), an abbreviation with its period; genitive forms also in
-  `_MODIFIERS`. After changing the rules, check the snapshot's names and aliases that share a
+  `_MODIFIERS`. Latin spellings of Armenian type words («poxota») are generated from
+  `_LATIN_SPELLINGS`, never listed (D-047). After changing the rules, check the snapshot's names and aliases that share a
   key and type (LUY-124's build lists them): only spelling variants of one street may.
   Comments and docstrings avoid words made only of look-alike letters (RUF002/003); tests
   write mixed-script strings with `\N{…}` escapes (tool input decodes `\u`).

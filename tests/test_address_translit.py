@@ -278,3 +278,38 @@ def test_the_folds_settle_within_their_passes(hostile: str) -> None:
     (13 s for 20 000 characters); the ending strip hid the unsettled run in the key."""
     folded = translit._folded(hostile)
     assert translit._folded(folded) == folded
+
+
+@pytest.mark.parametrize(
+    ("latin", "armenian"),
+    [
+        ("Baghramyan poghota", "Բաղրամյան պողոտա"),
+        ("Baghramyan poxota", "Բաղրամյան պողոտա"),
+        ("Komitasi poghots", "Կոմիտասի փողոց"),
+        ("Komitasi poxoc", "Կոմիտասի փողոց"),
+        ("Abovyan p'oghots'", "Աբովյան փողոց"),
+        ("Ghazar P\N{RIGHT SINGLE QUOTATION MARK}arpets\N{RIGHT SINGLE QUOTATION MARK}i poghots",
+         "Ղազար Փարպեցու փողոց"),
+        ("Saryan nrbantsk", "Սարյան նրբանցք"),
+        ("Saryan nrbancq", "Սարյան նրբանցք"),
+        ("Gogoli poxoci nrbancq", "Գոգոլի փողոցի նրբանցք"),
+        ("Azatutyan poghotayi nrbantsq", "Ազատության պողոտայի նրբանցք"),
+        ("Koryuni poxoci pakuxi", "Կորյունի փողոցի փակուղի"),
+        ("Tbilisyan xchuxi", "Թբիլիսյան խճուղի"),
+        ("Hanrapetutyan hraparak", "Հանրապետության հրապարակ"),
+        ("Nor Norqi 1-in zangvac", "Նոր Նորքի 1-ին զանգված"),
+        ("Nor Norqi 2-rd taghamas", "Նոր Նորքի 2-րդ թաղամաս"),
+        ("Komitasi poghotz", "Կոմիտասի փողոց"),
+        ("Tbilisyan khtchughi", "Թբիլիսյան խճուղի"),
+        ("Mayisi 9-i poghots", "Մայիսի 9-ի փողոց"),
+        ("Gogoli poxoci 4-rd nrb.", "Գոգոլի փողոցի 4-րդ նրբ."),
+        ("Azatutyan poghotayi 1-in pak.", "Ազատության պողոտայի 1-ին փակ."),
+        ("Sari Tagh 5-rd shark", "Սարի Թաղ 5-րդ շարք"),
+        ("Sasunci Davit metroyi kayaran", "Սասունցի Դավիթ մետրոյի կայարան"),
+    ],
+)  # fmt: skip
+def test_armenian_type_words_in_latin_letters(latin: str, armenian: str) -> None:
+    """LUY-127: chat Latin kept «poghota» in the key and lost the type."""
+    typed, stored = street_key(latin), street_key(armenian)
+    assert typed.type is stored.type is not None
+    assert translit_key(typed.key) == translit_key(stored.key)

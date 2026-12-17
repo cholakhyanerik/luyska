@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-127, LUY-020, LUY-021, LUY-022
+- **Next up:** LUY-020, LUY-021, LUY-022, LUY-023
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.3.0 — Address directory (Yerevan)
 
-- **LUY-127** `feature` `S` — Armenian type words typed in Latin («poghots», «poxota», «nrbantsk»)
-  - Done when: `street_key()` + `translit_key()` give "Baghramyan poghota", "Baghramyan poxota", "Komitasi poghots" and "Saryan nrbantsk" the key and type of «Բաղրամյան պողոտա», «Կոմիտասի փողոց» and «Սարյան նրբանցք» (chat Latin; today they keep the type word in the key, D-040); the approach (listed Latin forms in `_TYPE_WORDS`, as "taghamas" is, or tokens compared by `translit_key` with the Armenian type words without a circular import) is recorded in `docs/decisions.md`; no Russian or English name changes key or type over the snapshot (checked by hand, noted in the decision).
 - **LUY-020** `feature` `S` — House-number parser
   - Done when: `16`, `30Ա`, `21-23`, `8,10`, `1/2`, `2 туп. 6`, missing → `OutageTarget` ranges (`house_from`–`house_to` + `house_text`) or whole street; odd/even sides decided from the fixtures (additive column if needed, D-033); tests pass.
 - **LUY-021** `feature` `S` — Prefix search service across three scripts

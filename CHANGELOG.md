@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.14] - 2026-12-17
+
+### Added
+- `street_key()` knows Armenian type words typed in Latin letters (LUY-127, D-047): "Baghramyan
+  poghota", "Baghramyan poxota", "Komitasi poghots" and "Saryan nrbancq" get the key and type of
+  the Armenian names; so do genitives ("Gogoli poxoci nrbancq"), "1-in" and "9-i" for «1-ին» and
+  «9-ի», "nrb." and "pak.", and apostrophes inside a Latin word ("p'oghots'").
+
 ## [0.2.13] - 2026-12-17
 
 ### Added

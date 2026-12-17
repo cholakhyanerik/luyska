@@ -200,6 +200,9 @@ def test_street_key(name: str, key: str, street_type: StreetType | None) -> None
         pytest.param("ՆՈՐՔԻ 9 փող.", "Նորքի 9-րդ փողոց", id="old name with an ordinal"),
         pytest.param("Երևանցու փողոց", "Երևանցի փողոց", id="the genitive of a final Ini"),
         pytest.param("Գ1 թաղ.", "Գ-1 թաղամաս", id="a block's letter and number"),
+        pytest.param("Սիլիկյան թաղամաս`13-րդ փողոց", "Սիլիկյան 13-րդ փողոց", id="a typed but"),
+        pytest.param("Նոր Նորք'1-ին զանգված", "Նոր Նորքի 1-ին զանգված", id="an apostrophe for it"),
+        pytest.param("улица'Звезда'", "улица Звезда", id="quotes without spaces"),
         pytest.param("Գ1ի թաղ.", "Գ-1 թաղամաս", id="the same in the genitive"),
         pytest.param("ՆՈՐ ՆՈՐՔԻ 4 մ/շ", "Նոր Նորքի 4-րդ զանգված", id="microdistrict, short"),
         pytest.param("ՆՈՐ ՆՈՐՔԻ 4 մկշ.", "Նոր Նորքի 4-րդ միկրոշրջան", id="another short form"),
@@ -264,6 +267,33 @@ def test_type_words_are_in_normal_form_and_have_one_type() -> None:
             assert seen.setdefault(word, street_type) == street_type, word
     assert set(normalize._TYPE_WORDS) == set(StreetType)
     assert seen.keys() >= normalize._MODIFIERS
+
+
+def test_latin_spellings_of_type_words_have_the_armenian_words_type() -> None:
+    """Generated (LUY-127): no spelling may stand for two types, hide a listed word of another
+    type, or be a form the lookup never sees."""
+    spellings: dict[str, set[tuple[StreetType, bool]]] = {}
+    for word, street_type in normalize._TYPE_OF.items():
+        if word.isalpha() and "ա" <= word[0] <= "ֆ":
+            for spelling in normalize._in_latin(word):
+                spellings.setdefault(spelling, set()).add(
+                    (street_type, word in normalize._MODIFIERS)
+                )
+    assert len(spellings) > 200
+    for spelling, meanings in spellings.items():
+        assert normalize_name(spelling) == spelling
+        assert meanings == {normalize._LATIN_TYPE_OF[spelling]}, spelling
+        assert normalize._TYPE_OF.get(spelling) in (None, *(t for t, _ in meanings)), spelling
+
+
+@pytest.mark.parametrize(
+    "name", ["Children's Street", "Pogosyan Street", "Shirak Street", "In Street", "Kamo 1 in"]
+)
+def test_latin_type_words_leave_other_words_alone(name: str) -> None:
+    key = street_key(name)
+    assert key.key.split() == [
+        word for word in normalize_name(name).replace("'", " ").split() if word != "street"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -355,7 +385,15 @@ def test_a_mark_after_a_folded_letter_keeps_the_norm_stable(name: str) -> None:
 
 @pytest.mark.parametrize(
     "hostile",
-    ["Գ1 " * 20_000, "Գ" + "1" * 60_000 + "ա", "Գ-1-" * 15_000, "ու" * 30_000, "ի" * 60_000],
+    [
+        "Գ1 " * 20_000,
+        "Գ" + "1" * 60_000 + "ա",
+        "Գ-1-" * 15_000,
+        "ու" * 30_000,
+        "ի" * 60_000,
+        "a'" * 30_000,
+        "poghots " * 7_000,
+    ],
 )
 def test_street_key_runs_in_linear_time(hostile: str) -> None:
     started = time.perf_counter()

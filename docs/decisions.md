@@ -877,3 +877,23 @@ Format: `D-NNN · date · decision` — why; alternatives.
   never to a wrong street. Alternatives: a new alias source or
   column for `former` (a migration for one street); SQL lookups per name (no respelling, a query
   per row); matching ru and en names too (ENA's are transliterations, D-037; search is LUY-021).
+- **D-047 · 2026-12-17 · Armenian type words in Latin letters (LUY-127): `street_key()` looks a
+  token up among Latin spellings generated once at import from the Armenian type words and a
+  table of letters (Ghat "gh", "x", "g", "kh"; Tso and Tsa "ts", "c", "tz"; Keh "k", "q" …),
+  genitives included; of the short forms "nrb." and "pak." are listed. "1-in" and "9-i" count as
+  ordinals, and an apostrophe inside a Latin word joins ("p'oghots'"), except before a possessive
+  "s".** Why: about 500 spellings cost 0.3 ms at
+  import and one dict lookup per word (16.6 → 18.1 µs per name), and a new Armenian type word
+  gets its Latin forms by itself. Chat Latin writes both Ghat and Xeh "x", which `translit_key()`
+  cannot fold without merging names, so the table holds for type words only. Over 6 261 names of
+  the snapshot and the directory, checked one by one, two change: "Noy thaghamas" and "Ararat
+  t'aghamas", Armenian names in Latin letters, are blocks now; no Russian or English name changes
+  key or type, and the built directory is the same. The reviewer agent showed that joining at
+  apostrophes in any script glued «Սիլիկյան թաղամաս`13-րդ» ("`" is typed for «՝»), hence Latin
+  only, and that a known genitive beside an unknown "nrb." made a lane a street; the
+  security-auditor agent, that "Nor'Nork" passed the build's district guard, which now reads glued
+  words apart too. Accepted: an
+  English "shark" is «շարք», a row. Alternatives: listing the forms by hand
+  (incomplete, as "taghamas" alone was); comparing tokens by `translit_key()` (a circular import,
+  about 20 µs per Latin word, and "poxota" still missed); "pogh." as a short form (it is «փող.» and
+  «պող.» at once).

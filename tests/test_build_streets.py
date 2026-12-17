@@ -480,6 +480,8 @@ def test_two_districts_whose_names_differ_by_a_hyphen_stop_the_build() -> None:
         {"old_name_en": "Nor Nork"},  # ours
         {"old_name_ru": "Нор-Норк"},
         {"old_name": "Nor Norq block"},
+        {"old_name_en": "Nor'Nork"},  # glued (the security-auditor agent)
+        {"old_name_en": "Nor/Nork"},
         {"old_name_en": "Yerevan"},
         {"old_name_ru": "Ереван"},
         {"old_name": "Էրեբունի վարչական շրջան"},
@@ -1005,6 +1007,18 @@ def test_an_old_name_without_a_type_word_is_no_way_around_the_short_form(old: st
     )
     assert "aliases_hy" not in entry(built, "Չար Մարդու պողոտա")
     assert reviewed(built, streets.SIMILAR) == [("evil-man-avenue / mesrop-mashtots-avenue", old)]
+
+
+@pytest.mark.parametrize("old", ["Mashtots'Avenue", "Mashtots/Avenue"])
+def test_glued_words_are_no_way_around_the_short_form(old: str) -> None:
+    built = build(
+        way(1, "Մեսրոպ Մաշտոցի պողոտա", name_en="Mesrop Mashtots Avenue"),
+        way(2, "Չար Մարդու պողոտա", name_en="Evil Man Avenue", old_name_en=old),
+    )
+    assert "aliases_en" not in entry(built, "Չար Մարդու պողոտա")
+    assert [ref for ref, _ in reviewed(built, streets.SIMILAR)] == [
+        "evil-man-avenue / mesrop-mashtots-avenue"
+    ]
 
 
 def test_a_new_entry_that_shortens_or_extends_another_is_listed() -> None:
