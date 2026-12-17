@@ -11,7 +11,7 @@ script, no mass downloads. A busy server, a broken or partial answer, or an answ
 the checks (wrong district set, no streets) is retried with backoff on the other server; the
 server that answered last is asked first. OSM text is outsider text: only checked values
 (relation ids, counts, strict timestamps, fixed messages) are printed (D-038). The output is
-raw ODbL data in git-ignored `data/raw/`; LUY-124 builds the directory from it.
+raw ODbL data in git-ignored `data/raw/`; `build_streets.py` builds the directory from it.
 
 Usage: uv run python scripts/fetch_streets.py [--out PATH] [--attempts N]
 """
@@ -74,7 +74,7 @@ rel(area.city)["boundary"="administrative"]["admin_level"="5"];
 out tags;
 """
 
-# Statement order is the output order; LUY-124 tells the parts apart by their tags and types.
+# Statement order is the output order; `build_streets.py` tells the parts apart by tags.
 DISTRICT_QUERY: Final = """[out:json][timeout:{timeout}];
 area(id:{area})->.d;
 way(area.d)["highway"]["name"];

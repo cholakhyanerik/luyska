@@ -1,8 +1,8 @@
 """Load the raw OSM street snapshot as untrusted input (LUY-126, D-041).
 
 Anyone can edit OpenStreetMap, and the snapshot waits on disk between `fetch_streets.py` and
-the directory build (LUY-124), so nothing in it is trusted. `load()` reads it once and returns
-checked values only; the build uses no other reader.
+the directory build (`build_streets.py`), so nothing in it is trusted. `load()` reads it once and
+returns checked values only; the build uses no other reader.
 
 - Structure is ours: what `fetch_streets.py` never writes stops the load with `SnapshotError`,
   whose message holds only our text and checked values (ids, positions, limits). That covers a
@@ -38,7 +38,7 @@ import re
 import sys
 import unicodedata
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -55,6 +55,7 @@ from fetch_streets import (
 )
 
 from luyska.addresses.normalize import INVISIBLE, normalize_name
+from luyska.languages import Language
 from luyska.models.address import NAME_LENGTH, SLUG, SLUG_LENGTH
 from luyska.models.text import one_line
 
@@ -130,6 +131,7 @@ _APOSTROPHES: Final = re.compile(r"['`]")
 _ESCAPES: Final = {"\\": "\\\\", '"': '\\"'}
 _TIME_FORMAT: Final = "%Y-%m-%dT%H:%M:%SZ"
 _ARMENIAN, _CYRILLIC, _LATIN, _OTHER = range(4)
+_LANGUAGE_OF: Final = {_ARMENIAN: Language.HY, _CYRILLIC: Language.RU, _LATIN: Language.EN}
 
 # Fixed review reasons: the only words a review line adds to OSM's escaped text.
 FOREIGN: Final = "letters outside Armenian, Cyrillic and Latin, dropped"
@@ -264,7 +266,17 @@ def _script(letter: str) -> int:
     return _OTHER
 
 
-def _character_problem(name: str) -> str | None:
+def language_of(text: str) -> Language | None:
+    """The language whose script most letters of `text` are in, whatever its tag says; None for
+    a tie and for text without letters."""
+    counts = Counter(_script(char) for char in text if char.isalpha())
+    ranked = counts.most_common(2)
+    if not ranked or (len(ranked) == 2 and ranked[0][1] == ranked[1][1]):
+        return None
+    return _LANGUAGE_OF.get(ranked[0][0])
+
+
+def character_problem(name: str) -> str | None:
     """FOREIGN or ODD for the first character a name may not hold; None when all are allowed."""
     for char in name:
         if char == " " or char in _DIGITS or char in NAME_PUNCTUATION:
@@ -332,7 +344,7 @@ class _Loader:
         if len(cleaned) > NAME_LENGTH:  # before NFKC, which is quadratic on long runs
             self.note(ref, TOO_LONG, key, value)
             return None
-        if (problem := _character_problem(cleaned)) is not None:
+        if (problem := character_problem(cleaned)) is not None:
             self.note(ref, problem, key, value)
             return None
         norm = normalize_name(cleaned)
@@ -544,30 +556,51 @@ def _check_entries(entries: object, side: str) -> Mapping[str, Entry]:
     return entries
 
 
-def _value(value: object) -> str:
+def _value(value: object, cut: bool) -> str:
     if value is None:
         return "none"
     if type(value) is int:
         return str(value) if abs(value) < 10**18 else "(a long number)"
     if isinstance(value, (list, tuple)):
-        shown = ", ".join(show(item) for item in value[:DIFF_ITEMS])
-        more = len(value) - DIFF_ITEMS
-        return f"[{shown}{f', +{more} more' if more > 0 else ''}]"
+        items = value[:DIFF_ITEMS] if cut else value
+        shown = ", ".join(show(item) for item in items)
+        more = len(value) - len(items)
+        return f"[{shown}{f', +{more} more' if more else ''}]"
     return show(str(value))
 
 
-def _entry(entry: Entry) -> str:
+def _entry(entry: Entry, cut: bool) -> str:
     fields = sorted(entry.items())
-    shown = ", ".join(f"{_label(k)}={_value(v)}" for k, v in fields[:DIFF_FIELDS])
-    more = len(fields) - DIFF_FIELDS
-    return shown + (f", +{more} more fields" if more > 0 else "")
+    kept = fields[:DIFF_FIELDS] if cut else fields
+    shown = ", ".join(f"{_label(k)}={_value(v, cut)}" for k, v in kept)
+    more = len(fields) - len(kept)
+    return shown + (f", +{more} more fields" if more else "")
+
+
+def _change(before: object, after: object, cut: bool) -> str:
+    """Old → new; of a list only what came and went, so no item hides behind the ones that
+    stayed."""
+    lists = [value for value in (before, after) if isinstance(value, (list, tuple))]
+    if not lists or not all(
+        value is None or isinstance(value, (list, tuple)) for value in (before, after)
+    ):
+        return f"{_value(before, cut)} → {_value(after, cut)}"
+    old, new = dict.fromkeys(before or ()), dict.fromkeys(after or ())
+    came = [item for item in new if item not in old]
+    went = [item for item in old if item not in new]
+    parts = [
+        f"{word} {_value(items, cut)}" for word, items in (("new", came), ("gone", went)) if items
+    ]
+    return "; ".join(parts) or "another order"
 
 
 def diff_summary(old: object, new: object, *, limit: int = DIFF_LIMIT) -> list[str]:
     """Lines comparing the committed directory (`old`) with a new build (`new`), both keyed by
-    slug: the counts, then up to `limit` added, removed and changed entries (a changed one
-    field by field, old → new, `DIFF_FIELDS` at most). OSM text is printed only through
-    `show()`; entries of another shape raise `SnapshotError`."""
+    slug: the counts, then up to `limit` removed, changed and added entries, in that order (a
+    changed one field by field: old → new, or what a list gained and lost). Entries show
+    `DIFF_FIELDS` fields and lists `DIFF_ITEMS` items at most; with a `limit` of 0 nothing is
+    cut. OSM text is printed only through `show()`; entries of another shape raise
+    `SnapshotError`."""
     before_all, after_all = _check_entries(old, "committed"), _check_entries(new, "new")
     added = sorted(after_all.keys() - before_all.keys())
     removed = sorted(before_all.keys() - after_all.keys())
@@ -578,21 +611,29 @@ def diff_summary(old: object, new: object, *, limit: int = DIFF_LIMIT) -> list[s
         f"directory: {len(before_all)} → {len(after_all)} entries; {len(added)} added, "
         f"{len(removed)} removed, {len(changed)} changed"
     ]
-    for mark, slugs, entries in (("+", added, after_all), ("-", removed, before_all)):
-        lines += [f"{mark} {_label(slug)}: {_entry(entries[slug])}" for slug in slugs[:limit]]
-        if len(slugs) > limit:
-            lines.append(f"{mark} … and {len(slugs) - limit} more")
-    for slug in changed[:limit]:
+    cut = limit > 0
+
+    def listed(mark: str, slugs: list[str], describe: Callable[[str], list[str]]) -> None:
+        shown = slugs[:limit] if cut else slugs
+        lines.extend(line for slug in shown for line in describe(slug))
+        if len(shown) < len(slugs):
+            lines.append(f"{mark} … and {len(slugs) - len(shown)} more")
+
+    def change(slug: str) -> list[str]:
         before, after = before_all[slug], after_all[slug]
         keys = [k for k in sorted(before.keys() | after.keys()) if before.get(k) != after.get(k)]
-        lines += [
-            f"~ {_label(slug)}: {_label(key)}: {_value(before.get(key))} → {_value(after.get(key))}"
-            for key in keys[:DIFF_FIELDS]
+        kept = keys[:DIFF_FIELDS] if cut else keys
+        found = [
+            f"~ {_label(slug)}: {_label(key)}: {_change(before.get(key), after.get(key), cut)}"
+            for key in kept
         ]
-        if len(keys) > DIFF_FIELDS:
-            lines.append(f"~ {_label(slug)}: … and {len(keys) - DIFF_FIELDS} more fields")
-    if len(changed) > limit:
-        lines.append(f"~ … and {len(changed) - limit} more")
+        if len(kept) < len(keys):
+            found.append(f"~ {_label(slug)}: … and {len(keys) - len(kept)} more fields")
+        return found
+
+    listed("-", removed, lambda slug: [f"- {_label(slug)}: {_entry(before_all[slug], cut)}"])
+    listed("~", changed, change)
+    listed("+", added, lambda slug: [f"+ {_label(slug)}: {_entry(after_all[slug], cut)}"])
     return lines
 
 

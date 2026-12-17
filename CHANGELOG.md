@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.8] - 2026-12-17
+
+### Added
+- Yerevan's street directory (LUY-124, D-042): `src/luyska/addresses/data/yerevan_streets.json`,
+  shipped in the wheel — 1 350 entries (1 242 streets, 98 blocks, 10 metro stations) with
+  Armenian, Russian and English names, slugs, districts and 262 aliases (old names, spelling
+  variants), under the ODbL, © OpenStreetMap contributors. 40 of the 50 ENA names of
+  `docs/street-sources.md` resolve by key alone, «Լենինականի» among them.
+- `scripts/build_streets.py` builds it from the OSM snapshot and `data/street_overrides.json`
+  (hand-made corrections, each with its reason) and prints a review list and the difference from
+  the committed file; `--dry-run` writes nothing. Entries keep their slugs when OSM changes a
+  name.
+- 165 tests: every rule of D-037, the overrides file, the command, and the committed directory.
+- `osm_snapshot.language_of()`: the language whose script a name is in.
+
+### Changed
+- `osm_snapshot.diff_summary()` lists removed and changed entries before added ones, shows what a
+  list gained and lost, and cuts nothing with `limit=0`; `character_problem()` is public.
+- README: the licence section says the street data is ODbL. CI also runs for changes in `data/`.
+- TASKS: LUY-128 (one wording for street names, before slugs are public) is new; LUY-015,
+  LUY-016, LUY-019 and LUY-123 follow the directory's format.
+
+### Security
+- Found before release by the reviewer and security-auditor agents: a one-segment way in OSM
+  could take the alerts of a major street or a whole district through `old_name`, or rename a
+  block; the diff could hide such an alias; invented names took quadratic time; overrides
+  accepted invisible characters. Also fixed: a merged stray way silenced a street's old name.
+
 ## [0.2.7] - 2026-12-17
 
 ### Changed

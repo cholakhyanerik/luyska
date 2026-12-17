@@ -44,17 +44,24 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
   (no personal email), only allow-listed hosts.
 
-## Address directory (D-032, D-037)
+## Address directory (D-032, D-037, D-042)
 - Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through
   Overpass by hand into git-ignored `data/raw/yerevan-osm.json` (D-038: per district, raw
   elements as Overpass returned them, address tags as server-side counts; identifying
-  User-Agent, one connection; the app never calls Overpass). The build writes
-  `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel) from it and
-  `data/street_overrides.json`, which wins. Entries: streets, blocks and metro stations, each
-  with a slug unique per city and ≥ 1 district. An `old_name` / `alt_name` that equals another
-  entry's current name by `street_key()` (key and type, not only the norm) is never an alias;
-  address-only and non-Armenian names are filtered (rules in LUY-124). Never hand-edit the
-  built file: change the overrides.
+  User-Agent, one connection; the app never calls Overpass).
+- Build (D-042): `scripts/build_streets.py` (rules in its docstring) writes
+  `src/luyska/addresses/data/yerevan_streets.json` (ODbL, ships in the wheel) from the snapshot
+  and `data/street_overrides.json`, which wins. One entry per normalised Armenian name: streets,
+  blocks and metro stations (type word in the name), each with ≥ 1 district (OSM relation ids)
+  and `aliases_hy/ru/en` when it has any. Never hand-edit the built file: change the overrides
+  (each says `why`) and rebuild; a test compares the two.
+  - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
+    settle what can be settled in the overrides, then build and commit both files.
+  - An old name is an alias only when the whole street carries it and no other entry has the
+    name, a longer or a shorter form of it. What the list shows as partial needs a person: accept it
+    in the overrides with the evidence.
+  - Slugs stay: an entry keeps its committed slug whatever OSM's English says (URLs; the seed
+    updates by slug). To change one, set `slug` in the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,
   counts, strict timestamps, fixed messages) or text through `osm_snapshot.show()` (escaped,
   bounded). `scripts/osm_snapshot.py` (D-041) is the only reader of the raw snapshot:

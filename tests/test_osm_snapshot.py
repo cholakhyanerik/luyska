@@ -667,10 +667,35 @@ def test_the_diff_summary_counts_and_lists_changes() -> None:
     }
     assert osm.diff_summary(old, new) == [
         "directory: 3 → 3 entries; 1 added, 1 removed, 1 changed",
-        '+ new: name_en=none, name_hy="Նոր"',
         '- gone: name_hy="Հին"',
-        '~ aram: aliases: ["Ա"] → ["Ա", "Բ"]',
+        '~ aram: aliases: new ["Բ"]',
+        '+ new: name_en=none, name_hy="Նոր"',
     ]
+
+
+def test_the_diff_of_a_list_shows_what_came_and_went() -> None:
+    """Regression (the security-auditor agent): both lists were cut at five items, so an alias
+    added behind five others never showed."""
+    old = {"a": {"aliases": ["1", "2", "3", "4", "5", "x"]}, "b": {"l": ["1", "2"]}}
+    new = {"a": {"aliases": ["1", "2", "3", "4", "5", "y"]}, "b": {"l": ["2", "1"]}}
+    assert osm.diff_summary(old, new)[1:] == [
+        '~ a: aliases: new ["y"]; gone ["x"]',
+        "~ b: l: another order",
+    ]
+    assert osm.diff_summary({"a": {"l": "x"}}, {"a": {"l": ["x"]}})[1:] == ['~ a: l: "x" → ["x"]']
+
+
+def test_a_limit_of_zero_prints_the_whole_diff() -> None:
+    """Regression (the security-auditor agent): nothing printed the changes past the 20th."""
+    old = {f"c{i:02}": {"n": 1, **{f"f{j}": 1 for j in range(9)}} for i in range(30)}
+    new = {
+        **{f"c{i:02}": {"n": 2, **{f"f{j}": 2 for j in range(9)}} for i in range(30)},
+        "new": {"aliases": [str(i) for i in range(9)], **{f"f{j}": 1 for j in range(9)}},
+    }
+    lines = osm.diff_summary(old, new, limit=0)
+    assert len(lines) == 1 + 30 * 10 + 1
+    assert not any("more" in line for line in lines)
+    assert "~ … and 10 more" in osm.diff_summary(old, new)
 
 
 def test_an_unchanged_directory_gives_one_line() -> None:
@@ -689,7 +714,7 @@ def test_the_diff_prints_osm_text_escaped_and_cuts_long_lists() -> None:
     lines = osm.diff_summary(old, new, limit=20)
     assert all(line.isprintable() and len(line) < 1_000 for line in lines)
     assert '- "bad\\x1bslug": name_hy="x"' in lines
-    assert '~ aram: aliases: none → ["a0", "a1", "a2", "a3", "a4", +4 more]' in lines
+    assert '~ aram: aliases: new ["a0", "a1", "a2", "a3", "a4", +4 more]' in lines
     assert sum(line.startswith("+ s") for line in lines) == 20
     assert "+ … and 5 more" in lines
     assert any(line.startswith('~ aram: name_hy: "Արամի" → "\\x1b]52;c;') for line in lines)
@@ -701,9 +726,10 @@ def test_the_diff_prints_few_fields_of_an_entry() -> None:
     old = {"aram": {f"f{i:04}": "a" for i in range(5_000)}}
     new = {"aram": {f"f{i:04}": "b" for i in range(5_000)}, "new": {f"f{i}": 1 for i in range(9)}}
     lines = osm.diff_summary(old, new)
-    assert lines[1] == "+ new: f0=1, f1=1, f2=1, f3=1, f4=1, f5=1, f6=1, f7=1, +1 more fields"
-    assert lines[2:] == [f'~ aram: f{i:04}: "a" → "b"' for i in range(8)] + [
-        "~ aram: … and 4992 more fields"
+    assert lines[1:] == [
+        *(f'~ aram: f{i:04}: "a" → "b"' for i in range(8)),
+        "~ aram: … and 4992 more fields",
+        "+ new: f0=1, f1=1, f2=1, f3=1, f4=1, f5=1, f6=1, f7=1, +1 more fields",
     ]
 
 

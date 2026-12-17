@@ -2,12 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.7 — foundation done, address directory started.** The app starts, answers
-> `GET /healthz`, logs requests, keeps time in UTC (shown in Yerevan time) and migrates the
-> database to the full 0.2 schema, tested on SQLite and PostgreSQL 18. Street names: a raw
-> OpenStreetMap snapshot script and its checking loader, a name normaliser, a matching key and
-> transliteration between Armenian, Russian and Latin script; no data or pages yet.
-> Next: the Yerevan address directory (0.3). Plan: [TASKS.md](TASKS.md).
+> Status: **0.2.8 — foundation done, address directory started.** The app starts, answers
+> `GET /healthz`, logs requests and migrates the database to the full 0.2 schema (SQLite and
+> PostgreSQL 18). Yerevan's street directory is built from OpenStreetMap: 1 350 streets, blocks
+> and metro stations, not in the database yet; no pages yet.
+> Next: districts, the directory seed and the street matcher (0.3). Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.
@@ -41,6 +40,7 @@ TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  
 uv run ruff check .     # lint
 uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
 uv run python scripts/osm_snapshot.py   # check the snapshot: summary + review list of odd names
+uv run python scripts/build_streets.py  # snapshot + data/street_overrides.json → street directory
 ```
 
 ## Links
@@ -64,3 +64,7 @@ Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 ## License
 Source available, all rights reserved. Apart from viewing and forking on GitHub (GitHub Terms
 of Service, D.5), no licence is granted to use, copy, modify or distribute the code.
+
+Exception: the street data (`src/luyska/addresses/data/`, `data/street_overrides.json`) is
+© OpenStreetMap contributors, under the
+[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

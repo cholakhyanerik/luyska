@@ -735,3 +735,42 @@ Format: `D-NNN · date · decision` — why; alternatives.
   `fetch_streets.py`'s checks (the file waits on disk between hand runs); Unicode's
   confusables or a script per language tag (LUY-124 picks names per language); the full review
   list in a file (`--limit 0` prints it).
+- **D-042 · 2026-12-17 · Street directory build (LUY-124): `scripts/build_streets.py` writes one
+  entry per normalised Armenian name (roads, blocks and stations together; blocks and stations
+  get their type word in hy/ru/en when the name has none) to
+  `src/luyska/addresses/data/yerevan_streets.json`, one entry per line, keyed by slug; districts
+  are OSM relation ids until LUY-015; entries that OSM and the rules cannot settle are settled in
+  `data/street_overrides.json`, where each says why. Beyond D-037's rules: (1) an entry keeps its
+  committed slug; (2) an `old_name` / `alt_name` is an alias only when every block or station of
+  the entry (every road, if it has only roads) carries it, and never when it is another entry's
+  name, shortens or extends one, or names a district or the city; (3) an address-only name that
+  shortens or extends the name of an entry in the same district is listed, not added; (4) a
+  district also counts when three addresses of the street lie in it; (5) a block or road named
+  like a district or the city makes no entry; (6) an override that matches nothing is listed and
+  stops nothing, two entries with one slug stop the build.** Why: the snapshot gives 1 350
+  entries (1 242 streets, 98 blocks, 10 stations) and 262 aliases; 40 of the 50 ENA names of
+  `docs/street-sources.md` now resolve by `street_key()` alone (two to a block or a street of one
+  name), the rest being shortened first names, a synonym, a district and four missing streets
+  (LUY-019, LUY-123); no. 1, «ԼԵՆԻՆԱԿԱՆԻ», is
+  Սեբաստիայի փողոց (OSM `old_name` on 47 of 50 segments). (1) Slugs are in URLs and the seed
+  updates rows by them: when OSM editors unify a romanisation, new slugs would leave every saved
+  place on a row no outage reaches. (2) The security-auditor agent showed one-segment ways taking
+  «Մաշտոցի պողոտա» (ENA's short form of Մեսրոպ Մաշտոցի) and a whole district's name, and one
+  road renaming a block; the reviewer agent, that merging a stray way silenced the old name
+  «Ներքին Շենգավիթ 12-րդ» of a street with 44 addresses — merged spellings no longer count. Two
+  keys that share only a number are not similar («9-րդ փողոց», «Նորքի 9-րդ փողոց»: the first
+  version of the rule dropped three real old names). (3) «Գեներալ Սաֆարյանի» is «Գեներալ Նվեր
+  Սաֆարյանի» in Avan, but «Քոչինյան փողոց» (35 addresses, Nor Nork) is not «Անտոն Քոչինյանի» in
+  Kentron. (4) Streets on a district border carry addresses on both sides: Վախթանգ Անանյան has 39
+  in Ajapnyak, none of its ways. Renamed streets with a leftover segment under the old name were
+  merged where the addresses agree (Այգեստան 9-րդ, Նորքի 5-րդ and 10-րդ); Ամիրյան stays its own
+  street as D-037 says, though all 24 ways of Պապ Թագավորի carry it as old name (LUY-019 decides).
+  Two streets with one name stay one entry (Հովհաննիսյան in Shengavit and Nor Nork, 10.7 km
+  apart): ENA's rows name no district either; the review list shows elements 2 km apart. The diff
+  now shows what a list gained and lost, changes before additions, and everything with
+  `--limit 0`: an alias behind five others, or the 21st change, was printed nowhere.
+  Alternatives: type, kind or source fields per entry (the name's type word says it, and the seed
+  needs none); old names accepted on a majority of segments (no threshold separates Լենինականի,
+  47 of 50, from «улица Нар-Дос», 9 of 40); transliterated ru names where OSM has none (D-040:
+  not stored; LUY-128 writes them); a test that rebuilds the file (the snapshot is not in the
+  repository: a test compares the file with the overrides instead).
