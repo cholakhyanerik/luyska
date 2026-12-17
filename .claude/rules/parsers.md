@@ -123,6 +123,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   street's type word → `way` (lane or section before the house: match "<street> <way>" first),
   `ranges`, `unread` (store it as an `UnparsedLine`, never drop it). A range is every number in
   it: ENA names no side. New real forms join the lists in `tests/test_houses.py`.
+- Search (D-049, `luyska/addresses/search.py`): `load_search(session, city_id)` once per process,
+  then `search(query)` for text a person is still typing; `match()` is for ENA's whole names.
+  After a change of the order, run the systematic test (every name finds its own street first).
 - Transliteration (D-040, `luyska/addresses/translit.py`): `to_latin` (OSM's English scheme,
   for slugs) and `to_cyrillic` (Russian habits; it reproduces ENA's Russian page) only go out
   of Armenian. Spellings in other scripts are compared by `translit_key()` (never stored),

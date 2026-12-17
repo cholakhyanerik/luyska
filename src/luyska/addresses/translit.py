@@ -28,7 +28,7 @@ from typing import Final
 
 from luyska.addresses.normalize import normalize_name
 
-__all__ = ["MAX_KEY_TEXT", "to_cyrillic", "to_latin", "translit_key"]
+__all__ = ["MAX_KEY_TEXT", "to_cyrillic", "to_latin", "translit_key", "translit_prefixes"]
 
 # Armenian letters, capital and small, «և» included (U+0531 to U+0556, U+0561 to U+0587).
 _ARMENIAN_WORD: Final = re.compile(
@@ -216,12 +216,44 @@ def translit_key(text: str) -> str:
     and «Արմենուհի» share one, and Ho right after Seh, Za, Ken, Keh, Tso, Tsa or Dza reads as
     the Latin digraph those letters make with "h" (no name in the 2026-12-16 snapshot has one).
     """
+    latin = _folded(_one_latin(text))
+    return _Y_AS_I.sub("i", " ".join(_without_ending(word) for word in latin.split()))
+
+
+# An unfinished word may stop inside a digraph: its last Latin letters and what may follow them.
+_UNFINISHED: Final = (("c", "h"), ("z", "h"), ("d", "j"), ("o", "u"), ("y", "e"))
+
+
+def translit_prefixes(word: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What `translit_prefixes(name)[0][0]` of a name may start with when `word` is its beginning:
+    the sure forms, then guesses.
+
+    The first form is `translit_key` with the ending kept ("Ani" is no beginning of «Անդրանիկ»);
+    for a whole word of a name it is what to compare with. A last "i" or "y" may be either
+    ("Bagrami", "Abovy" of «-յան»). The guesses take the word to stop inside a digraph: "Z" of
+    "Zh", "C" of "Ch", "D" of "Dj", "O" of "Ou", "Y" of "Ye". None for a lone Ho, which Russian
+    drops or writes as Ge: too little to go by."""
+    if normalize_name(word[:MAX_KEY_TEXT]) in ("h", "հ"):
+        return (), ()
+    latin = _one_latin(word)
+    folded = _folded(latin).strip()
+    if not folded:
+        return (), ()
+    sure = [_Y_AS_I.sub("i", folded)]
+    if folded[-1] in "iy":
+        sure += [f"{folded[:-1]}i", f"{folded[:-1]}y"]
+    guesses = [_folded(latin.rstrip() + add) for end, add in _UNFINISHED if latin.endswith(end)]
+    sure = list(dict.fromkeys(sure))
+    return tuple(sure), tuple(guess for guess in guesses if guess not in sure)
+
+
+def _one_latin(text: str) -> str:
+    """`text` normalised and in one Latin spelling, its variants not folded yet."""
     joined = _APOSTROPHES.sub("", normalize_name(text[:MAX_KEY_TEXT]))
     latin = to_latin(joined).translate(_CYRILLIC_TO_LATIN).translate(_CARONS)
     # Again once the marks are off: an accented Cyrillic letter («ѓ») leaves its base letter.
     latin = _MARKS.sub("", unicodedata.normalize("NFKD", latin)).translate(_CYRILLIC_TO_LATIN)
-    latin = _folded(_ONLY_H.sub("g", _SEPARATORS.sub(" ", latin)))
-    return _Y_AS_I.sub("i", " ".join(_without_ending(word) for word in latin.split()))
+    return _ONLY_H.sub("g", _SEPARATORS.sub(" ", latin))
 
 
 def _folded(latin: str) -> str:

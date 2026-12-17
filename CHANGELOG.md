@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.0] - 2026-12-17
+
+Closes the milestone "Address directory (Yerevan)".
+
+### Added
+- Street search (LUY-021, D-049), `luyska.addresses.search`: the beginning of a name in Armenian,
+  Russian or Latin letters → streets, best first, in about a millisecond. «Баг», "Bagh", «Բաղ»
+  and "Bagramian" find Բաղրամյան; words in any order, old names, type words that only choose the
+  order, unfinished digraphs ("Z" of "Zh") and whole addresses («г. Ереван, ул. Абовяна, д. 5»)
+  are understood; a first name the directory lacks («Ованес Туманян») does not stop it.
+- `translit_prefixes()`, `name_words()`, `has_ordinal()` and `starts_type_word()`, its helpers.
+
 ## [0.2.15] - 2026-12-17
 
 ### Added

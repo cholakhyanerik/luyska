@@ -919,3 +919,27 @@ Format: `D-NNN · date · decision` — why; alternatives.
   22 հասցեի տարածքներ» one): what could be read in two ways is unread now, company names in «» and
   parts of a building («16 корп. 2») are set aside as one piece, only a list of numbers goes as
   rooms, and a test checks over 5 000 random mixes that no number disappears.
+- **D-049 · 2026-12-17 · Street search (LUY-021): an in-memory index over every word of every name
+  (hy, ru, en, aliases); each query word must begin a word of its own in one name, as written,
+  by sound (`translit_prefixes()`: the transliteration key with its ending kept) or by a guess
+  (an unfinished digraph); type words choose the order, not the streets; a number may be the
+  house, so streets without it are listed too; when nothing is found, the city, unfinished ends
+  and first names are dropped one by one; the order is in the module's docstring.** Why: prefixes
+  of the stored norms would miss later words («Маршала Баграмяна» by «Баг») and other scripts, and
+  need an index per language with its own operator class on PostgreSQL; 1 350 streets fit in
+  memory. `translit_key()` drops endings, so "Ani" would begin every «Ան…»; hence a prefix form
+  that keeps them, with the key only for whole words («Комитаса»). «улица Комитаса» must find the
+  avenue: people do not know the type. The reviewer agent showed that people type addresses:
+  «Абовяна 2» found only another street numbered 2 (104 streets were lost for some house), and
+  «Ованес Туманян», «Абовяна д. 5», "5 Abovyan St" nothing; an ordinal («9-я») still means a
+  numbered street. The security-auditor agent showed an empty word («Абовяна-.») that raised, and
+  that giving query words to name words by trying every order took seconds for a name of ten
+  words: it keeps the best way per set of words now, and indexes ten words of a name. Measured
+  over the directory: 0.3 ms median, 6 ms for the slowest full name, 9 ms for the worst letter,
+  35 ms for a hostile query of eight letters; the index takes 0.4 s to build. Every name finds its
+  own street first, every old name finds its street (9 of 269 share it with another); of 52 901
+  beginnings of names (three languages, and the Armenian one in Latin and Cyrillic letters) 9 miss
+  their street, all a Latin "h" where the English name is a translation (Republic Square).
+  Armenian ordinals in Cyrillic («1-ин погоц») are not understood. Alternatives: `pg_trgm` (not on
+  SQLite, no scripts); a ranking by popularity (no data yet); misspellings (the matcher has them for
+  ENA; a person sees the list and corrects).

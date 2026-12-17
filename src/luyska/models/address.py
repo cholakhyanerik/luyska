@@ -18,7 +18,8 @@ street names.
   The database refuses a blank norm and a name without its norm (or the reverse), on SQLite and
   PostgreSQL alike; it cannot tell a stale norm from a fresh one.
 - Indexes serve equality lookups: cities by `norm_*`; districts and streets by (`city_id`,
-  `norm_*`); street aliases by `norm`. Prefix search runs on an in-memory copy (LUY-021).
+  `norm_*`); street aliases by `norm`. Prefix search runs on an in-memory copy
+  (`luyska.addresses.search`).
 - `slug`: lower-case Latin words joined by hyphens, unique per city (cities: unique across the
   country — villages that share a name carry their marz, `norashen-ararat`; the seed checks it).
   It names the place in URLs (`/hy/yerevan/kentron/baghramyan`, LUY-039) and is the key

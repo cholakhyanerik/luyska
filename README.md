@@ -2,12 +2,13 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.15 — foundation done, address directory started.** The app starts, answers
-> `GET /healthz`, logs requests and migrates the database to the full 0.2 schema (SQLite and
-> PostgreSQL 18). Yerevan's street directory is built from OpenStreetMap: 12 districts and
-> 1 350 streets, blocks and metro stations; `flask seed-addresses` loads it, and the street matcher finds
-> the streets of ENA's Armenian spellings in it, and the house-number parser reads what follows
-> them. No pages yet. Next: the prefix search (0.3), then the ENA parser (0.4). Plan: [TASKS.md](TASKS.md).
+> Status: **0.3.0 — address directory of Yerevan done.** The app starts, answers `GET /healthz`,
+> logs requests and migrates the database (SQLite and PostgreSQL 18). The street directory is
+> built from OpenStreetMap: 12 districts and 1 350 streets, blocks and metro stations;
+> `flask seed-addresses` loads it. A matcher finds the streets of ENA's Armenian spellings, a
+> parser reads the house numbers, and a search finds streets by the beginning of a name in
+> Armenian, Russian or Latin letters. No pages yet. Next: the ENA parser (0.4).
+> Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
 - Warn the evening before and the morning of an outage at your saved addresses.

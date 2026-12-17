@@ -8,16 +8,11 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-021, LUY-022, LUY-023, LUY-024
+- **Next up:** LUY-022, LUY-023, LUY-024, LUY-026
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
 ---
-
-## 0.3.0 — Address directory (Yerevan)
-
-- **LUY-021** `feature` `S` — Prefix search service across three scripts
-  - Done when: «Баг» → Баграмяна first; < 20 ms over the full directory (an in-memory index: the `norm_*` B-tree indexes serve equality only); names and aliases are also found by `translit_key()` prefixes (D-040: "Bagh", «Баг», «Բաղ» and "Bagramian" find Բաղրամյան), and a query's last word may stop inside a digraph ("Z" of "Zh", "C" of "Ch", "D" of "Dj") — test.
 
 ## 0.4.0 — ENA parser (power)
 
@@ -62,7 +57,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-036** `feature` `S` — Home page: hero "Power at your address" + address form that works without JS
   - Done when: submitting the form without JS reaches the result page (test); the form's «Ստուգել» is the only primary button on the page and the hero address field is 64 px (`docs/design-system.pdf` pp. 13, 17).
 - **LUY-037** `feature` `S` — Street autocomplete (vanilla JS, debounce) on `GET /api/streets?q=` (rate-limited)
-  - Done when: API returns ≤ 10 ranked matches in < 50 ms; `q` longer than 100 characters gets 400 before any normalising (NFKC is quadratic on long compatibility runs, D-040; test with U+FDFA); excess requests get 429; limits key on the real client IP (the Worker overwrites `X-Forwarded-For` with `CF-Connecting-IP`, the app uses `ProxyFix`), and `/healthz` is exempt.
+  - Done when: API returns ≤ 10 ranked matches in < 50 ms, from `load_search()` (D-049) kept per process and built again after a set time (0.4 s; aliases added by an admin, LUY-102, must appear) without making a request wait; a hit shows the name in the page language and, when an old name matched, that name beside it, as text (`textContent`, never HTML: names come from OSM); `q` longer than 100 characters gets 400 before any normalising (NFKC is quadratic on long compatibility runs, D-040; test with U+FDFA); excess requests get 429; limits key on the real client IP (the Worker overwrites `X-Forwarded-For` with `CF-Connecting-IP`, the app uses `ProxyFix`), and `/healthz` is exempt.
 - **LUY-038** `feature` `S` — Address result page: today/tomorrow outages, link to the original text, "Follow this address"
   - Done when: fixture-backed test shows the right outages for a house inside and outside a range; layout as `docs/design-system.pdf` pp. 20–21 — "Follow" is the only primary button, chips show state only (source as text), gauge 220 px on phones; on phones Follow sits in the bottom action bar as a 56 px primary with the short label `place.follow_short` (pp. 21, 24); Report joins the bar with LUY-084.
 - **LUY-039** `feature` `S` — City → district → street pages with SEO URLs (`/hy/yerevan/kentron/baghramyan`)

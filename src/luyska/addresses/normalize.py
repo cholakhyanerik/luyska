@@ -36,7 +36,17 @@ from enum import StrEnum
 from itertools import pairwise, product
 from typing import Final, NamedTuple
 
-__all__ = ["INVISIBLE", "StreetKey", "StreetType", "normalize_name", "street_key", "type_word"]
+__all__ = [
+    "INVISIBLE",
+    "StreetKey",
+    "StreetType",
+    "has_ordinal",
+    "name_words",
+    "normalize_name",
+    "starts_type_word",
+    "street_key",
+    "type_word",
+]
 
 _WHITESPACE: Final = re.compile(r"\s+")
 # Characters that are never part of a name and show nothing: every default-ignorable code point
@@ -257,6 +267,7 @@ _APOSTROPHE: Final = re.compile(
 _LETTER_NUMBER: Final = re.compile(r"(?<!\w)([^\W\d_])(\d+)ի?(?!\w)")
 _PUNCTUATION: Final = re.compile(r"[^\w\s./-]|_")  # quotes, brackets, commas → separators
 _TOKEN: Final = re.compile(r"[^\s.]+\.?")  # a period ends a token: «Գ.ՆԺԴԵՀԻ» is two
+_HAS_TEXT: Final = re.compile(r"[^\W_]")  # «-.» and a lone slash are no words
 _INITIAL: Final = re.compile(r"[^\W\d_]\.")  # one letter and a period
 
 
@@ -297,6 +308,16 @@ def type_word(word: str) -> StreetType | None:
     return None if found is None else found[0]
 
 
+def has_ordinal(name: str) -> bool:
+    """Whether a number in `name` is an ordinal («2-րդ», «9-я», "1st"): a street's, no house's."""
+    return _ORDINAL.search(_APOSTROPHE.sub("", normalize_name(name))) is not None
+
+
+def starts_type_word(word: str) -> bool:
+    """Whether `word` (in normal form) is the beginning of a type word in any of the languages."""
+    return any(known.startswith(word) for known in (*_TYPE_OF, *_LATIN_TYPE_OF))
+
+
 def _head(found: list[_TypeWord]) -> int:
     """Which of the name's type words is the head (see `street_key`)."""
     modifier = [word.modifier for word in found]
@@ -308,6 +329,21 @@ def _head(found: list[_TypeWord]) -> int:
                 modifier[i] = True  # «Ազատության պողոտա նրբանցք», "Azatutyan Avenue lane"
     heads = [i for i, is_modifier in enumerate(modifier) if not is_modifier] or range(len(found))
     return max(heads, key=lambda i: (_RANK.get(found[i].type, 1), i))
+
+
+def _plain(name: str) -> str:
+    """`name` ready for `_tokens`: in normal form, ordinals as numbers, no punctuation."""
+    text = _APOSTROPHE.sub("", normalize_name(name))
+    text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", text))
+    text = _LETTER_NUMBER.sub(r"\1 \2", text)
+    return _DEAD_END.sub(lambda found: found[0].replace(" ", "-"), text)
+
+
+def name_words(name: str) -> list[tuple[str, StreetType | None]]:
+    """The words of `name` as `street_key` reads them, each with its type if it is a type word;
+    endings stay (the search matches beginnings of words, LUY-021)."""
+    words = ((token.rstrip("."), _type_of(token)) for token in _tokens(_plain(name)))
+    return [(word, found and found[0]) for word, found in words if _HAS_TEXT.search(word)]
 
 
 def _word(token: str) -> str:
@@ -347,10 +383,7 @@ def street_key(name: str) -> StreetKey:
     «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
     when nothing is left (blank input, initials only): it matches nothing.
     """
-    text = _APOSTROPHE.sub("", normalize_name(name))
-    text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", text))
-    text = _LETTER_NUMBER.sub(r"\1 \2", text)
-    text = _DEAD_END.sub(lambda found: found[0].replace(" ", "-"), text)
+    text = _plain(name)
     found: list[_TypeWord] = []
     words: list[str] = []
     initials: list[str] = []
