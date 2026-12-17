@@ -110,6 +110,14 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   key and type (LUY-124's build lists them): only spelling variants of one street may.
   Comments and docstrings avoid words made only of look-alike letters (RUF002/003); tests
   write mixed-script strings with `\N{…}` escapes (tool input decodes `\u`).
+- Matcher (D-046, `luyska/addresses/match.py`): `load_matcher(session, city_id)` once per run,
+  then `match(name)` → matches, best first; `sure_match()` is the one street a name certainly
+  means. Several matches, or one below `SURE` (a related type, one letter off, a surname with
+  other initials), are candidates: alert all as "possibly your address". Order: own name, alias,
+  first names missing. A wrong or missing match is fixed in the data (an alias in the overrides)
+  before the rules; an old name that another entry still has goes under `former`, after checking
+  that the whole street was renamed. New ENA spellings join
+  `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output.
 - Transliteration (D-040, `luyska/addresses/translit.py`): `to_latin` (OSM's English scheme,
   for slugs) and `to_cyrillic` (Russian habits; it reproduces ENA's Russian page) only go out
   of Armenian. Spellings in other scripts are compared by `translit_key()` (never stored),

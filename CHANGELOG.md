@@ -3,6 +3,32 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.13] - 2026-12-17
+
+### Added
+- Street matcher (LUY-019, D-046), `luyska.addresses.match`: an Armenian name as ENA writes it →
+  the streets it may mean, best first, each with a confidence. It knows old names, dropped first
+  names, initials, missing type words and words one letter off; several or unsure matches are
+  candidates, never a silent pick. All 149 real spellings of
+  `tests/fixtures/ena/yerevan-street-names.json` (labelled by hand) come out right, the nine that
+  are no street of the directory included.
+- `former` in `data/street_overrides.json`: an old name that a leftover segment still carries.
+  ENA's «ԱՄԻՐՅԱՆ» reaches Ամիրյան and Պապ Թագավորի.
+- Aliases Ծովակալ Իսակովի, Գյուլիքևխյան, Զարյան, Սիլիկյան խճուղի (the old and the new highway)
+  and Հովհաննես Բաղրամյան, as ENA shortens or words them.
+
+### Changed
+- `street_key()` folds the genitive «ու» of names in «ի» (Երևանցու = Երևանցի), separates a block's
+  letter and number («Գ1» = «Գ-1») and knows «մ/շ» and «մկշ.» (microdistrict). No two streets of
+  the directory share a key because of it, and the built directory is the same.
+- The build lists a new entry whose name shortens or extends another's, which would take the short
+  form ENA uses from it.
+
+### Security
+- An OSM `old_name` without a type word («Մաշտոցի») passed the build's check for short forms of
+  other streets without a review line: one hostile way could have drawn the alerts of Մեսրոպ
+  Մաշտոցի պողոտա. Found by the security-auditor agent; the committed directory held no such alias.
+
 ## [0.2.12] - 2026-12-17
 
 ### Added

@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-019, LUY-127, LUY-020, LUY-021
+- **Next up:** LUY-127, LUY-020, LUY-021, LUY-022
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.3.0 — Address directory (Yerevan)
 
-- **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
-  - Done when: ≥ 98 % correct on 100 real street spellings from ENA's Armenian pages (D-037); a street's own name beats another street's alias, but a renamed street with a leftover segment returns both (all 24 ways of Պապ Թագավորի, 101 addresses, have `old_name` Ամիրյան; the street still called Ամիրյան is 1 way, 16 addresses: an ENA row «ԱՄԻՐՅԱՆ» must reach both — the build lists such names as clashes and stores none, D-042); the type word decides between same-named objects («ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ փող.» is the street, not its lane; Սասունցի Դավիթ station or street) — it compares `street_key()` keys and types (D-039): a row without a type word («ԴԱՎԹԱՇԵՆ-4», type None) takes any type, an empty key matches nothing, a key shared by two entries of one type returns both as candidates, and a name with initials («Գ. ՔՈՉԱՐ») prefers a street whose first word starts with them and never counts as an exact hit on a street named by the surname alone; the shortened, synonym and old-name cases of `docs/street-sources.md` resolve through aliases (Զարյան → Նաիրի Զարյան, Ծովակալ Իսակովի → Ադմիրալ Իսակովի, Նորքի 9 → Սարգիս Բաղդասարյան); ambiguous names return candidates.
 - **LUY-127** `feature` `S` — Armenian type words typed in Latin («poghots», «poxota», «nrbantsk»)
   - Done when: `street_key()` + `translit_key()` give "Baghramyan poghota", "Baghramyan poxota", "Komitasi poghots" and "Saryan nrbantsk" the key and type of «Բաղրամյան պողոտա», «Կոմիտասի փողոց» and «Սարյան նրբանցք» (chat Latin; today they keep the type word in the key, D-040); the approach (listed Latin forms in `_TYPE_WORDS`, as "taghamas" is, or tokens compared by `translit_key` with the Armenian type words without a circular import) is recorded in `docs/decisions.md`; no Russian or English name changes key or type over the snapshot (checked by hand, noted in the decision).
 - **LUY-020** `feature` `S` — House-number parser
@@ -32,12 +30,12 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-023** `test` `S` — ENA fixtures: hy + ru pages (planned + emergency), incl. older Wayback Machine snapshots
   - Done when: ≥ 30 planned announcements saved under `tests/fixtures/ena/`; `scripts/save_fixture.py` exists.
 - **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
-  - Done when: every row of the fixtures parses; the Armenian page is the one resolved (the ru/en pages drop the street in some rows and garble initials, D-037); rows without a type word (29.5 % of Yerevan rows: «ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41», metro stations «մ/կայ.» without a house) split into name and house — the trailing token is the house, «-4» stays in the name (test); malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window); a subscriber-count column only if the map needs it.
+  - Done when: every row of the fixtures parses; the Armenian page is the one resolved (the ru/en pages drop the street in some rows and garble initials, D-037); rows without a type word (29.5 % of Yerevan rows: «ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41», metro stations «մ/կայ.» without a house) split into name and house — the trailing token is the house, «-4» stays in the name (test); a lane or dead end after its street («ԱՃԱՌՅԱՆ փող. 2 փակ. 6», «ԽԱՂԱՂ ԴՈՆԻ փող. 1 նրբ. 5») belongs to the name (`match()` finds Աճառյան's 2nd dead end), tried without it when nothing matches, and a section («4 մ/շ 2 հատված 33», «4 մկշ. 2 հատ.») does not (test); malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window); a subscriber-count column only if the map needs it.
 - **LUY-026** `feature` `M` — Planned-outage text parser
   - Done when: day (year inferred), district blocks, time ranges (an end past midnight, `24:00` included, lies on the next day), street + house lists, «մասնակի» partial flag, non-residential notes extracted from all fixtures.
 - **LUY-027** `feature` `S` — Resolver: parsed addresses → `OutageTarget`; unresolved → `UnparsedLine` with reason
-  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one; a row naming a whole district («ԴԱՎԹԱՇԵՆ թաղ.», no house) becomes a district-level target, not a street (D-033, D-037), and district names are compared by `street_key()` («Նորք Մարաշ» / «Նորք-Մարաշ», D-043).
-  - Depends: LUY-019, LUY-020
+  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one; a row naming a whole district («ԴԱՎԹԱՇԵՆ թաղ.», no house) becomes a district-level target, not a street (D-033, D-037), and district names are compared by `street_key()` («Նորք Մարաշ» / «Նորք-Մարաշ», D-043); names go through `load_matcher()` once per run: `sure_match()` gives the street, every other match becomes a target flagged "possibly your address" (D-046; how a target stores that is decided here), and a planned announcement's district may choose between several matches, makes a sure one "possibly" when the street lies elsewhere and a fuller name lies in it (a bare «ՎԱՐԴԱՆՅԱՆ փող.» is sure, though Գևորգ, Հրանտ and Երեմ Վարդանյան have streets too), and never drops the only one (ENA lists Մինաս Ավետիսյան under Nor Nork, OSM has it in Kanaker-Zeytun).
+  - Depends: LUY-020
 - **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
   - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`).
 - **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
@@ -45,8 +43,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
   - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
 - **LUY-123** `chore` `S` — Every Yerevan name in ENA's emergency fixtures resolves or is in `data/street_overrides.json`
-  - Done when: a test runs the matcher over every Yerevan street, block and station name in the LUY-023 emergency fixtures (135 distinct names in the log on 2026-12-16): each resolves, or the overrides file holds it as a new entry (district, hy/ru/en), as an alias of a mapped street, or as "unidentified" with what was tried; it starts from the four of `docs/street-sources.md` still missing (Էջմիածնի խճ., Զեյթունի 4-րդ, Գործկոմի, Հաղթանակի; Լենինականի is an alias of Սեբաստիայի, D-042).
-  - Depends: LUY-019, LUY-023
+  - Done when: a test runs the matcher over every Yerevan street, block and station name in the LUY-023 emergency fixtures (135 distinct names in the log on 2026-12-16): each resolves, or the overrides file holds it as a new entry (district, hy/ru/en), as an alias of a mapped street, or as "unidentified" with what was tried; it starts from the names without a street in `tests/fixtures/ena/yerevan-street-names.json` (Էջմիածնի խճ., Զեյթունի 4 and 8, Գործկոմի, Հաղթանակի, Քանաքեռցու, Օղակաձև այգի), and gives the misspelt ones that only match one letter off an alias or a corrected name (Չոլագյան, Բագրատունյաց, Ռուստավելի, Ֆիզկուլտուրնիկերի).
+  - Depends: LUY-023
 - **LUY-031** `feature` `XS` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)
   - Done when: a test with a broken fixture triggers the alert.
 - **LUY-032** `research` `XS` — Look for fallback ENA channels (Facebook, Telegram, news)

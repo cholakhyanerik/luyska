@@ -848,3 +848,32 @@ Format: `D-NNN · date · decision` — why; alternatives.
   a `city` entry in each street file (a file per village for one line); `ON CONFLICT` upserts
   (two dialects, no report, still a second pass for old norms); deleting what left (places and
   outages refer to it); a data migration (the directory changes more often than the schema).
+- **D-046 · 2026-12-17 · Street matcher (LUY-019): an in-memory index of one city's Armenian names
+  and aliases, built per run; `match()` returns every street of the first step that finds any
+  (own name, alias, first names missing; with initials: the same initials, first names that start
+  so, the bare surname), then tries a related type (street, avenue, highway, alley; lane,
+  passage), then one unknown word one letter off. A match is sure when it is the only one and no
+  fallback was needed; everything else is a set of candidates. A `directory` alias equal to an
+  own name in key and type comes along with it, because the build lets one through only from the
+  new override field `former`.** Why: of 149 spellings on ENA's page 130 get a sure street, all
+  right; 10 get candidates and 9 rightly nothing. «ԱՄԻՐՅԱՆ» must reach a renamed street and its
+  leftover segment, while an own name beats any other alias; the snapshot shows one such street
+  (old name on 24 of 24 ways), the other 17 clashes being partial or noise, so a person marks it.
+  Confidence values are ranks, not probabilities: too few examples to measure any. Steps dropped:
+  a longer text meaning a shorter name (it gave «ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.» the street of another
+  Մելքոնյան, and an unresolved line is at least reviewed). One letter, not a similarity ratio:
+  every misspelling seen is one letter off, a ratio needs a threshold and a walk over all
+  streets, and surnames two letters apart are other people. `street_key()` gained the genitive
+  «ու», «Գ1» and two abbreviations, all from ENA's page. The reviewer agent found sure matches that
+  were wrong: partly matched aliases were dropped beside partly matched names («ՇԵՆԳԱՎԻԹ 10»), a
+  text without a type took an exact street and hid the block ENA means by it («ՆՈՐՔԻ 4»), aliases
+  without a type fitted every type, and the label of «ՍԻԼԻԿՅԱՆ խճուղի» hid that the old and the new
+  highway exist. Known risk, kept: a bare surname is sure on the street of that very name though
+  streets with first names exist (20 surnames: Տերյան, Վարդանյան …); ENA writes the first name where
+  two streets need it («ԱՇՈՏ ՀՈՎՀԱՆՆԻՍՅԱՆ»), and LUY-027 checks the announced district. The security-auditor agent
+  showed that an OSM `old_name` without a type word took a short form from its street (aliases come
+  before shortened names): the build refuses those now and lists new entries that shorten another.
+  Accepted: one OSM word equal to a misspelling ends its respelling; the line then goes to review,
+  never to a wrong street. Alternatives: a new alias source or
+  column for `former` (a migration for one street); SQL lookups per name (no respelling, a query
+  per row); matching ru and en names too (ENA's are transliterations, D-037; search is LUY-021).

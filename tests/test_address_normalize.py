@@ -1,6 +1,8 @@
 """Name normal form (LUY-008, LUY-017): spellings that differ only in form compare equal, and
 the matching key ignores type words, initials, ordinal forms and a final «ի»."""
 
+import time
+
 import pytest
 
 from luyska.addresses import normalize
@@ -196,6 +198,11 @@ def test_street_key(name: str, key: str, street_type: StreetType | None) -> None
         pytest.param("ՆՈՐ ՆՈՐՔԻ 7 զանգված", "Նոր Նորքի 7-րդ զանգված", id="ordinal in a block"),
         pytest.param("ԽՆԿՈ-ԱՊՈՐ փող.", "Խնկո Ապոր փողոց", id="hyphen in a name"),
         pytest.param("ՆՈՐՔԻ 9 փող.", "Նորքի 9-րդ փողոց", id="old name with an ordinal"),
+        pytest.param("Երևանցու փողոց", "Երևանցի փողոց", id="the genitive of a final Ini"),
+        pytest.param("Գ1 թաղ.", "Գ-1 թաղամաս", id="a block's letter and number"),
+        pytest.param("Գ1ի թաղ.", "Գ-1 թաղամաս", id="the same in the genitive"),
+        pytest.param("ՆՈՐ ՆՈՐՔԻ 4 մ/շ", "Նոր Նորքի 4-րդ զանգված", id="microdistrict, short"),
+        pytest.param("ՆՈՐ ՆՈՐՔԻ 4 մկշ.", "Նոր Նորքի 4-րդ միկրոշրջան", id="another short form"),
         pytest.param("ԱՇՏԱՐԱԿԻ խճ.", "Աշտարակի խճուղի", id="highway"),
         pytest.param("ԳԱՅԻ պող.", "Գայի պողոտա", id="avenue"),
         pytest.param("Մելիք Մելիքյան նրբանցք", "Մելիք Մելիքյան փողոց նրբանցք", id="osm lane"),
@@ -234,6 +241,7 @@ def test_the_type_tells_same_named_objects_apart(a: str, b: str) -> None:
         pytest.param("Ավան 4-րդ փողոց 1-ին նրբանցք", "Ավան 4-րդ փողոց 2-րդ նրբանցք", id="lanes"),
         pytest.param("Սարի Թաղի 5-րդ փողոց", "Սարի 5-րդ փողոց", id="no-period abbreviation"),
         pytest.param("2а переулок", "2 переулок", id="a lettered number is no ordinal"),
+        pytest.param("Բու փողոց", "Բ փողոց", id="a short word keeps its ending"),
     ],
 )
 def test_different_names_keep_different_keys(a: str, b: str) -> None:
@@ -343,3 +351,13 @@ def test_a_mark_after_a_folded_letter_keeps_the_norm_stable(name: str) -> None:
     once = normalize_name(name)
     assert normalize_name(once) == once
     assert street_key(once) == street_key(name)
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    ["Գ1 " * 20_000, "Գ" + "1" * 60_000 + "ա", "Գ-1-" * 15_000, "ու" * 30_000, "ի" * 60_000],
+)
+def test_street_key_runs_in_linear_time(hostile: str) -> None:
+    started = time.perf_counter()
+    street_key(hostile)
+    assert time.perf_counter() - started < 1  # ~0.1 s measured

@@ -43,7 +43,9 @@ missing; every entry needs `why`. Their fields:
 - a street, by its name with its type word, shown as written there: `name_ru`, `name_en` (null:
   none), in the directory's wording (a test checks), `slug`, `merge` (names in the snapshot that
   mean this entry: their elements join it, the spellings become aliases), `aliases`, `districts`
-  (slugs, added), `drop` (true: no entry). A name the snapshot does not have makes a new entry
+  (slugs, added), `drop` (true: no entry), `former` (old names that another entry still has, as
+  on a leftover segment of a renamed street: aliases all the same, and the matcher returns both
+  streets, D-046). A name the snapshot does not have makes a new entry
   if it has `districts`; naming an address-only value accepts it. An override that matches
   nothing is listed.
 
@@ -136,6 +138,7 @@ HEAD: Final = {
 # Review reasons of the build, most serious first; the loader's follow.
 STALE: Final = "override that matches nothing in the snapshot"
 HAND_CLASH: Final = "override alias that is another entry's name, left out"
+FORMER_FREE: Final = "former name in the overrides that no other entry has, left out"
 NO_ARMENIAN: Final = "no Armenian name, left out"
 CLASH: Final = "old or alternative name that is another entry's name, left out"
 SIMILAR: Final = "old or alternative name that shortens or extends another entry's, left out"
@@ -145,6 +148,7 @@ TOO_MANY: Final = f"more than {MAX_PIECES} names in one value, the rest left out
 FAR_APART: Final = "elements at least 2 km apart: several streets of one name?"
 TWO_NAMES: Final = "name:hy used, but the plain name is another"
 SHARED: Final = "alias of several entries, kept on each"
+NEW_SIMILAR: Final = "new entry whose name shortens or extends another entry's"
 VARIANTS: Final = "same key and type: spelling variants of one street?"
 NO_TYPE: Final = "no type word"
 TYPE_DIFFERS: Final = "type word other than the Armenian name's"
@@ -159,10 +163,10 @@ ADDRESS_ODD: Final = "address value that is a settlement, a district or several 
 ADDRESS_FEW: Final = f"address-only name on fewer than {MIN_ADDRESSES} addresses, left out"
 OFF_ROAD: Final = "name only on ways that are not roads, left out"
 BUILD_REASONS: Final = (
-    STALE, HAND_CLASH, SETTLEMENT, CLASH, SIMILAR, TOO_MANY, NO_ARMENIAN, PARTIAL, SHARED,
-    VARIANTS, FAR_APART, TWO_NAMES, NO_TYPE, NUMBER_DIFFERS, TYPE_DIFFERS, WRONG_SCRIPT,
-    ADDRESS_SIMILAR, ADDRESS_OLD, ADDRESS_AMBIGUOUS, ADDRESS_OTHER_TYPE, ADDRESS_NO_TYPE,
-    ADDRESS_ODD, ADDRESS_FEW, OFF_ROAD,
+    STALE, HAND_CLASH, FORMER_FREE, SETTLEMENT, CLASH, SIMILAR, TOO_MANY, NO_ARMENIAN, PARTIAL,
+    NEW_SIMILAR, SHARED, VARIANTS, FAR_APART, TWO_NAMES, NO_TYPE, NUMBER_DIFFERS, TYPE_DIFFERS,
+    WRONG_SCRIPT, ADDRESS_SIMILAR, ADDRESS_OLD, ADDRESS_AMBIGUOUS, ADDRESS_OTHER_TYPE,
+    ADDRESS_NO_TYPE, ADDRESS_ODD, ADDRESS_FEW, OFF_ROAD,
 )  # fmt: skip
 
 Norm = str
@@ -184,6 +188,7 @@ class Override:
     slug: str | None = None
     merge: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
+    former: tuple[str, ...] = ()
     districts: frozenset[int] = frozenset()  # relation ids
     drop: bool = False
 
@@ -197,7 +202,7 @@ class Overrides(NamedTuple):
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
 _DISTRICT_FIELDS: Final = {"name_hy": HY, **_NAME_FIELDS}
 _FIELDS: Final = frozenset(
-    {"why", "slug", "merge", "aliases", "districts", "drop"} | _NAME_FIELDS.keys()
+    {"why", "slug", "merge", "aliases", "former", "districts", "drop"} | _NAME_FIELDS.keys()
 )
 
 
@@ -318,6 +323,7 @@ def _override(name: str, value: object) -> Override:
         slug=slug,
         merge=_name_list(raw.get("merge", []), f"{where}, merge"),
         aliases=_name_list(raw.get("aliases", []), f"{where}, aliases"),
+        former=_name_list(raw.get("former", []), f"{where}, former"),
         districts=frozenset(DISTRICT_OF[slug] for slug in districts),
         drop=drop,
     )
@@ -446,8 +452,8 @@ class NameIndex:
         return {norm for norm, found in self._by_key.get(key.key, ()) if found is not key.type}
 
     def similar(self, name: str) -> set[Norm]:
-        """Entries of one type whose key is `name`'s with words left out, or the reverse
-        (`similar`); two such keys share a word."""
+        """Entries whose key is `name`'s with words left out, or the reverse (`similar`; two such
+        keys share a word), of one type; a missing type word on either side equals every type."""
         key = street_key(name)
         others = set().union(*(self._by_word.get(word, ()) for word in key.key.split()))
         return {
@@ -455,7 +461,7 @@ class NameIndex:
             for other in others
             if similar(key.key, other)
             for norm, found in self._by_key[other]
-            if found is key.type
+            if found is key.type or found is None or key.type is None
         }
 
 
@@ -793,6 +799,12 @@ class Builder:
                 else:
                     self.add_alias(norm, name)
                     self.by_hand.add(norm, name)
+            for name in override.former:
+                if self.current.same(name) - {norm}:
+                    self.add_alias(norm, name)
+                    self.by_hand.add(norm, name)
+                else:  # an ordinary alias, or the leftover segment is gone
+                    self.note(FORMER_FREE, "", norm, text=name)
         for norm, group in self.groups.items():
             self.choose_former_names(norm, group)
 
@@ -901,6 +913,9 @@ class Builder:
                 by_alias[street_key(alias)[:2]].setdefault(norm, alias)
             if key.type is None:
                 self.note(NO_TYPE, "", norm, text=name_hy)
+            # ENA drops first names: such an entry takes the short form from the other street.
+            if norm not in self.kept and (others := self.current.similar(name_hy) - {norm}):
+                self.note(NEW_SIMILAR, "", norm, *sorted(others), text=name_hy)
             if group.scattered():
                 self.note(FAR_APART, "", norm, text=name_hy)
             by_hand = override.names if (override := self.overrides.get(norm)) else {}

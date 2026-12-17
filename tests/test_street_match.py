@@ -1,0 +1,324 @@
+"""The street matcher (LUY-019): `luyska.addresses.match`."""
+
+import json
+from pathlib import Path
+from time import perf_counter
+
+import pytest
+import sqlalchemy as sa
+from flask_sqlalchemy import SQLAlchemy
+
+from luyska.addresses.match import (
+    SURE,
+    How,
+    Match,
+    StreetMatcher,
+    StreetName,
+    load_matcher,
+    sure_match,
+)
+from luyska.addresses.seed import read_directory, seed_addresses
+from luyska.languages import Language
+from luyska.models import AliasSource, City, Marz, SettlementKind, Street, StreetAlias
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ena" / "yerevan-street-names.json"
+ENA_NAMES: dict[str, list[str]] = json.loads(FIXTURE.read_text(encoding="utf-8"))["names"]
+
+
+class Directory:
+    """The package's directory behind a matcher, by slug instead of id."""
+
+    def __init__(self) -> None:
+        directory = read_directory()
+        self.slugs = [slug for _, slug in directory.streets]
+        ids = {key: i for i, key in enumerate(directory.streets)}
+        self.matcher = StreetMatcher(
+            [
+                *(StreetName(ids[key], c["name_hy"]) for key, c in directory.streets.items()),
+                *(
+                    StreetName(ids[key], alias.name, alias.source)
+                    for key, aliases in directory.aliases.items()
+                    for alias in aliases.values()
+                    if alias.language is Language.HY
+                ),
+            ]
+        )
+
+    def match(self, name: str) -> list[tuple[str, How]]:
+        return [(self.slugs[m.street_id], m.how) for m in self.matcher.match(name)]
+
+    def sure(self, name: str) -> str | None:
+        found = sure_match(self.matcher.match(name))
+        return None if found is None else self.slugs[found]
+
+
+@pytest.fixture(scope="module")
+def directory() -> Directory:
+    return Directory()
+
+
+def matcher(*names: str | tuple[str, AliasSource]) -> StreetMatcher:
+    """Own names, each a street of its own (ids 0, 1, …); `(name, source)` is an alias of the
+    street before it."""
+    found: list[StreetName] = []
+    street_id = -1
+    for name in names:
+        if isinstance(name, str):
+            street_id += 1
+            found.append(StreetName(street_id, name))
+        else:
+            found.append(StreetName(street_id, *name))
+    return StreetMatcher(found)
+
+
+def ids(matches: tuple[Match, ...]) -> list[int]:
+    return [match.street_id for match in matches]
+
+
+# --- ENA's spellings ----------------------------------------------------------------------------
+def test_at_least_98_percent_of_enas_spellings_match(directory: Directory) -> None:
+    """Right = exactly the labelled streets, best first; also none where there is none."""
+    assert len(ENA_NAMES) >= 100
+    slugs = set(directory.slugs)
+    assert all(slugs.issuperset(expected) for expected in ENA_NAMES.values())
+    wrong = {
+        name: found
+        for name, expected in ENA_NAMES.items()
+        if (found := [slug for slug, _ in directory.match(name)]) != expected
+    }
+    assert len(wrong) <= 0.02 * len(ENA_NAMES), wrong
+
+
+def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
+    """Over ENA's spellings: the resolver alerts these without "possibly"."""
+    sure = {name: slug for name in ENA_NAMES if (slug := directory.sure(name))}
+    assert len(sure) > 0.85 * len(ENA_NAMES)
+    assert {name: [slug] for name, slug in sure.items()} == {name: ENA_NAMES[name] for name in sure}
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        # The type word decides between objects of one name.
+        ("ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ փող.", [("marshal-babajanyan-street", How.NAME)]),
+        ("ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ նրբ.", [("marshal-babajanyan-street-lane", How.NAME)]),
+        ("ՍԱՍՈՒՆՑԻ ԴԱՎԻԹ մ/կայ.", [("sasuntsi-davit-metro-station", How.NAME)]),
+        ("ՍԱՍՈՒՆՑԻ ԴԱՎԻԹ փող.", [("sasuntsi-davit-street", How.NAME)]),
+        # None: every type, blocks first.
+        (
+            "ԴԱՎԹԱՇԵՆ-4",
+            [("davtashen-4th-block", How.NAME), ("davtashen-4th-street", How.NAME)],
+        ),
+        # Two entries of one name and type.
+        ("Բ1 թաղ.", [("b-1-block", How.NAME), ("b-1-microdistrict", How.NAME)]),
+        # Renamed, with a leftover segment under the old name: both, with and without a type.
+        ("ԱՄԻՐՅԱՆ փող.", [("amiryan-street", How.NAME), ("king-pap-street", How.ALIAS)]),
+        ("ԱՄԻՐՅԱՆ", [("amiryan-street", How.NAME), ("king-pap-street", How.ALIAS)]),
+        # An own name beats another street's alias («Դավթաշենի 2-րդ փողոց» is now Պարիս Հերունու).
+        ("ԴԱՎԹԱՇԵՆ-2", [("davtashen-2nd-block", How.NAME)]),
+        # Shortened, synonym and old names: hand-made aliases.
+        ("ԶԱՐՅԱՆ փող.", [("nairi-zaryan-street", How.ALIAS)]),
+        ("ԳՅՈՒԼԻՔԵՎԽՅԱՆ փող.", [("hayk-gyulikevkhyan-street", How.ALIAS)]),
+        ("ԾՈՎԱԿԱԼ ԻՍԱԿՈՎԻ պող.", [("admiral-isakov-avenue", How.ALIAS)]),
+        ("ՆՈՐՔԻ 9 փող.", [("sargis-baghdasaryan-street", How.ALIAS)]),
+        # Shortened, no alias.
+        ("ԽՈՐԵՆԱՑՈՒ փող.", [("movses-khorenatsi-street", How.SHORTENED)]),
+        # Initials.
+        ("Գ. ՔՈՉԱՐ փող.", [("gevorg-kochar-street", How.INITIALS)]),
+        ("ՔՈՉԱՐ Ե. փող.", [("yervand-kochar-street", How.INITIALS)]),
+        ("Հ. ԲԱՂՐԱՄՅԱՆ պող.", [("marshal-baghramyan-avenue", How.INITIALS)]),
+        # Review of LUY-019: a partly matched alias counts like a partly matched name.
+        (
+            "ՇԵՆԳԱՎԻԹ 10 փող.",
+            [
+                ("elvina-makaryan-street", How.SHORTENED),
+                ("verin-shengavit-10th-street", How.SHORTENED),
+            ],
+        ),
+        ("Մ. ԱՄԻՐՅԱՆ փող.", [("amiryan-street", How.SURNAME), ("king-pap-street", How.SURNAME)]),
+        # An alias without a type word («Կոնդ») has its street's type.
+        ("ԿՈՆԴԻ նրբ.", []),
+    ],
+)
+def test_the_cases_of_the_directory(
+    directory: Directory, name: str, found: list[tuple[str, How]]
+) -> None:
+    assert directory.match(name) == found
+
+
+def test_a_surname_of_several_streets_returns_them_all(directory: Directory) -> None:
+    found = directory.match("ՔՈՉԱՐ փող.")
+    assert {slug for slug, _ in found} == {
+        "gevorg-kochar-street",
+        "hrachya-kochar-street",
+        "yervand-kochar-street",
+    }
+    assert directory.sure("ՔՈՉԱՐ փող.") is None
+
+
+@pytest.mark.parametrize("name", ["ՆՈՐՔԻ 4", "ՆՈՐՔԻ-4", "ԲԱՂՐԱՄՅԱՆ", "ԴՈՒՐՅԱՆ"])
+def test_without_a_type_word_a_street_hides_no_block(directory: Directory, name: str) -> None:
+    """Review of LUY-019: ENA leaves the type out for blocks and drops first words, so an exact
+    hit on a street alone was sure and wrong."""
+    found = directory.match(name)
+    assert directory.sure(name) is None
+    assert len(found) > 1
+    if "4" in name:
+        assert "nor-nork-4th-block" in {slug for slug, _ in found}
+
+
+# --- Rules --------------------------------------------------------------------------------------
+@pytest.mark.parametrize("name", ["", "  ", "փ.", "Գ.", "«»", "Ա" * 201, "ՉԿԱ փող."])
+def test_nothing_matches_a_blank_long_or_unknown_name(name: str) -> None:
+    assert matcher("Աբովյան փողոց", "Գ.").match(name) == ()
+
+
+def test_word_order_does_not_matter() -> None:
+    streets = matcher("Մինաս Ավետիսյան 1-ին փողոց", "Մինաս Ավետիսյան 2-րդ փողոց")
+    assert streets.match("ԱՎԵՏԻՍՅԱՆ ՄԻՆԱՍ 2 փող.") == (Match(1, 1.0, How.NAME),)
+
+
+@pytest.mark.parametrize("source", [AliasSource.ENA, AliasSource.MANUAL])
+def test_an_own_name_beats_a_learned_alias(source: AliasSource) -> None:
+    streets = matcher("Ամիրյան փողոց", "Պապ Թագավորի փողոց", ("Ամիրյան փողոց", source))
+    assert ids(streets.match("ԱՄԻՐՅԱՆ փող.")) == [0]
+
+
+def test_a_learned_alias_is_found() -> None:
+    streets = matcher("Պապ Թագավորի փողոց", ("Գործկոմի փողոց", AliasSource.ENA))
+    assert streets.match("ԳՈՐԾԿՈՄԻ փող.") == (Match(0, 0.95, How.ALIAS),)
+
+
+def test_a_street_with_the_name_and_the_alias_is_one_match() -> None:
+    streets = matcher("Դրոյի փողոց", ("Դրոյ փողոց", AliasSource.DIRECTORY))
+    assert streets.match("ԴՐՈՅԻ փող.") == (Match(0, 1.0, How.NAME),)
+
+
+def test_initials_choose_the_first_name_and_never_make_a_surname_exact() -> None:
+    streets = matcher("Քոչարի փողոց", "Գևորգ Քոչարի փողոց", "Երվանդ Քոչարի փողոց")
+    assert streets.match("Գ. ՔՈՉԱՐ փող.") == (Match(1, 0.9, How.INITIALS),)
+    assert streets.match("ՔՈՉԱՐ փող.") == (Match(0, 1.0, How.NAME),)
+    (surname,) = streets.match("Հ. ՔՈՉԱՐ փող.")  # nobody's initial: the bare surname, unsure
+    assert (surname.street_id, surname.how) == (0, How.SURNAME)
+    assert surname.confidence < SURE
+    assert matcher("Երվանդ Քոչարի փողոց").match("Գ. ՔՈՉԱՐ փող.") == ()
+
+
+def test_a_directory_name_with_initials() -> None:
+    streets = matcher("Ս. Սարգսյան փողոց", "Սոս Սարգսյան փողոց", "Արա Սարգսյանի փողոց")
+    # The first name of the second street fits the initial as well: not sure.
+    assert streets.match("Ս.ՍԱՐԳՍՅԱՆ փող.") == (
+        Match(0, 1.0, How.NAME),
+        Match(1, 0.9, How.INITIALS),
+    )
+    assert ids(streets.match("ՍԱՐԳՍՅԱՆ փող.")) == [0, 1, 2]  # no exact hit on the first
+    assert ids(streets.match("Վ. ՍԱՐԳՍՅԱՆ փող.")) == []  # another person
+
+
+def test_numbers_must_agree() -> None:
+    streets = matcher("Նոր Նորքի 4-րդ զանգված", "Հաղթանակ 1-ին փողոց", "Նորքի 9-րդ փողոց")
+    assert ids(streets.match("ՆՈՐՔԻ 4 մկշ.")) == [0]
+    assert streets.match("ՆՈՐՔ թաղ.") == ()
+    assert streets.match("ՀԱՂԹԱՆԱԿԻ փող.") == ()
+    assert streets.match("9 փող.") == ()  # a number alone shortens nothing
+
+
+def test_only_the_first_words_may_be_missing() -> None:
+    streets = matcher("Ավետիս Ահարոնյանի փողոց", "Սարգսյան փողոց")
+    assert ids(streets.match("ԱՀԱՐՈՆՅԱՆԻ փող.")) == [0]
+    assert streets.match("ԱՎԵՏԻՍ փող.") == ()
+    assert streets.match("ՍՈՍ ՍԱՐԳՍՅԱՆ փող.") == ()  # another person's street
+
+
+def test_a_related_type_is_a_candidate_only_when_the_type_itself_has_none() -> None:
+    streets = matcher(
+        "Մոնթե Մելքոնյանի պողոտա", "Մելքոնյան փողոց", "Իսահակյան թաղամաս", "Գայի նրբանցք"
+    )
+    (found,) = streets.match("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.")
+    assert (found.street_id, found.how) == (0, How.NAME)
+    assert found.confidence < SURE
+    assert ids(streets.match("ՄԵԼՔՈՆՅԱՆ փող.")) == [1]
+    assert streets.match("ԻՍԱՀԱԿՅԱՆ փող.") == ()  # a block is no street
+    assert streets.match("ԳԱՅԻ պող.") == ()  # nor is a lane
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        ("ԱՐԱՄ ՉՈԼԱՔՅԱՆ փող.", [0]),  # replaced
+        ("ԱՐԱՄ ՉՈԼԱԳՅԱՆՑ փող.", [0]),  # added
+        ("ԱՐԱՄ ՉՈԼԳՅԱՆ փող.", [0]),  # dropped
+        ("ԱՐԱՄ ՉՈԼԱԳՅՆԱ փող.", [0]),  # swapped
+        ("ՉՈԼԱՔՅԱՆ փող.", [0]),  # shortened too
+        ("ԱՐԱՄ ՉՈԼԱՔՅԱՆՑ փող.", []),  # two letters
+        ("ԱՐԱՄ ԽՈԼԱԳՅԱՆ փող.", []),  # the first letter
+        ("ԱՐԱՄԱ ՉՈԼԱՔՅԱՆ փող.", []),  # two words
+        ("ԳԱՅՔԻ պող.", []),  # too short
+        ("ԱԲՈՎՅԱՆՑ փող.", [2]),
+    ],
+)
+def test_one_unknown_word_may_be_one_letter_off(name: str, found: list[int]) -> None:
+    streets = matcher("Արամ Չոլագյան փողոց", "Գայի պողոտա", "Աբովյան փողոց", "Ասատրյան փողոց")
+    matches = streets.match(name)
+    assert ids(matches) == found
+    assert all(match.confidence < SURE for match in matches)
+
+
+def test_a_known_word_is_not_respelled() -> None:
+    """Սարգսյան and Սարգիսյան may both be streets; a known one is never read as the other."""
+    streets = matcher("Արա Սարգսյանի փողոց", "Լևոն Սարգիսյանի փողոց")
+    assert streets.match("ԱՐԱ ՍԱՐԳԻՍՅԱՆ փող.") == ()
+
+
+def test_sure_match_needs_one_match_above_the_threshold() -> None:
+    sure, unsure = Match(1, SURE, How.NAME), Match(2, SURE - 0.01, How.NAME)
+    assert sure_match((sure,)) == 1
+    assert sure_match((unsure,)) is sure_match((sure, unsure)) is sure_match(()) is None
+
+
+def test_matching_is_fast(directory: Directory) -> None:
+    """A lookup must not walk the directory (rule 3), nor grow with a hostile text."""
+    texts = [
+        "\ufdfa" * 200,
+        "Ա" * 200,
+        "Ա. " * 66,
+        " ".join("ԱԲԳԴԵ" for _ in range(33)),
+        "1 " * 100,
+    ]
+    start = perf_counter()
+    for text in [*ENA_NAMES, *texts] * 5:
+        directory.matcher.match(text)
+    assert perf_counter() - start < 1.0  # ~50 ms measured
+
+
+# --- Database -----------------------------------------------------------------------------------
+def test_load_matcher_reads_one_citys_armenian_names(db: SQLAlchemy) -> None:
+    seed_addresses(db.session)
+    cities = dict(iter(db.session.execute(sa.select(City.slug, City.id))))
+    village = City(
+        slug="norashen-ararat", name_hy="Նորաշեն", kind=SettlementKind.VILLAGE, marz=Marz.ARARAT
+    )
+    db.session.add(Street(city=village, slug="abovyan-street", name_hy="Աբովյան փողոց"))
+    db.session.flush()
+    in_yerevan = sa.select(Street.slug, Street.id).where(Street.city_id == cities["yerevan"])
+    by_slug = dict(iter(db.session.execute(in_yerevan)))
+    for name, language, source in (
+        ("Գործկոմի փողոց", Language.HY, AliasSource.ENA),
+        ("Xyz Street", Language.EN, AliasSource.ENA),
+    ):
+        db.session.add(
+            StreetAlias(
+                street_id=by_slug["aghayan-street"], name=name, language=language, source=source
+            )
+        )
+    db.session.flush()
+    streets = load_matcher(db.session, cities["yerevan"])
+    assert ids(streets.match("ԱԲՈՎՅԱՆ փող.")) == [by_slug["abovyan-street"]]
+    assert ids(streets.match("ԳՈՐԾԿՈՄԻ փող.")) == [by_slug["aghayan-street"]]
+    assert ids(streets.match("ԱՄԻՐՅԱՆ փող.")) == [
+        by_slug["amiryan-street"],
+        by_slug["king-pap-street"],
+    ]
+    assert streets.match("Xyz Street") == ()  # Armenian names only
+    assert len(load_matcher(db.session, village.id).match("ԱԲՈՎՅԱՆ փող.")) == 1
+    assert load_matcher(db.session, village.id).match("ԱՂԱՅԱՆ փող.") == ()

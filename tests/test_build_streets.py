@@ -502,7 +502,7 @@ def test_no_spelling_of_a_district_or_the_city_is_an_old_name(old: dict[str, str
         committed={KENTRON: {"name_hy": "Հին Նորք", "name_ru": None, "name_en": 5}},
     )
     assert not any(key.startswith("aliases") for key in entry(built, "Նոր փողոց"))
-    assert len(reviewed(built, streets.SETTLEMENT)) == 1
+    assert len(reviewed(built, streets.SETTLEMENT)) == len(old)
 
 
 def test_a_street_does_not_take_a_districts_name_in_russian_or_english() -> None:
@@ -994,6 +994,44 @@ def test_an_override_that_matches_nothing_is_listed_and_stops_nothing() -> None:
         ("overrides", "Անհայտ թաղամաս"),
         ("overrides / aram-street", "Արամյի փողոց"),
     ]
+
+
+@pytest.mark.parametrize("old", ["Մաշտոցի", "Մ. Մաշտոցի", "Մաշտոց", "Մաշտոցի պողոտա"])
+def test_an_old_name_without_a_type_word_is_no_way_around_the_short_form(old: str) -> None:
+    """Regression (the security-auditor agent): one hostile way took ENA's «ՄԱՇՏՈՑԻ պող.»."""
+    built = build(
+        way(1, "Մեսրոպ Մաշտոցի պողոտա", name_en="Mesrop Mashtots Avenue"),
+        way(2, "Չար Մարդու պողոտա", name_en="Evil Man Avenue", old_name=old),
+    )
+    assert "aliases_hy" not in entry(built, "Չար Մարդու պողոտա")
+    assert reviewed(built, streets.SIMILAR) == [("evil-man-avenue / mesrop-mashtots-avenue", old)]
+
+
+def test_a_new_entry_that_shortens_or_extends_another_is_listed() -> None:
+    ways = (
+        way(1, "Մեսրոպ Մաշտոցի պողոտա", name_en="Mesrop Mashtots Avenue"),
+        way(2, "Մաշտոցի պողոտա", name_en="Mashtots Avenue"),
+    )
+    kept = {normalize_name("Մեսրոպ Մաշտոցի պողոտա"): "mesrop-mashtots-avenue"}
+    built = build(*ways, kept=kept)
+    assert reviewed(built, streets.NEW_SIMILAR) == [
+        ("mashtots-avenue / mesrop-mashtots-avenue", "Մաշտոցի պողոտա")
+    ]
+    kept[normalize_name("Մաշտոցի պողոտա")] = "mashtots-avenue"
+    assert reviewed(build(*ways, kept=kept), streets.NEW_SIMILAR) == []  # seen before
+
+
+def test_a_former_name_that_another_entry_still_has_is_an_alias_too() -> None:
+    """A renamed street with a leftover segment: nothing else may keep such a name (D-046)."""
+    built = build(
+        way(1, "Պապ Թագավորի փողոց", name_en="Pap street", old_name="Ամիրյան փողոց"),
+        way(2, "Ամիրյան փողոց", name_en="Amiryan street"),
+        overrides=[override("Պապ Թագավորի փողոց", former=["Ամիրյան փողոց", "Անհայտ փողոց"])],
+    )
+    assert entry(built, "Պապ Թագավորի փողոց")["aliases_hy"] == ["Ամիրյան փողոց"]
+    assert "aliases_hy" not in entry(built, "Ամիրյան փողոց")
+    assert reviewed(built, streets.CLASH) == []  # settled
+    assert reviewed(built, streets.FORMER_FREE) == [("pap-street", "Անհայտ փողոց")]
 
 
 def test_an_override_alias_that_is_another_entry_is_left_out_and_listed() -> None:
@@ -1550,6 +1588,9 @@ def test_every_link_joins_a_street_and_a_district_of_the_city(directory: dict[st
 
 
 def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]) -> None:
+    """Except those marked `former`: the matcher returns both streets for them (D-046)."""
+    former = {name for item in streets.read_overrides().streets for name in item.former}
+    assert former == {"Ամիրյան փողոց", "улица Амиряна", "Amiryan Street"}
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():
         for key in ("name_hy", "name_ru", "name_en"):
@@ -1559,7 +1600,8 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
         for key in ("aliases_hy", "aliases_ru", "aliases_en"):
             for alias in entry.get(key, ()):
                 owners = current[street_key(alias)[:2]]
-                assert not owners or slug in owners, (slug, alias)
+                assert alias in former or not owners or slug in owners, (slug, alias)
+                assert alias not in former or owners - {slug}, (slug, alias)
 
 
 def test_the_directory_holds_the_cases_the_rules_came_from(
@@ -1570,7 +1612,7 @@ def test_the_directory_holds_the_cases_the_rules_came_from(
     assert types.count(StreetType.STATION) == 10
     assert types.count(StreetType.BLOCK) > 80
     assert "Ամիրյան փողոց" in by_name
-    assert "aliases_hy" not in by_name["Պապ Թագավորի փողոց"]
+    assert by_name["Պապ Թագավորի փողոց"]["aliases_hy"] == ["Ամիրյան փողոց"]  # `former`
     lane = by_name["Մելիք Մելիքյան փողոց նրբանցք"]
     assert lane["aliases_hy"] == ["Մելիք Մելիքյան նրբանցք"]
     assert {"Սուվորովի փողոց", "Սուվորովի նրբանցք"} <= by_name.keys()
@@ -1601,6 +1643,6 @@ def test_the_directory_was_built_with_the_committed_overrides(
         if item.slug:
             assert directory["streets"][item.slug] is entry
         aliases = {a for key, found in entry.items() if key.startswith("aliases") for a in found}
-        assert {*item.merge, *item.aliases} <= aliases, item.name
+        assert {*item.merge, *item.aliases, *item.former} <= aliases, item.name
         linked = {fetch_streets.DISTRICT_SLUGS[district] for district in item.districts}
         assert linked <= set(entry["districts"])

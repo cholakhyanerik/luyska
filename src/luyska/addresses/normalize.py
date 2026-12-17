@@ -24,7 +24,7 @@ function. Steps:
 Changing these steps changes stored values: re-run the directory seed (`flask seed-addresses`)
 after any change, and keep the function idempotent (tests check it).
 
-`street_key()` goes further, for the matcher only (LUY-019; never stored): it drops street-type
+`street_key()` goes further, for the matcher only (`match`; never stored): it drops street-type
 words and returns the head one as a `StreetType` (the type decides between a street and its
 lane, D-037), drops initials, unifies ordinals and folds a final «ի». See its docstring.
 """
@@ -172,7 +172,7 @@ _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.PASSAGE: "անցուղի անցուղու անցում проезд проезда passage pass",
     StreetType.ROW: "շարք շարքեր линия линии ряд line lines",
     StreetType.BLOCK: (
-        "թաղամաս թաղ. զանգված միկրոշրջան массив массива микрорайон микрорайона мкр."
+        "թաղամաս թաղ. զանգված միկրոշրջան մ/շ մ/շ. մկշ. массив массива микрорайон микрорайона мкр."
         " квартал квартала кварт. block microdistrict district massive massif taghamas"
     ),
     StreetType.STATION: (
@@ -201,6 +201,8 @@ _RANK: Final = {
     StreetType.BLOCK: 0,
 }  # fmt: skip
 _FINAL_I: Final = "ի"
+# The genitive of a name in «ի» is «ու»: Խորենացի → Խորենացու, Արծրունի → Արծրունու.
+_GENITIVE_U: Final = re.compile("(?<=..[^ու])ու$")
 _VOWEL_STEM: Final = re.compile("(?<=[աոե])յ$")  # Սայաթ-Նովայի: «յ» joins «ի» to a vowel
 # Ordinals: «2-րդ», «1ին», «9-ի» (Մայիսի 9-ի), «2-й», «13th», «1-st», also with a letter after
 # the number and a hyphen (OSM's 19th-with-a-letter street of Սարի Թաղ) → the number and its
@@ -208,6 +210,8 @@ _VOWEL_STEM: Final = re.compile("(?<=[աոե])յ$")  # Սայաթ-Նովայի: 
 _ORDINAL: Final = re.compile(
     r"(?<!\w)(\d+)(?:([^\W\d_])-)?-?(?:րդ|ին|ի|ая|ый|ой|ий|ое|ья|ье|го|й|я|е|st|nd|rd|th)(?!\w)"
 )
+# ENA joins a block's letter and number, OSM puts a hyphen between («Գ1», «Գ-1»).
+_LETTER_NUMBER: Final = re.compile(r"(?<!\w)([^\W\d_])(\d+)ի?(?!\w)")
 _PUNCTUATION: Final = re.compile(r"[^\w\s./-]|_")  # quotes, brackets, commas → separators
 _TOKEN: Final = re.compile(r"[^\s.]+\.?")  # a period ends a token: «Գ.ՆԺԴԵՀԻ» is two
 _INITIAL: Final = re.compile(r"[^\W\d_]\.")  # one letter and a period
@@ -256,8 +260,9 @@ def _head(found: list[_TypeWord]) -> int:
 
 
 def _word(token: str) -> str:
-    """A name word: no period, final «ի» folded with the «յ» of a vowel stem; `""` if none."""
-    word = token.rstrip(".")
+    """A name word: no period, final «ի» folded with the «յ» of a vowel stem, and so its
+    genitive «ու»; `""` if none."""
+    word = _GENITIVE_U.sub("", token.rstrip("."))
     return _VOWEL_STEM.sub("", word.rstrip(_FINAL_I) or word)
 
 
@@ -280,15 +285,18 @@ def street_key(name: str) -> StreetKey:
     - ordinals become their number: «2-րդ», «1-ին», «2-й», «13-я», «13th» → «2», «1», «13»
       (ENA writes «ՍԻԼԻԿՅԱՆ 13», OSM «13-րդ»);
     - hyphens separate words: «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ», «ԽՆԿՈ-ԱՊՈՐ» = «Խնկո Ապոր»;
+      so do a letter and the number after it: «Գ1» = «Գ-1»;
     - a final «ի» goes from every Armenian word (Պետրոսյան = Պետրոսյանի, Արգիշտիի = Արգիշտի),
       with the «յ» a vowel stem takes before it (Սայաթ-Նովայի = Սայաթ-Նովա): ENA and OSM differ
-      in the genitive. Two names that differ only so share a key; the type and the matcher's
-      candidates decide (LUY-019).
+      in the genitive. So does «ու», the genitive of a name in «ի» (Երևանցու = Երևանցի), in
+      words of four letters and more. Two names that differ only so share a key; the type and
+      the matcher's candidates decide (`luyska.addresses.match`).
     Word order, first names and synonyms are left to the matcher: «Գ. ՔՈՉԱՐ փող.» →
     «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
     when nothing is left (blank input, initials only): it matches nothing.
     """
     text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", normalize_name(name)))
+    text = _LETTER_NUMBER.sub(r"\1 \2", text)
     text = _DEAD_END.sub(lambda found: found[0].replace(" ", "-"), text)
     found: list[_TypeWord] = []
     words: list[str] = []
