@@ -36,6 +36,7 @@ def load_script(name: str) -> ModuleType:
 
 fetch_streets = load_script("fetch_streets")
 osm = load_script("osm_snapshot")
+wording = load_script("street_wording")
 streets = load_script("build_streets")
 
 IDS = sorted(fetch_streets.DISTRICTS)
@@ -207,7 +208,7 @@ def test_russian_and_english_names_are_the_majority_over_the_segments() -> None:
     assert entry(built, "Թերյան փողոց") == {
         "name_hy": "Թերյան փողոց",
         "name_ru": "улица Теряна",
-        "name_en": "Teryan street",  # with «Teryan Street»: 3 of 5
+        "name_en": "Teryan Street",  # with «Teryan Street»: 3 of 5
         "districts": [KENTRON],
     }
 
@@ -243,7 +244,7 @@ def test_the_commonest_spelling_of_one_normal_form_is_shown() -> None:
 @pytest.mark.parametrize(
     ("tags", "reason", "text"),
     [
-        ({"name_en": "Melkumov srteet"}, streets.TYPE_DIFFERS, "Melkumov srteet"),
+        ({"name_en": "Melkumov srteet"}, streets.TYPE_DIFFERS, "Melkumov Srteet"),
         ({"name_ru": "1-я линия Мелкумова"}, streets.TYPE_DIFFERS, "1-я линия Мелкумова"),
         ({"name_ru": "268-я улица Мелкумова"}, streets.NUMBER_DIFFERS, "268-я улица Мелкумова"),
     ],
@@ -533,13 +534,13 @@ def test_blocks_and_stations_get_a_type_word_in_every_language() -> None:
         "charbakh-block": {
             "name_hy": "Չարբախ թաղամաս",
             "name_ru": "квартал Чарбах",
-            "name_en": "Charbakh block",
+            "name_en": "Charbakh Block",
             "districts": [KENTRON],
         },
         "charbakh-metro-station": {
             "name_hy": "Չարբախ մետրոյի կայարան",
             "name_ru": "станция метро Чарбах",
-            "name_en": "Charbakh metro station",
+            "name_en": "Charbakh Metro Station",
             "districts": [KENTRON],
         },
     }
@@ -839,7 +840,7 @@ def test_an_override_merges_variants() -> None:
         "shovroyan-street": {
             "name_hy": "Շովրոյան փողոց",
             "name_ru": "улица Шовроян",
-            "name_en": "Shovroyan street",
+            "name_en": "Shovroyan Street",
             "districts": [KENTRON],
             "aliases_hy": ["Շովրոյանի փողոց"],
         }
@@ -899,7 +900,7 @@ def test_an_entry_keeps_its_slug_when_osm_changes_the_english_name() -> None:
     kept = streets.kept_slugs({"aram-street": {"name_hy": "ԱՐԱՄԻ փողոց"}})
     built = build(renamed, kept=kept)
     assert list(built.streets) == ["aram-street"]
-    assert built.streets["aram-street"]["name_en"] == "Arami street"
+    assert built.streets["aram-street"]["name_en"] == "Arami Street"
     by_hand = [override("Արամի փողոց", slug="aram")]
     assert list(build(renamed, overrides=by_hand, kept=kept).streets) == ["aram"]
 
@@ -953,7 +954,7 @@ def test_an_override_can_rename_drop_and_add() -> None:
         "razmik-street": {  # the merged way's own names: the entry has no other
             "name_hy": "Ռազմիկի փողոց",
             "name_ru": "улица Размика",
-            "name_en": "Razmik street",
+            "name_en": "Razmik Street",
             "districts": [KENTRON],
             "aliases_hy": ["Ռազմիկի փ."],
         },
@@ -1032,12 +1033,13 @@ def test_overrides_that_contradict_each_other_stop_the_build(
     ("text", "message"),
     [
         ("{", "is not JSON"),
-        ("[]", "not an object of about, districts and streets"),
+        ("[]", "not an object of about, districts, words and streets"),
         ('{"about": "", "streets": []}', "streets are not an object"),
         ('{"about": "", "districts": [], "streets": {}}', "districts are not an object"),
+        ('{"about": "", "words": [], "streets": {}}', "words are not an object"),
         (
             '{"about": "", "streets": {}, "more": 1}',
-            "not an object of about, districts and streets",
+            "not an object of about, districts, words and streets",
         ),
         ('{"about": "", "streets": {"Ա": {"why": "x"}, "Ա": {"why": "y"}}}', '"Ա" is there twice'),
     ],
@@ -1103,6 +1105,129 @@ def test_a_malformed_district_override_is_refused(
     path.write_text(text, encoding="utf-8")
     with pytest.raises(streets.BuildError, match=message):
         streets.read_overrides(path)
+
+
+@pytest.mark.parametrize(
+    ("words", "message"),
+    [
+        ({"Nork": ["Norq"]}, 'word "Nork": not an object'),
+        ({"Nork": {"for": ["Norq"]}}, "why is missing"),
+        ({"Nork": {"why": "x", "for": "Norq"}}, "for: not a list"),
+        ({"Nork": {"why": "x", "use": "Norq"}}, 'unknown field "use"'),
+        ({"Nor Nork": {"why": "x"}}, '"Nor Nork" is not one word'),
+        ({"Nork": {"why": "x", "for": ["Norq 1"]}}, '"Norq 1" is not one word'),
+        ({"Nork": {"why": "x", "for": [1]}}, "for: not a list of words"),
+        ({"Nork": {"why": "x", "for": [[]]}}, "for: not a list of words"),
+        ({"A\N{CYRILLIC SMALL LETTER A}": {"why": "x"}}, "is not Russian or English like it"),
+        ({"Nork": {"why": "x", "for": ["Норк"]}}, "is not Russian or English like it"),
+        ({"Նորք": {"why": "x"}}, "is not Russian or English like it"),
+        (
+            {"Nork": {"why": "x", "for": ["Norq"]}, "Norc": {"why": "x", "for": ["Norq"]}},
+            '"Norq" has another spelling too',
+        ),
+        (
+            {"Nork": {"why": "x", "for": ["Norq"]}, "Norq": {"why": "x"}},
+            '"Norq" has another spelling too',
+        ),
+    ],
+)
+def test_a_malformed_word_is_refused(tmp_path: Path, words: object, message: str) -> None:
+    path = tmp_path / "overrides.json"
+    path.write_text(json.dumps({"about": "", "words": words, "streets": {}}), encoding="utf-8")
+    with pytest.raises(streets.BuildError, match=message):
+        streets.read_overrides(path)
+
+
+# --- Wording (the rules themselves: test_street_wording.py) --------------------------------------
+def with_words(words: dict[str, str], *items: Any) -> Any:
+    return streets.build(snapshot(*items), words=words)
+
+
+def test_spellings_of_one_name_vote_together_once_worded() -> None:
+    built = build(
+        way(1, "Ավան 3-րդ փողոց", name_en="Avan 3nd street"),
+        way(2, "Ավան 3-րդ փողոց", name_en="Avan 3-rd street"),
+        way(3, "Ավան 3-րդ փողոց", name_en="Avann 3rd street"),
+    )
+    assert entry(built, "Ավան 3-րդ փողոց")["name_en"] == "Avan 3rd Street"
+    assert list(built.streets) == ["avan-3rd-street"]
+
+
+def test_words_replace_spellings_and_an_unused_one_is_listed() -> None:
+    words = {"qanaqer": "Kanaker", "kanaker": "Kanaker", "norq": "Nork", "nork": "Nork"}
+    built = with_words(words, way(1, "Քանաքեռ 1-ին փողոց", name_en="Qanaqer 1st street"))
+    assert list(built.streets) == ["kanaker-1st-street"]
+    assert reviewed(built, streets.STALE) == [("words", "norq")]
+
+
+def test_a_spelling_replaced_by_a_districts_name_is_still_refused() -> None:
+    """«Kentrn» passes the guard, what the words make of it must not."""
+    built = with_words(
+        {"kentrn": "Kentron", "kentron": "Kentron"}, way(1, "Նոր փողոց", name_en="Kentrn")
+    )
+    assert entry(built, "Նոր փողոց")["name_en"] is None
+    assert reviewed(built, streets.SETTLEMENT) == [("way 1", "Kentrn")]
+
+
+def test_a_name_too_long_once_written_out_is_left_out_and_listed() -> None:
+    name = "ул. " * (osm.NAME_LENGTH // 4)
+    built = build(way(1, "Նոր փողոց", name_ru=name.strip()))
+    assert entry(built, "Նոր փողոց")["name_ru"] is None
+    assert reviewed(built, osm.TOO_LONG) == [("way 1", name.strip())]
+
+
+@pytest.mark.parametrize(
+    ("own", "tag", "old"),
+    [
+        ("Arno Babajanian street", "en", "Arno Babajanian street"),  # as OSM has it
+        ("Arno Babajanian street", "en", "Arno Babajanyan Street"),  # as the directory has it
+        ("Qanaqer street", "en", "Qanaker street"),  # a third spelling of the words
+        ("улица Сари Тах", "ru", "улица Сари Тах"),
+    ],
+)
+def test_an_old_name_that_is_a_current_name_before_its_wording_is_left_out(
+    own: str, tag: str, old: str
+) -> None:
+    """Regression (the security-auditor agent): entries were indexed by their reworded names
+    only, so OSM's own spelling of one was free for another street, without a review line."""
+    words = {"qanaqer": "Kanaker", "qanaker": "Kanaker", "kanaker": "Kanaker", "тах": "Таг"}
+    built = with_words(
+        words,
+        way(1, "Առնո Բաբաջանյան փողոց", **{f"name_{tag}": own}),
+        way(2, "Նոր փողոց", **{f"old_name_{tag}": old}),
+    )
+    assert not any(key.startswith("aliases") for key in entry(built, "Նոր փողոց"))
+    assert [text for _, text in reviewed(built, streets.CLASH)] == [old]
+
+
+def test_an_old_name_that_is_a_current_name_before_a_correction_by_hand_is_left_out() -> None:
+    built = build(
+        way(1, "Նար-Դոսի փողոց", name_ru="улица Нар-Дос"),
+        way(2, "Նոր փողոց", old_name_ru="улица Нар-Дос"),
+        overrides=[override("Նար-Դոսի փողոց", name_ru="улица Нар-Доса")],
+    )
+    assert "aliases_ru" not in entry(built, "Նոր փողոց")
+    assert [text for _, text in reviewed(built, streets.CLASH)] == ["улица Нар-Дос"]
+
+
+def test_an_old_name_that_the_words_make_a_district_is_left_out() -> None:
+    built = with_words({"kentrn": "Kentron"}, way(1, "Նոր փողոց", old_name_en="Kentrn"))
+    assert "aliases_en" not in entry(built, "Նոր փողոց")
+    assert len(reviewed(built, streets.SETTLEMENT)) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("\N{LATIN SMALL LETTER J WITH CARON}ork street", osm.ODD),  # its capital is two characters
+        ("Абовяна microdistrict", streets.WRONG_SCRIPT),  # "Block": mostly Cyrillic now
+    ],
+)
+def test_a_reworded_name_passes_the_loaders_checks_again(name: str, reason: str) -> None:
+    """Regression (the security-auditor agent)."""
+    built = build(block(1, "Ա-9 թաղամաս", name_en=name))
+    assert entry(built, "Ա-9 թաղամաս")["name_en"] is None
+    assert reviewed(built, reason) == [("way 1", name)]
 
 
 # --- The whole build -----------------------------------------------------------------------------
@@ -1238,7 +1363,7 @@ def test_the_command_writes_the_directory_and_prints_review_and_diff(
         f'  way 2: name: {osm.ODD}: "Evil \\x1b[2J"',
         "districts: 0 → 12 entries; 12 added, 0 removed, 0 changed",
         "directory: 0 → 1 entries; 1 added, 0 removed, 0 changed",
-        '+ aram-street: districts=["kentron"], name_en="Aram street", name_hy="Արամի փողոց",'
+        '+ aram-street: districts=["kentron"], name_en="Aram Street", name_hy="Արամի փողոց",'
         ' name_ru="улица Арама"',
         f"written: {out}",
     ]
@@ -1251,7 +1376,7 @@ def test_the_command_writes_the_directory_and_prints_review_and_diff(
         "aram-street": {
             "name_hy": "Արամի փողոց",
             "name_ru": "улица Арама",
-            "name_en": "Aram street",
+            "name_en": "Aram Street",
             "districts": [KENTRON],
         }
     }
@@ -1266,7 +1391,7 @@ def test_a_rebuild_keeps_the_committed_slugs_and_shows_the_change(
     assert command(raw_way(1, name="Արամի փողոց", **{"name:en": "Aram street"})) == 0
     capsys.readouterr()
     assert command(raw_way(1, name="Արամի փողոց", **{"name:en": "Pwned street"})) == 0
-    assert '~ aram-street: name_en: "Aram street" → "Pwned street"' in capsys.readouterr().out
+    assert '~ aram-street: name_en: "Aram Street" → "Pwned Street"' in capsys.readouterr().out
 
 
 def test_the_command_writes_the_districts_and_shows_a_renamed_one(
@@ -1418,7 +1543,7 @@ def test_every_link_joins_a_street_and_a_district_of_the_city(directory: dict[st
     assert linked == directory["districts"].keys()
     for slug, districts in {
         "marshal-baghramyan-avenue": ["arabkir", "kentron"],
-        "nor-nork-block-1": ["nor-nork"],
+        "nor-nork-1st-block": ["nor-nork"],
         "nork-15th-street": ["nork-marash"],
     }.items():
         assert directory["streets"][slug]["districts"] == districts

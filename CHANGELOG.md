@@ -3,6 +3,36 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.10] - 2026-12-17
+
+### Added
+- One wording for the English and Russian names of the street directory (LUY-128, D-044):
+  `scripts/street_wording.py` rewrites OSM's names. English: one word per type, capitalised
+  ("Koryun Street Dead End", not "street deadlock"), right ordinals ("3rd", not "3nd" or "3-rd"),
+  the Armenian word order ("Kharberd 10th Street"). Russian: type words in full and in small
+  letters, «1-й» / «1-я», type first («1-й переулок 4-й улицы Аван»).
+- `words` in `data/street_overrides.json`: one spelling per place or person (Kanaker, Davtashen,
+  Sari Tagh, Nerkin …); the build lists a spelling that no name has.
+- Every entry has a Russian and an English name (28 and 10 were missing).
+- `street_key()` knows "dead end", "dead-end", "deadend" and "cul de sac".
+
+### Changed
+- 363 slugs, rebuilt from the new names before any is public (`kanaker-5th-street`,
+  `nor-nork-1st-block`); from now on they stay. Streets, districts and Armenian names are the same.
+- Names set by hand follow the same wording (a test checks the whole directory).
+
+### Fixed
+- About 200 names corrected by hand in `data/street_overrides.json`, each with its reason:
+  wrong or missing parts (Athens Street was «Atenk», lanes of an avenue called a street's, the 8th
+  lane of Sari Tagh called a lane of its 8th street), established spellings (Budapest, Barbusse,
+  Henri Verneuil), undeclined or wrongly declined people's names in Russian.
+
+### Security
+- Found before release by the security-auditor agent: rewording would have left OSM's own
+  spelling of a street's name free for another street's `old_name`, without a review line. Every
+  spelling of a current name is protected now, names corrected by hand included, and reworded
+  names pass the loader's checks (characters, script, length) again.
+
 ## [0.2.9] - 2026-12-17
 
 ### Added

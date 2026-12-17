@@ -16,7 +16,9 @@ An entry is one normalised Armenian name: every road, block or station that carr
   hy/ru/en when the name has none, so a station never shares a name with its square.
 - The Armenian name is `name:hy`, else an Armenian `name`; a name in another script is listed.
   ru and en are the most common `name:ru` / `name:en` of the entry's elements, in their own
-  script; a tie goes to the one that sounds like the Armenian name (`translit_key`).
+  script and in the directory's wording (`street_wording.worded()`: type words, ordinals, word
+  order, the overrides' `words`); a tie goes to the one that sounds like the Armenian name
+  (`translit_key`).
 - Address-only names (`addr:street` / `addr:place` values no element carries): one equal to an
   entry by `street_key()` key and type is its alias; else a new entry when it is Armenian, has a
   type word, names no settlement, stands on `MIN_ADDRESSES` addresses and neither shortens nor
@@ -32,14 +34,18 @@ An entry is one normalised Armenian name: every road, block or station that carr
   updates by it); a new one gets its English name's, else `to_latin()` of the Armenian one; the
   overrides file wins. Two entries with one slug stop the build.
 
-`data/street_overrides.json`: `{"about": …, "districts": {"<slug>": {…}}, "streets":
-{"<Armenian name>": {…}}}`. A district has `why` (required) and any of `name_hy`, `name_ru`,
-`name_en`; `districts` may be missing. A street's name (with its type word) is shown as written
-there. Fields: `why` (required), `name_ru`, `name_en` (null: none), `slug`, `merge` (names in
-the snapshot that mean this entry: their elements join it, the spellings become aliases),
-`aliases`, `districts` (slugs, added), `drop` (true: no entry). A name the snapshot does not
-have makes a new entry if it has `districts`; naming an address-only value accepts it. An
-override that matches nothing is listed.
+`data/street_overrides.json`: `{"about": …, "districts": {"<slug>": {…}}, "words":
+{"<spelling>": {…}}, "streets": {"<Armenian name>": {…}}}`; `districts` and `words` may be
+missing; every entry needs `why`. Their fields:
+- a district: any of `name_hy`, `name_ru`, `name_en`;
+- a word, the one spelling to use in Russian or English names: `for` lists the spellings it
+  replaces (none: the wording rules leave it alone);
+- a street, by its name with its type word, shown as written there: `name_ru`, `name_en` (null:
+  none), in the directory's wording (a test checks), `slug`, `merge` (names in the snapshot that
+  mean this entry: their elements join it, the spellings become aliases), `aliases`, `districts`
+  (slugs, added), `drop` (true: no entry). A name the snapshot does not have makes a new entry
+  if it has `districts`; naming an address-only value accepts it. An override that matches
+  nothing is listed.
 
 Usage: uv run python scripts/build_streets.py [--dry-run] [--limit N]
        [--snapshot PATH] [--overrides PATH] [--out PATH]
@@ -74,6 +80,7 @@ from osm_snapshot import (
     slugify,
     sort_review,
 )
+from street_wording import worded
 
 from luyska.addresses.normalize import INVISIBLE, StreetType, normalize_name, street_key
 from luyska.addresses.translit import to_latin, translit_key
@@ -103,8 +110,8 @@ HY, RU, EN = Language.HY, Language.RU, Language.EN
 DISTRICT_OF: Final = {slug: relation for relation, slug in DISTRICT_SLUGS.items()}
 # The type word of a block or station whose name has none.
 _TYPED: Final = {
-    StreetType.BLOCK: {HY: "{} թաղամաս", RU: "квартал {}", EN: "{} block"},
-    StreetType.STATION: {HY: "{} մետրոյի կայարան", RU: "станция метро {}", EN: "{} metro station"},
+    StreetType.BLOCK: {HY: "{} թաղամաս", RU: "квартал {}", EN: "{} Block"},
+    StreetType.STATION: {HY: "{} մետրոյի կայարան", RU: "станция метро {}", EN: "{} Metro Station"},
 }
 # Beside a district's name they still mean the district, as «թաղամաս» does («Կենտրոն վարչական
 # շրջան»); in `street_key()` form.
@@ -112,6 +119,7 @@ _DISTRICT_WORDS: Final = frozenset(
     {"վարչական", "շրջան", "համայնք", "административный", "район", "община", "community"}
 )
 _NUMBER: Final = re.compile("[0-9]+")
+_ONE_WORD: Final = re.compile(r"[^\W\d_]+")
 _SEVERAL: Final = re.compile("[,;]")  # an address value of several names, or a whole address
 
 HEAD: Final = {
@@ -161,6 +169,7 @@ Norm = str
 Entry = dict[str, Any]
 Votes = dict[Language, Counter[str]]
 DistrictNames = Mapping[int, Mapping[Language, str]]  # relation id → names set by hand
+Words = Mapping[str, str]  # a spelling in small letters → the one to use, which maps to itself
 
 
 class BuildError(ValueError):
@@ -182,6 +191,7 @@ class Override:
 class Overrides(NamedTuple):
     streets: tuple[Override, ...]
     districts: DistrictNames
+    words: Words
 
 
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
@@ -262,6 +272,24 @@ def _district_names(slug: str, raw: object) -> dict[Language, str]:
     }
 
 
+def _words(raw: Mapping[str, object]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for word, value in raw.items():
+        where = f"word {show(word)}"
+        variants = _fields(value, {"why", "for"}, where).get("for", [])
+        if not (isinstance(variants, list) and all(isinstance(v, str) for v in variants)):
+            raise BuildError(f"{where}, for: not a list of words")
+        language = language_of(word)
+        for spelling in (word, *variants):
+            if not _ONE_WORD.fullmatch(_name(spelling, where)):
+                raise BuildError(f"{where}: {show(spelling)} is not one word")
+            if language not in (RU, EN) or language_of(spelling) is not language:
+                raise BuildError(f"{where}: {show(spelling)} is not Russian or English like it")
+            if found.setdefault(spelling.lower(), word) != word:
+                raise BuildError(f"{where}: {show(spelling)} has another spelling too")
+    return found
+
+
 def _override(name: str, value: object) -> Override:
     where = f"override {show(name)}"
     raw = _fields(value, _FIELDS, where)
@@ -303,15 +331,16 @@ def _is_slug(value: object) -> bool:
 
 def read_overrides(path: Path = OVERRIDES) -> Overrides:
     raw = _read_json(path)
-    if not (isinstance(raw, dict) and raw.keys() - {"districts"} == {"about", "streets"}):
-        raise BuildError(f"{path}: not an object of about, districts and streets")
-    districts = raw.get("districts", {})
-    for key, part in (("districts", districts), ("streets", raw["streets"])):
+    if not (isinstance(raw, dict) and raw.keys() - {"districts", "words"} == {"about", "streets"}):
+        raise BuildError(f"{path}: not an object of about, districts, words and streets")
+    districts, words = raw.get("districts", {}), raw.get("words", {})
+    for key, part in (("districts", districts), ("words", words), ("streets", raw["streets"])):
         if not isinstance(part, dict):
             raise BuildError(f"{path}: {key} are not an object")
     return Overrides(
         tuple(_override(name, fields) for name, fields in raw["streets"].items()),
         {_district(slug): _district_names(slug, fields) for slug, fields in districts.items()},
+        _words(words),
     )
 
 
@@ -441,6 +470,7 @@ class Group:
     spellings: Counter[str] = field(default_factory=Counter)  # Armenian, all of one norm
     votes: Votes = field(default_factory=_votes)
     merged_votes: Votes = field(default_factory=_votes)  # of merged spellings: used when alone
+    typed: defaultdict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     districts: set[int] = field(default_factory=set)
     elements: dict[str, StreetType] = field(default_factory=dict)  # ref → kind
     merged_elements: dict[str, StreetType] = field(default_factory=dict)
@@ -511,10 +541,13 @@ class Builder:
         kept: Mapping[Norm, str],
         district_names: DistrictNames,
         committed: Mapping[str, Entry],
+        words: Words,
     ) -> None:
         self.snapshot = snapshot
         self.districts = _districts(snapshot, district_names)
         self.kept = kept
+        self.words = words
+        self.unused_words = {small for small, word in words.items() if small != word.lower()}
         self.groups: dict[Norm, Group] = {}
         self.addresses: dict[Norm, Address] = {}
         self.off_road: dict[Norm, tuple[str, str]] = {}
@@ -580,6 +613,27 @@ class Builder:
             return None
         return typed
 
+    def worded(
+        self, text: str, name_hy: str, kind: StreetType, language: Language, ref: str
+    ) -> tuple[str, str] | None:
+        """A Russian or English name with its type word, as OSM has it and in the directory's
+        wording; None (listed) when one is too long to store."""
+        key = f"name:{language}"
+        if (typed := self.typed(text, kind, language, ref, key)) is None:
+            return None
+        self.unused_words.difference_update(_ONE_WORD.findall(typed.lower()))
+        name = worded(typed, name_hy, language, self.words)
+        # The loader's checks again: abbreviations grow, long type words shrink, capitals change.
+        problem = character_problem(name)
+        if problem is None and max(len(name), len(normalize_name(name))) > NAME_LENGTH:
+            problem = TOO_LONG
+        if problem is None and language_of(name) is not language:
+            problem = WRONG_SCRIPT
+        if problem is not None:
+            self.note(problem, ref, key=key, text=text)
+            return None
+        return typed, name
+
     # Reading the snapshot
     def read(self) -> None:
         seen: dict[str, tuple[Element, set[int]]] = {}
@@ -642,12 +696,13 @@ class Builder:
                 continue
             if language_of(text) is not language:
                 self.note(WRONG_SCRIPT, ref, key=key, text=text)
-            elif (typed := self.typed(text, kind, language, ref, key)) is None:
+            elif (found := self.worded(text, name, kind, language, ref)) is None:
                 continue
-            elif norm not in self.overrides and self.is_settlement(typed):
+            elif norm not in self.overrides and any(map(self.is_settlement, found)):
                 self.note(SETTLEMENT, ref, key=key, text=text)
             else:
-                votes[language][typed] += 1
+                votes[language][found[-1]] += 1
+                group.typed[found[-1]].add(found[0])  # as OSM spells it
         group.districts |= districts
         (group.elements if own else group.merged_elements)[ref] = kind
         group.cells.add((int(element.lat / CELL[0]), int(element.lon / CELL[1])))
@@ -706,7 +761,11 @@ class Builder:
             group.names[HY] = name_hy
             for language in (RU, EN):
                 votes = group.votes[language] or group.merged_votes[language]
-                group.names[language] = elect(votes, name_hy)
+                group.names[language] = name = elect(votes, name_hy)
+                # What OSM calls it stays the entry's, whatever the wording or a hand makes of
+                # it: no other street may take that spelling as an old name.
+                for spelling in {name, *group.typed[name]} if name else ():
+                    self.current.add(norm, spelling)
             if override is not None:
                 group.names.update(override.names)
             self.index_names(norm, group)
@@ -737,16 +796,23 @@ class Builder:
         for norm, group in self.groups.items():
             self.choose_former_names(norm, group)
 
+    def forms(self, norm: Norm, name: str) -> set[str]:
+        """The name as it is and in the directory's wording: entries are indexed by the latter,
+        so OSM's spelling of a current name («Qanaqer 5th street») would look free."""
+        language = language_of(name) or HY
+        return {name, worded(name, self.groups[norm].names[HY] or "", language, self.words)}
+
     def former_name_problem(self, norm: Norm, name: str) -> bool:
         """Whether an old name is another place's: lists it. ENA drops first names, so a short
         form («Մաշտոցի պողոտա») belongs to the street it shortens."""
-        if self.is_settlement(name):
+        forms = self.forms(norm, name)
+        if any(map(self.is_settlement, forms)):
             self.note(SETTLEMENT, "", norm, text=name)
-        elif others := (
-            self.current.same(name, any_type=True) | self.by_hand.same(name, any_type=True)
+        elif others := set().union(
+            *(index.same(f, any_type=True) for f in forms for index in (self.current, self.by_hand))
         ) - {norm}:
             self.note(CLASH, "", norm, *sorted(others), text=name)
-        elif others := self.current.similar(name) - {norm}:
+        elif others := set().union(*map(self.current.similar, forms)) - {norm}:
             self.note(SIMILAR, "", norm, *sorted(others), text=name)
         else:
             return False
@@ -857,6 +923,8 @@ class Builder:
             for variant in override.merge:
                 if norm in self.groups and normalize_name(variant) not in self.merged:
                     self.note(STALE, "overrides", norm, text=variant)
+        for spelling in sorted(self.unused_words):
+            self.note(STALE, "words", text=spelling)
         for norm, (ref, name) in self.off_road.items():
             if norm not in self.groups and norm not in self.target:
                 self.note(OFF_ROAD, ref, text=name)
@@ -961,11 +1029,14 @@ def build(
     kept: Mapping[Norm, str] | None = None,
     district_names: DistrictNames | None = None,
     committed: Mapping[str, Entry] | None = None,
+    words: Words | None = None,
 ) -> Built:
     """The directory's districts and entries by slug and the review list (see the module
     docstring). `kept` maps an Armenian name's norm to the slug the committed file gives it,
-    `committed` holds that file's districts."""
-    return Builder(snapshot, overrides, kept or {}, district_names or {}, committed or {}).build()
+    `committed` holds that file's districts, `words` the spellings to replace."""
+    return Builder(
+        snapshot, overrides, kept or {}, district_names or {}, committed or {}, words or {}
+    ).build()
 
 
 # --- Files ------------------------------------------------------------------------------------
@@ -1037,7 +1108,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         districts, streets = read_directory(args.out)
         overrides = read_overrides(args.overrides)
         built = build(
-            snapshot, overrides.streets, kept_slugs(streets), overrides.districts, districts
+            snapshot,
+            overrides.streets,
+            kept_slugs(streets),
+            overrides.districts,
+            districts,
+            overrides.words,
         )
         limit = DIFF_LIMIT if args.limit > 0 else 0
         changes = [

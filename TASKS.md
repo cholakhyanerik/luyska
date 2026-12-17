@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-128, LUY-016, LUY-019, LUY-127
+- **Next up:** LUY-016, LUY-019, LUY-127, LUY-020
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
@@ -16,11 +16,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.3.0 — Address directory (Yerevan)
 
-- **LUY-128** `chore` `S` — One wording for street names in English and Russian, before slugs are public
-  - Done when: the build (or the overrides) writes one word per type in `name_en` — "dead end", not "deadlock" / "deadstreet" / "deadend" (60 names), "lane", not "backstreet" (10), "block", not "taghamas" — with that word known to `street_key()`; ordinals are right ("3rd", not "3nd" or "3-rd"; «1-й», not «1-ый»); type words in one case ("Amiryan Street" beside "Aram street"); one romanisation per place, the district's where there is one (D-043: Kanaker, Nork) (Kanaker / Qanaker / Qanaqer, Davtashen / Davidashen, Sari Tag / Sari Tagh); abbreviated type words in `name_ru` written out (8 names); the 28 entries without a Russian name and the 10 without an English one have one; slugs are rebuilt from the result (delete the directory file, then build: the build keeps committed slugs, D-042).
 - **LUY-016** `feature` `S` — `flask seed-addresses` loads cities, districts, streets idempotently
   - Done when: it reads the directory file from the installed package (`districts` by slug with names, `streets` linking to them by slug; the file has no city entry: Yerevan's slug and names join it or the seed); blocks and stations load as streets (their names carry the type word), `aliases_*` as aliases with source `directory`; a street that left the file stays in the database and is reported (places and outages refer to it); running twice leaves the same row counts; upserts by slug take names from `name_columns()`, and a run after a `normalize_name` change rewrites every stored `norm_*` (test with a renamed street); villages sharing a name in different marzes get distinct slugs (`norashen-ararat`).
-  - Depends: LUY-128
 - **LUY-019** `feature` `M` — Street matcher: exact alias → normalised → fuzzy, with confidence
   - Done when: ≥ 98 % correct on 100 real street spellings from ENA's Armenian pages (D-037); a street's own name beats another street's alias, but a renamed street with a leftover segment returns both (all 24 ways of Պապ Թագավորի, 101 addresses, have `old_name` Ամիրյան; the street still called Ամիրյան is 1 way, 16 addresses: an ENA row «ԱՄԻՐՅԱՆ» must reach both — the build lists such names as clashes and stores none, D-042); the type word decides between same-named objects («ՄԱՐՇԱԼ ԲԱԲԱՋԱՆՅԱՆ փող.» is the street, not its lane; Սասունցի Դավիթ station or street) — it compares `street_key()` keys and types (D-039): a row without a type word («ԴԱՎԹԱՇԵՆ-4», type None) takes any type, an empty key matches nothing, a key shared by two entries of one type returns both as candidates, and a name with initials («Գ. ՔՈՉԱՐ») prefers a street whose first word starts with them and never counts as an exact hit on a street named by the surname alone; the shortened, synonym and old-name cases of `docs/street-sources.md` resolve through aliases (Զարյան → Նաիրի Զարյան, Ծովակալ Իսակովի → Ադմիրալ Իսակովի, Նորքի 9 → Սարգիս Բաղդասարյան); ambiguous names return candidates.
 - **LUY-127** `feature` `S` — Armenian type words typed in Latin («poghots», «poxota», «nrbantsk»)

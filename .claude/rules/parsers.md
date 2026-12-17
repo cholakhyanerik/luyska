@@ -44,7 +44,7 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
   (no personal email), only allow-listed hosts.
 
-## Address directory (D-032, D-037, D-042, D-043)
+## Address directory (D-032, D-037, D-042 to D-044)
 - Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through
   Overpass by hand into git-ignored `data/raw/yerevan-osm.json` (D-038: per district, raw
   elements as Overpass returned them, address tags as server-side counts; identifying
@@ -66,6 +66,11 @@ addresses resolved correctly on 30 real announcements (checked by a test).
     (no «q»). Compare district names by `street_key()`: hyphens vary («Նորք Մարաշ»).
     No street takes a district's or the city's name (`Builder.is_settlement`); a test holds
     the 36 names, so a real renaming edits it too.
+  - Wording (D-044): `scripts/street_wording.py` rewrites OSM's ru and en names to one form; the
+    overrides' `words` hold one spelling per word. Hand-made names are not rewritten: write them
+    so already (a test checks every name and that none is missing), people's names declined in
+    Russian. After a fetch, read the new names: the rules fix wording, not wrong words. English follows the Armenian
+    type word: B-1 Block (թաղամաս) and B-1 Microdistrict (միկրոշրջան) are two places.
   - Slugs stay: an entry keeps its committed slug whatever OSM's English says (URLs; the seed
     updates by slug). To change one, set `slug` in the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,

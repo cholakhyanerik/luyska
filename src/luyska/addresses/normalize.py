@@ -159,7 +159,9 @@ _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.STREET: "փողոց փող. улица улицы ул. street str. st.",
     StreetType.AVENUE: "պողոտա պողոտայի պող. проспект проспекта просп. пр. пр-т avenue ave. av.",
     StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet",
-    StreetType.DEAD_END: "փակուղի փակուղու փակ. тупик тупика туп. deadlock deadstreet cul-de-sac",
+    StreetType.DEAD_END: (
+        "փակուղի փակուղու փակ. тупик тупика туп. dead-end deadend deadlock deadstreet cul-de-sac"
+    ),
     StreetType.HIGHWAY: (
         "խճուղի խճուղու խճ. մայրուղի մայրուղու ավտոմայրուղի ավտոմայրուղու ճանապարհ шоссе"
         " дорога автострада highway road"
@@ -209,6 +211,10 @@ _ORDINAL: Final = re.compile(
 _PUNCTUATION: Final = re.compile(r"[^\w\s./-]|_")  # quotes, brackets, commas → separators
 _TOKEN: Final = re.compile(r"[^\s.]+\.?")  # a period ends a token: «Գ.ՆԺԴԵՀԻ» is two
 _INITIAL: Final = re.compile(r"[^\W\d_]\.")  # one letter and a period
+
+
+# The type words of several words: hyphens make one token of them.
+_DEAD_END: Final = re.compile(r"(?<!\w)(?:dead end|cul de sac)(?!\w)")
 
 
 class _TypeWord(NamedTuple):
@@ -283,6 +289,7 @@ def street_key(name: str) -> StreetKey:
     when nothing is left (blank input, initials only): it matches nothing.
     """
     text = _ORDINAL.sub(r"\1\2", _PUNCTUATION.sub(" ", normalize_name(name)))
+    text = _DEAD_END.sub(lambda found: found[0].replace(" ", "-"), text)
     found: list[_TypeWord] = []
     words: list[str] = []
     initials: list[str] = []

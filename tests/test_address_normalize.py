@@ -155,6 +155,12 @@ KEYS = [
     ("Vratsakan street 4-th lane", "vratsakan 4", L),
     ("Nor Nork Block 7", "nor nork 7", StreetType.BLOCK),
     ("Sayat-Nova avenue deadlock", "sayat nova", StreetType.DEAD_END),
+    ("Sayat-Nova Avenue Dead End", "sayat nova", StreetType.DEAD_END),
+    ("Tumanyan 2nd dead-end", "tumanyan 2", StreetType.DEAD_END),
+    ("Tumanyan 2nd Cul de Sac", "tumanyan 2", StreetType.DEAD_END),
+    ("Mirakyan deadend", "mirakyan", StreetType.DEAD_END),
+    ("Dead Sea street", "dead sea", StreetType.STREET),
+    ("Undead Endings street", "undead endings", StreetType.STREET),
     ("Bagrevand 51st street", "bagrevand 51", S),
     # Found in review (LUY-017)
     ("Սիլիկյան թաղամաս 13\N{ARMENIAN HYPHEN}րդ փողոց", "սիլիկյան 13", S),

@@ -801,3 +801,29 @@ Format: `D-NNN · date · decision` — why; alternatives.
   new one. Alternatives: all names by hand (nothing would notice a real renaming); slugs in the
   overrides (a deleted line would change a URL); slugs from `slugify(name:en)` («nor-norq», and a
   vandal's); a city entry in the file (LUY-016 decides, with the villages).
+- **D-044 · 2026-12-17 · One wording for street names (LUY-128): rules in
+  `scripts/street_wording.py`, applied by the build to every OSM `name:ru` / `name:en` before the
+  vote; spellings in `words` of `data/street_overrides.json`; names by hand are written so
+  already, and a test holds the whole directory to it. English: capitals, one word per type after
+  the name in the Armenian order ("Koryun Street 1st Dead End", "Nor Nork 1st Block"), except
+  where Armenian has two words: Highway and Road, Block and Microdistrict. Russian: type words
+  in full, small and first («2-й переулок 4-й улицы Аван»; adjectives stay before the noun),
+  «թաղամաս» always «квартал», people's names declined (by hand), place names not. Surnames
+  in -yan, not -ian (Kirk Kerkorian keeps his own spelling); established English names for
+  foreign people (Herzen, Chernyshevsky, Henri Verneuil). All slugs were rebuilt once (363
+  changed) and stay from now on.** Why: OSM wrote "Qanaker", "Qanaqer" and "Kanaker" for one
+  place, "deadlock" for a dead end and «Аван 4-я улица 1-й переулок» beside «1-й переулок 4-й
+  улицы»; slugs are public once pages exist, so this was the last cheap moment. Capitals because
+  it is how English writes street names, though OSM's majority is small letters. The task asked
+  for one word for every block, but "B-1 block" and "B-1 microdistrict" (four such pairs) are
+  different places and got one slug. A rule rather than 1 000 overrides: the next fetch brings
+  new names. Before the vote, so that "3nd" and "3-rd" count as one name. The district guard
+  checks a name before and after the rewriting ("Davidashen" becomes a district's name), and the
+  loader's checks run again, since abbreviations grow, long type words shrink and a capital can
+  be another character. The security-auditor agent showed that rewording hid OSM's spelling from
+  the check of old names ("Titogradian street" was free for a one-segment way): entries are
+  indexed by OSM's spelling, the reworded and the hand-made one, old names are compared both
+  ways. The i18n-checker agent read all 1 350 names; its sure findings are in the overrides. Alternatives: generating every name from the Armenian
+  one (loses Republic Square, Victory Bridge and Russian declension); declining Russian place
+  names («Авана»: needs a dictionary; OSM has both); OSM's old spellings as aliases
+  (`translit_key()` already equates q and k; the rest is nobody's usual spelling).
