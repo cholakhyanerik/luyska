@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.2.11] - 2026-12-17
+
+### Fixed
+- CI was red since LUY-014: a test expected the JSON parser to give up on 100 000 nested
+  brackets, which it does on Windows only; Linux reads them and refuses the answer as no object.
+  `/finish-task` now looks at the last CI run before it pushes.
+
 ## [0.2.10] - 2026-12-17
 
 ### Added

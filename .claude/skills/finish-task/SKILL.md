@@ -27,6 +27,8 @@ Run every step; skip none. All docs in English (rule 7).
    in CLAUDE.md. `uv run pytest tests/test_repo_rules.py` guards the limits.
 8. **Decisions (rule 12).** Append decisions you made to `docs/decisions.md`.
 9. **Commit and push (rule 8) — without asking.**
+   First `gh run list --workflow CI --limit 1`: a red last run is fixed in this push (CI runs
+   Linux, local runs Windows).
    First delete scratch/temp files you created and check `git status --short` for anything
    unexpected (junk must never be staged). Then `git add -A` → `git commit` with message
    `type(scope): summary (LUY-xxx)` and the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`

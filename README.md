@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.2.10 — foundation done, address directory started.** The app starts, answers
+> Status: **0.2.11 — foundation done, address directory started.** The app starts, answers
 > `GET /healthz`, logs requests and migrates the database to the full 0.2 schema (SQLite and
 > PostgreSQL 18). Yerevan's street directory is built from OpenStreetMap: 12 districts and
 > 1 350 streets, blocks and metro stations, not in the database yet; no pages yet.

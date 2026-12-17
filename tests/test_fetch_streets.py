@@ -306,7 +306,8 @@ def test_a_gzip_answer_is_read(tmp_path: Path) -> None:
             % (json.dumps(OSM3S).encode(), b"9" * 400),
             "malformed",
         ),
-        (b"[" * 100_000 + b"]" * 100_000, "not JSON"),
+        # Too deep for the parser on Windows, a list on Linux (larger stack): refused either way.
+        (b"[" * 100_000 + b"]" * 100_000, "JSON"),
         (
             json.dumps(
                 {"osm3s": {**OSM3S, "timestamp_osm_base": "٢٠٢٦-12-16T15:48:08Z"}, "elements": []}
