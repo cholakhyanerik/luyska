@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-022, LUY-023, LUY-024, LUY-026
+- **Next up:** LUY-023, LUY-024, LUY-026, LUY-027
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-129
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-022** `chore` `S` — Fetcher: one httpx client, timeout, retries with backoff, conditional GET, host allow-list
-  - Done when: tests with a mocked transport cover 200, 304, 5xx, timeout, foreign host.
 - **LUY-023** `test` `S` — ENA fixtures: hy + ru pages (planned + emergency), incl. older Wayback Machine snapshots
   - Done when: ≥ 30 planned announcements saved under `tests/fixtures/ena/`; `scripts/save_fixture.py` exists.
 - **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
@@ -29,7 +27,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
   - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`).
 - **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
-  - Done when: end-to-end test on fixtures.
+  - Done when: end-to-end test on fixtures (pages served by `httpx.MockTransport` through one `Fetcher`, D-051); a `FetchError` of one page is logged and the other pages still run.
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
   - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
 - **LUY-123** `chore` `S` — Every Yerevan name in ENA's emergency fixtures resolves or is in `data/street_overrides.json`
@@ -135,7 +133,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config; once deployed, `https://luyska.com/healthz` answers with a valid certificate (Universal SSL).
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
-  - Done when: crons defined in config; endpoint rejects calls without the secret (test).
+  - Done when: crons defined in config; endpoint rejects calls without the secret (test); the parse job runs under a hard wall-clock limit (e.g. `flask parse-outages` in a child process killed after a few minutes: the fetcher bounds each page, ~2 min worst case with retries (D-051), but not parser CPU on a hostile page) and never overlaps the previous run (a lock); the request answers without waiting for the job, or gunicorn's `--timeout` (default 30 s) leaves room for a whole run (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)

@@ -2,12 +2,11 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.3.1 — address directory of Yerevan done.** The app starts, answers `GET /healthz`,
-> logs requests and migrates the database (SQLite and PostgreSQL 18). The street directory is
-> built from OpenStreetMap: 12 districts and 1 350 streets, blocks and metro stations;
-> `flask seed-addresses` loads it. A matcher finds the streets of ENA's Armenian spellings, a
-> parser reads the house numbers, and a search finds streets by the beginning of a name in
-> Armenian, Russian or Latin letters. No pages yet. Next: the ENA parser (0.4).
+> Status: **0.3.2 — address directory of Yerevan done; ENA parser started.** App, `/healthz`,
+> logging and migrations (SQLite, PostgreSQL 18) work. Street directory from OpenStreetMap (12
+> districts, 1 350 streets, blocks and metro stations) with a matcher for ENA's spellings, a
+> house-number parser and a street search in three scripts. A fetcher reads source pages within
+> strict limits. No pages yet. Next: the ENA parser (0.4).
 > Plan: [TASKS.md](TASKS.md).
 
 ## What it will do

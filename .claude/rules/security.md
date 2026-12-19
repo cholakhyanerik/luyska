@@ -38,7 +38,8 @@ paths:
   the map only after 3+ reports from one street, counted per utility and only from accounts
   with a linked Telegram account or a place on that street (email accounts are free to make);
   1 report per account per hour.
-- **SSRF:** fetchers request only allow-listed hosts, with timeouts and response size limits.
+- **SSRF:** fetchers request only allow-listed hosts, with timeouts and response size limits:
+  every source page goes through `luyska.parsers.fetch.Fetcher` (D-051; rules in parsers.md).
 - **Headers:** CSP (no inline JS), HSTS, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`.
 - **Personal data (RA law on personal data protection):** collect the minimum (no apartment,

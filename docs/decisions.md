@@ -958,3 +958,35 @@ Format: `D-NNN · date · decision` — why; alternatives.
   every upstream minor would turn CI red with no change of ours, rule 11); `required-version`
   pins for uv (a stale pin fights rule 2); `packaging` for the specifiers (the hook runs with
   `--no-project`, standard library only).
+- **D-051 · 2026-12-19 · Fetcher (LUY-022): one `Fetcher` per job; a synchronous API over an
+  `httpx.AsyncClient` on the fetcher's own loop (`asyncio.Runner`), each attempt under
+  `asyncio.timeout(20 s)`; only `https://` on `ALLOWED_HOSTS` (raw host bytes), redirects
+  followed by us (each `Location` checked by a response hook, bodies unread, at most 3); 3
+  attempts for 429/5xx/timeouts/network errors, 2 s and 5 s apart or `Retry-After` up to 30 s,
+  longer ends the fetch; `Accept-Encoding: identity` only; 4 MB cap; conditional GET by
+  `Validators` the caller keeps; `Page.charset` from an allow-list; only `FetchError`, with our
+  own text, leaves `get()`.** Why: ENA answers 411 KB of UTF-8 with no ETag, Last-Modified,
+  compression or redirect (measured 2026-12-19), so conditional GET is kept for later sources,
+  nothing is stored for ENA, and changes are found per outage (its `__VIEWSTATE` makes a page
+  hash useless). The security-auditor agent showed that httpx's timeouts bound one read each:
+  headers sent a byte at a time or endless `100 Continue` responses (httpcore skips them in a
+  loop) held a synchronous client forever, and a deadline checked between reads never ran;
+  httpx exposes no network backend to bound reads, and `asyncio.timeout` cancels at every read
+  (anyio checkpoints even on buffered data). It and the reviewer agent showed that
+  `URL.host` IDNA-decodes `xn--` labels and raises with their text, past every handler, and
+  that httpx parses `Location` before our code sees it (a protocol error, retried); hence raw
+  bytes, the response hook and the catch-all. httpx's own redirects read every redirect body
+  whole. A cron run every 30 minutes makes long waits pointless: the next run retries.
+  Identity only: no decompression bomb, and ENA does not compress. A server-named codec can be
+  pathological (`punycode`: hours on 4 MB), so parsers decode with an allowed charset and give
+  BeautifulSoup text; the charset comes from a fixed table of spellings, because
+  `codecs.lookup()` caches every name it is given, misses included, for the life of the process.
+  A handshake the deadline cuts leaves its socket to the garbage collector (httpcore closes it on
+  `Exception` only), so `close()` collects; and a log record that kept the exception object
+  kept that socket (pytest keeps records, as Sentry's breadcrumbs will): logs get `str(exc)`.
+  An unexpected exception is logged with its class and innermost file and line, never its text,
+  so our own bugs stay findable behind the catch-all. Alternatives: a synchronous client with
+  deadline checks (blind before the headers); threads with a join timeout (a hung thread keeps running); a custom httpcore
+  backend (private API); offering gzip (decoded chunks can reach ~1 000 × a read before the
+  cap); a job-level hard limit only (one hung page would stop every other source: both are
+  used, LUY-067).

@@ -49,6 +49,9 @@ paths:
   `SQLALCHEMY_ECHO` (each prints records unmasked).
 - Requests are logged by the app (`luyska.request`: method, path, status, duration), never the
   query string; `/healthz` at DEBUG. Endpoints polled by machines go in `QUIET_ENDPOINTS`.
+- Log an exception as its text (`str(exc)`) or class name, never the object: a handler that
+  keeps records (pytest's capture, Sentry breadcrumbs) keeps its traceback and every object in
+  its frames — a cancelled socket stayed open that way (D-051).
 - Never log personal data or secrets: emails, Telegram ids, names, addresses tied to a user,
   message texts, tokens, `app.config`, environment variables. Log internal ids (`User.id`).
   Personal data and tokens never go in URL paths (paths are logged; tokens go in the query
@@ -133,6 +136,9 @@ paths:
   `db.engine.connect()` raises. Requests through `client` share the test's app context, so `g`
   carries over between them — set per-request values on `g` unconditionally. Test-only tables
   use their own `DeclarativeBase`/`MetaData`, never `db.Model` (they would be migration drift).
+- Apps a test builds itself (`create_app()`, `sqlite_file_app()`) need no clean-up: an autouse
+  fixture disposes every app's engines after each test, except the session `app`'s
+  (`pytest -W always` shows no "unclosed database").
 - Only the fixture app opens SQLite with `autocommit=False` (SAVEPOINTs nest); other test apps
   and the dev CLI use the legacy mode. Code touching raw SQLite connections must work in both.
 - Migration tests take apps from `empty_database_app()` (a new, empty database); index tests

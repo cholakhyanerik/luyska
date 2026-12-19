@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.2] - 2026-12-19
+
+### Added
+- Fetcher for the parsers (LUY-022, D-051), `luyska.parsers.fetch.Fetcher`: one client per job;
+  only `https://` URLs on an allow-list (`www.ena.am`), redirects followed and checked by us;
+  conditional GET (`Validators` → a 304 gives no content); 429, 5xx, timeouts and network
+  errors retried 3 times with backoff or `Retry-After` up to 30 s; a 20 s wall-clock limit per
+  attempt (connect, TLS, redirects, headers and body: an `httpx.AsyncClient` under
+  `asyncio.timeout`); 4 MB cap, `identity` only; charsets from a fixed table; only
+  `FetchError`, with our own text, leaves it. ENA sends no ETag or Last-Modified and no
+  compression (checked 2026-12-19).
+
+### Fixed
+- Tests left SQLite connections of the apps they build open until garbage collection
+  ("ResourceWarning: unclosed database", 7 per run): an autouse fixture disposes their engines.
+
+### Security
+- The reviewer and security-auditor agents' findings on the fetcher, each with a regression
+  test: an `xn--` host (also in a redirect) raised an IDNA error quoting it, past every handler;
+  headers sent a byte at a time or endless `100 Continue` responses held a synchronous client
+  forever; a malformed `Location` was retried; a server-named codec (`punycode`) or charset
+  name could cost hours of CPU or grow a process-wide cache; a handshake cut by the deadline
+  left its socket open, and a log record holding the exception kept it so.
+
 ## [0.3.1] - 2026-12-19
 
 ### Changed

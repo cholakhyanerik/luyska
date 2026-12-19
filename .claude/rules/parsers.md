@@ -39,10 +39,34 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - **Gazprom Armenia (gas)** — announcements reach news sites (arka.am, news.am, armenpress).
 - Prefer official sources. Aggregator channels (e.g. «Армения ЖКХ») only for cross-checking.
 
-## Fetching
+## Fetching (D-051, `luyska/parsers/fetch.py`)
 - Every 30 min from the Cloudflare cron call, never an in-process scheduler.
-- `httpx` with 10 s timeout, conditional GET (ETag / Last-Modified), a generic User-Agent
-  (no personal email), only allow-listed hosts.
+- One `Fetcher` per job (`with Fetcher() as fetcher:`), never a bare `httpx` call: one client,
+  a generic User-Agent (app and site, no personal email), `identity` only, the body capped
+  (`MAX_BODY`, or `limit=`). Its sync API runs an `httpx.AsyncClient` on its own loop so that
+  `ATTEMPT_DEADLINE` bounds a whole attempt (connect, TLS, redirects, headers, body): httpx's
+  10 s timeouts bound one read each, and a server that sends a byte at a time, or endless
+  `100 Continue`, held a sync client forever. Don't call it from inside a running event loop.
+- Only `https://` URLs on `ALLOWED_HOSTS` are requested, compared as raw ASCII bytes (never
+  `URL.host`: IDNA decoding raises on hostile `xn--` labels and quotes them); a new source adds
+  its host there after review. Redirects: followed by the fetcher, each `Location` checked by a
+  response hook before httpx parses it, no redirect body read.
+- 429, 5xx, timeouts and network errors: `ATTEMPTS` with `BACKOFF`, or `Retry-After` up to
+  `RETRY_AFTER_MAX` (longer ends the fetch: the next cron run tries again). Other statuses and
+  errors of our own request fail at once. Only `FetchError` leaves `get()`, its message only
+  our own text, numbers and exception class names.
+- Conditional GET: pass the last copy's `Validators`; a 304 gives `content` None
+  (`Page.modified`). ENA sends no ETag or Last-Modified (checked 2026-12-19), so nothing is
+  stored for it; changes are found per outage (`Outage.content_hash`), never by hashing the
+  page (ASP.NET's `__VIEWSTATE`).
+- Decode the content yourself: `page.content.decode(page.charset or "utf-8", errors="replace")`,
+  and give BeautifulSoup the `str`, never the bytes — given bytes it obeys the page's
+  `<meta charset>`, and `punycode` takes hours on 4 MB. `Page.charset` is one of `CHARSETS`.
+- `Page.url` (path and query after redirects) and `Page.validators` come from the server:
+  never log them; an outage's `source_url` is the URL we asked for.
+- Tests use `httpx.MockTransport` (async generators for streamed bodies), and a local socket
+  behind `httpx.AsyncHTTPTransport` for what happens before the headers; never the network.
+  Close every fetcher a test makes (an open one leaks its event loop).
 
 ## Address directory (D-032, D-037, D-042 to D-044)
 - Source (D-037): OpenStreetMap. `scripts/fetch_streets.py` fetches a raw snapshot through

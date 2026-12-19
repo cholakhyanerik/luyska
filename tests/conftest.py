@@ -197,6 +197,21 @@ def postgres() -> Iterator[PostgresServer | None]:
         server.close()
 
 
+_SESSION_APPS: list[Flask] = []  # the `app` fixture's: its engines live for the whole run
+
+
+@pytest.fixture(autouse=True)
+def _dispose_engines_of_test_apps() -> Iterator[None]:
+    """Apps a test builds itself (`create_app()`, `sqlite_file_app()`) keep pooled connections
+    open until the garbage collector finds them ("ResourceWarning: unclosed database"): after
+    each test, dispose the engines of every app but the session one."""
+    yield
+    for application, engines in list(_db._app_engines.items()):
+        if not any(application is kept for kept in _SESSION_APPS):
+            for engine in engines.values():
+                engine.dispose()
+
+
 @pytest.fixture(scope="session")
 def app(postgres: PostgresServer | None) -> Iterator[Flask]:
     """One app for the whole run, schema created from the models (migrations have their own
@@ -208,9 +223,11 @@ def app(postgres: PostgresServer | None) -> Iterator[Flask]:
         application = create_app({"SQLALCHEMY_DATABASE_URI": postgres.create()})
     with application.app_context():
         _db.create_all()
+    _SESSION_APPS.append(application)
     try:
         yield application
     finally:
+        _SESSION_APPS.remove(application)
         with application.app_context():
             _db.engine.dispose()
 
