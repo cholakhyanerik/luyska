@@ -943,3 +943,18 @@ Format: `D-NNN · date · decision` — why; alternatives.
   Armenian ordinals in Cyrillic («1-ин погоц») are not understood. Alternatives: `pg_trgm` (not on
   SQLite, no scripts); a ranking by popularity (no data yet); misspellings (the matcher has them for
   ENA; a person sees the list and corrects).
+- **D-050 · 2026-12-19 · The `uv_build` range in `[build-system]` follows the installed uv's minor
+  (`>=0.14.0,<0.15.0` now), and the session report checks it: a uv outside the range, or a range
+  it cannot read (only `>=`, `<=`, `==`, `!=`, `<`, `>` with plain releases are understood), is a
+  Rule 2 note.** Why: uv 0.14 resolves an older `uv_build` separately when the range excludes it
+  (astral-sh/uv#24006), so builds need PyPI or a warm cache — reproduced: an offline build with
+  no cache failed on the old range and passes on the new one; D-037 relies on offline builds.
+  uv 0.14.0 had been installed with no report, because the hook compared uv only with PyPI's
+  newest release. An unreadable range warns rather than passes, so the check never goes quiet
+  by accident, and so do two `uv_build` entries (uv combines them; the check reads one). The
+  reviewer agent showed that a pyproject.toml in UTF-16 (PowerShell 5.1) or nested too deep
+  escaped the handler and lost the whole report: it is skipped now. Alternatives: a
+  repository-rules test in CI (setup-uv installs the newest uv, so
+  every upstream minor would turn CI red with no change of ours, rule 11); `required-version`
+  pins for uv (a stale pin fights rule 2); `packaging` for the specifiers (the hook runs with
+  `--no-project`, standard library only).

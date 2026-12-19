@@ -8,7 +8,8 @@ description: Update Luyska's toolchain and dependencies (uv, Python packages, Gi
 1. **uv.** It is installed with pip into the system Python:
    `"$(uv python find --system)" -m pip install --upgrade uv`
    (inside an activated venv, plain `python` is the venv's — use the system interpreter).
-   Keep `uv_build` in `[build-system]` within the new uv's range.
+   Keep `uv_build` in `[build-system]` within the new uv's range (`>=X.Y.0,<X.(Y+1).0`), or uv
+   downloads an older backend and offline builds fail; the session report flags it (D-050).
 2. **Python (rule 1).** Compare `uv python find --system` with `.python-version`. New minor →
    update `.python-version`, `requires-python`, CI; `uv sync` rebuilds `.venv`.
 3. **Packages.** `uv tree --outdated --depth 1` → `uv lock --upgrade` → `uv sync`.

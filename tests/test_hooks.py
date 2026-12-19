@@ -738,3 +738,123 @@ def test_tag_commit_tells_a_missing_tag_from_no_answer(
             "repos/actions/checkout/commits/refs/tags/v7.0.1",
         ]
     ]
+
+
+# --- session_start.py: the installed uv against `[build-system]`'s `uv_build` range (rule 2) ---
+
+UV_BUILD = "uv_build>=0.14.0,<0.15"
+
+
+@pytest.mark.parametrize(
+    ("uv", "requires"),
+    [
+        ("0.14.0", [UV_BUILD]),
+        ("0.14.7", [UV_BUILD]),
+        ("0.14", [UV_BUILD]),  # 0.14 == 0.14.0
+        ("0.14.0", ["setuptools>=80", "uv-build >= 0.14.0 , < 0.15 ; python_version >= '3.15'"]),
+        ("0.14.0", ["UV.Build[x]>=0.14"]),  # PEP 503 spellings are one name; extras are skipped
+        ("0.14.0", ["uv_build"]),  # no range: any uv
+        ("0.14.0", ["uv_build==0.14.0"]),
+        ("0.14.0", ["hatchling"]),  # another backend: nothing to compare
+        ("0.14.0", []),
+    ],
+)
+def test_a_uv_inside_the_uv_build_range_gives_no_note(uv: str, requires: list[str]) -> None:
+    assert session_start.uv_build_note(uv, requires) is None
+
+
+@pytest.mark.parametrize(
+    ("uv", "requirement"),
+    [
+        ("0.14.0", "uv_build>=0.13.17,<0.14.0"),  # regression: uv 0.14.0 arrived unreported
+        ("0.15.0", UV_BUILD),
+        ("0.13.17", UV_BUILD),
+        ("0.14.0", "uv_build!=0.14.0"),
+        ("0.14.0", "uv_build>0.14"),
+    ],
+)
+def test_a_uv_outside_the_uv_build_range_gives_a_note(uv: str, requirement: str) -> None:
+    note = session_start.uv_build_note(uv, ["hatchling", requirement])
+    assert note is not None
+    assert note.startswith(f"Rule 2: uv {uv} is outside `{requirement}` in [build-system]: ")
+    assert note.endswith("(/update-deps 1).")
+
+
+@pytest.mark.parametrize(
+    ("uv", "requirement"),
+    [
+        ("0.14.0", "uv_build~=0.14.0"),
+        ("0.14.0", "uv_build>=0.14.*"),
+        ("0.14.0", "uv_build>=0.14.0rc1"),
+        ("0.14.0", "uv_build>=0.14,<"),
+        ("?", UV_BUILD),  # `uv --version` said something else
+    ],
+)
+def test_an_unreadable_range_is_never_taken_for_a_current_one(uv: str, requirement: str) -> None:
+    assert session_start.uv_build_note(uv, [requirement]) == (
+        f"Rule 2: cannot compare uv with `{requirement}` in [build-system]."
+    )
+
+
+def test_two_uv_build_entries_are_never_taken_for_a_current_range() -> None:
+    """uv combines them (here: nothing fits 0.14.0); the check reads one entry only."""
+    assert session_start.uv_build_note("0.14.0", ["uv_build>=0.13", "uv-build<0.14"]) == (
+        "Rule 2: cannot compare uv with `uv_build>=0.13`, `uv-build<0.14` in [build-system]."
+    )
+
+
+def test_the_note_echoes_a_requirement_on_one_line() -> None:
+    note = session_start.uv_build_note("0.14.0", ["uv_build>=0.13,\n  <0.14\t"])
+    assert note is not None
+    assert "\n" not in note
+    assert note.startswith("Rule 2: uv 0.14.0 is outside `uv_build>=0.13, <0.14` in")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('[build-system]\nrequires = ["uv_build>=0.14.0,<0.15", 3]\n', ["uv_build>=0.14.0,<0.15"]),
+        ('[build-system]\nrequires = "uv_build"\n', []),
+        ("build-system = 1\n", []),
+        ('[project]\nname = "x"\n', []),
+        ("[build-system\n", []),  # not TOML
+        (None, []),  # no file
+        # Regression (D-050 review): these raised past the handler and lost the whole report.
+        pytest.param('[build-system]\nrequires = ["uv_build"]\n'.encode("utf-16"), [], id="utf-16"),
+        pytest.param("# Сборка\n[build-system]\n".encode("cp1251"), [], id="cp1251"),
+        pytest.param(b"a = " + b"[" * 100_000 + b"]" * 100_000 + b"\n", [], id="deep-nesting"),
+    ],
+)
+def test_build_requires_survives_any_pyproject(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str | bytes | None,
+    expected: list[str],
+) -> None:
+    path = tmp_path / "pyproject.toml"
+    if isinstance(text, bytes):
+        path.write_bytes(text)
+    elif text is not None:
+        path.write_text(text, encoding="utf-8", newline="\n")
+    monkeypatch.setattr(session_start, "PYPROJECT", path)
+    assert session_start.build_requires() == expected
+
+
+def test_the_check_reads_our_own_uv_build_range() -> None:
+    """Otherwise a change to pyproject.toml could silently turn the check off."""
+    assert any(item.startswith("uv_build") for item in session_start.build_requires())
+
+
+def test_the_session_report_names_a_uv_outside_the_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(*cmd: str, **_: object) -> str:
+        return (
+            "uv 9.0.0 (abcdef012 2030-01-01 x86_64-pc-windows-msvc)"
+            if cmd[1:] == ("--version",)
+            else ""
+        )
+
+    monkeypatch.setattr(session_start, "run", fake_run)
+    monkeypatch.setattr(session_start, "latest_uv", lambda: "")
+    _, _, notes = session_start.toolchain_notes()
+    assert len(notes) == 1
+    assert notes[0].startswith("Rule 2: uv 9.0.0 is outside `uv_build")

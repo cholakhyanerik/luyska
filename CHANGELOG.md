@@ -3,6 +3,22 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.1] - 2026-12-19
+
+### Changed
+- ruff 0.17.7 → 0.17.8 (lower bound raised); transitive: soupsieve 4.1.5 → 4.1.6. `uv audit` finds
+  no known vulnerabilities in the 45 locked packages; no open Dependabot alerts; both pinned
+  Actions are the latest releases.
+
+### Fixed
+- `[build-system]` allows `uv_build` 0.14 (`>=0.14.0,<0.15.0`, D-050). uv 0.14.0 was installed
+  while the range stopped below it, so uv fetched an older backend from PyPI instead of using its
+  bundled one: a build without network or cache failed ("uv-build was not found in the cache").
+- The session report names a uv outside that range (`uv_build_note()`, D-050); it compared uv
+  only with the newest release, so uv 0.14.0 arrived unreported. A range it cannot read, or two
+  `uv_build` entries, give a note too; a pyproject.toml it cannot read (not UTF-8, nested too
+  deep) is skipped and never costs the rest of the report.
+
 ## [0.3.0] - 2026-12-17
 
 Closes the milestone "Address directory (Yerevan)".

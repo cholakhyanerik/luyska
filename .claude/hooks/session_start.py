@@ -1,7 +1,8 @@
 """SessionStart hook: short status report that Claude sees as context.
 
 Rule 1: system Python vs `.python-version` and the venv.
-Rule 2: outdated direct dependencies and uv itself.
+Rule 2: outdated direct dependencies, uv itself, and a uv outside `[build-system]`'s `uv_build`
+range (uv then downloads an older backend instead of its bundled one: offline builds fail).
 Rule 9 (LUY-104, D-030): open Dependabot alerts (`uv.lock`), GitHub advisories against the
 pinned Actions (Dependabot skips SHA pins), private vulnerability reports awaiting triage.
 Rule 5: the "Next up" line of TASKS.md.
@@ -12,10 +13,12 @@ advisory titles and bodies) never reaches it: `--jq` keeps it inside gh, and wha
 """
 
 import json
+import operator
 import os
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.request
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +28,21 @@ from _checks import ROOT  # also stops Windows from running programs found in th
 
 NEXT_UP = re.compile(r"\*\*Next up:\*\*\s*(.+)")
 WORKFLOWS = ROOT / ".github" / "workflows"
+PYPROJECT = ROOT / "pyproject.toml"
+
+# A PEP 508 requirement as `[build-system] requires` holds it: name, extras, specifiers; markers.
+REQUIREMENT = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*([^;]*)")
+NAME_SEPARATORS = re.compile(r"[-_.]+")  # PEP 503: uv_build, uv-build and uv.build are one name
+SPECIFIER = re.compile(r"\s*(>=|<=|==|!=|<|>)\s*([0-9]{1,9}(?:\.[0-9]{1,9}){0,3})\s*")
+RELEASE = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,9}){0,3}")
+COMPARE = {
+    ">=": operator.ge,
+    "<=": operator.le,
+    "==": operator.eq,
+    "!=": operator.ne,
+    "<": operator.lt,
+    ">": operator.gt,
+}
 
 # gh fills in `{owner}/{repo}` from the git remote of the working directory.
 DEPENDABOT_ALERTS = "repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100"
@@ -115,6 +133,65 @@ def venv_python() -> str:
         if key.strip() == "version_info":
             return value.strip()
     return ""
+
+
+def _release(text: str) -> tuple[int, ...] | None:
+    match = RELEASE.match(text)
+    return tuple(int(part) for part in match.group().split(".")) if match else None
+
+
+def _padded(a: tuple[int, ...], b: tuple[int, ...]) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    width = max(len(a), len(b))  # 0.14 == 0.14.0
+    return a + (0,) * (width - len(a)), b + (0,) * (width - len(b))
+
+
+def uv_build_note(uv_version: str, requires: Sequence[str]) -> str | None:
+    """Rule 2: a note when the installed uv is outside the `uv_build` range of `requires`.
+
+    Only the forms we write are read (`>=`, `<`, `==` … with plain releases, one `uv_build`
+    entry); anything else gives a note too, so a range this check cannot read is never taken
+    for a current one. Requirements are echoed on one line (whitespace collapsed).
+    """
+    entries = [
+        (" ".join(requirement.split()), match)
+        for requirement in requires
+        if (match := REQUIREMENT.match(requirement))
+        and NAME_SEPARATORS.sub("-", match.group(1)).lower() == "uv-build"
+    ]
+    if not entries:
+        return None
+    shown = ", ".join(f"`{requirement}`" for requirement, _ in entries)
+    uv = _release(uv_version)
+    spec = entries[0][1].group(2).strip()
+    parts = [SPECIFIER.fullmatch(part) for part in spec.split(",")] if spec else []
+    if len(entries) > 1 or uv is None or not all(parts):  # uv would combine several entries
+        return f"Rule 2: cannot compare uv with {shown} in [build-system]."
+    if all(
+        COMPARE[op](*_padded(uv, _release(ver) or ())) for op, ver in (p.groups() for p in parts)
+    ):
+        return None
+    return (
+        f"Rule 2: uv {uv_version} is outside {shown} in [build-system]: "
+        "allow it, or uv fetches an older backend and offline builds fail (/update-deps 1)."
+    )
+
+
+def build_requires() -> list[str]:
+    """`[build-system] requires` of pyproject.toml; [] when unreadable, missing or not a list.
+
+    ValueError covers TOMLDecodeError and UnicodeDecodeError (tomllib decodes the bytes itself:
+    a UTF-16 file from PowerShell 5.1); deep nesting raises RecursionError. Any of them escaping
+    would lose the whole report (review of D-050).
+    """
+    try:
+        with PYPROJECT.open("rb") as file:
+            build = tomllib.load(file).get("build-system")
+    except OSError, ValueError, RecursionError:
+        return []
+    requires = build.get("requires") if isinstance(build, dict) else None
+    return (
+        [item for item in requires if isinstance(item, str)] if isinstance(requires, list) else []
+    )
 
 
 def latest_uv() -> str:
@@ -417,6 +494,8 @@ def toolchain_notes() -> tuple[str, str, list[str]]:
     uv_latest = latest_uv()
     if uv_now and uv_latest and uv_now[0] != uv_latest:
         notes.append(f"Rule 2: uv {uv_now[0]} -> {uv_latest} available (see /update-deps).")
+    if uv_now and (note := uv_build_note(uv_now[0], build_requires())):
+        notes.append(note)
     return system, pinned, notes
 
 
