@@ -35,8 +35,12 @@ An entry is one normalised Armenian name: every road, block or station that carr
   overrides file wins. Two entries with one slug stop the build.
 
 `data/street_overrides.json`: `{"about": …, "districts": {"<slug>": {…}}, "words":
-{"<spelling>": {…}}, "streets": {"<Armenian name>": {…}}}`; `districts` and `words` may be
-missing; every entry needs `why`. Their fields:
+{"<spelling>": {…}}, "streets": {"<Armenian name>": {…}}, "unidentified": {"<ENA's name>":
+{…}}}`; `districts`, `words` and `unidentified` may be missing; every entry needs `why`, but an
+unidentified one, which needs `seen` (where the name was published) and `tried` (what was
+looked at, LUY-123): a name of a source that no directory entry may be given yet; the build
+makes nothing of it, the matcher tests keep it labelled with no street and matching none.
+Their fields:
 - a district: any of `name_hy`, `name_ru`, `name_en`;
 - a word, the one spelling to use in Russian or English names: `for` lists the spellings it
   replaces (none: the wording rules leave it alone);
@@ -198,10 +202,19 @@ class Override:
     drop: bool = False
 
 
+class Unidentified(NamedTuple):
+    """A source's name that no entry may be given yet, and why (LUY-123)."""
+
+    name: str
+    seen: str
+    tried: str
+
+
 class Overrides(NamedTuple):
     streets: tuple[Override, ...]
     districts: DistrictNames
     words: Words
+    unidentified: tuple[Unidentified, ...] = ()
 
 
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
@@ -340,18 +353,42 @@ def _is_slug(value: object) -> bool:
     )
 
 
+def _unidentified(name: str, value: object) -> Unidentified:
+    where = f"unidentified {show(name)}"
+    if not isinstance(value, dict):
+        raise BuildError(f"{where}: not an object")
+    if unknown := sorted(value.keys() - {"seen", "tried"}):
+        raise BuildError(f"{where}: unknown field {show(unknown[0])}")
+    for key in ("seen", "tried"):
+        if not (isinstance(value.get(key), str) and value[key].strip()):
+            raise BuildError(f"{where}: {key} is missing")
+    if language_of(_name(name, where)) is not HY:
+        raise BuildError(f"{where}: the name is not Armenian")
+    return Unidentified(name, value["seen"], value["tried"])
+
+
 def read_overrides(path: Path = OVERRIDES) -> Overrides:
     raw = _read_json(path)
-    if not (isinstance(raw, dict) and raw.keys() - {"districts", "words"} == {"about", "streets"}):
-        raise BuildError(f"{path}: not an object of about, districts, words and streets")
+    optional = {"districts", "words", "unidentified"}
+    if not (isinstance(raw, dict) and raw.keys() - optional == {"about", "streets"}):
+        raise BuildError(
+            f"{path}: not an object of about, districts, words, streets and unidentified"
+        )
     districts, words = raw.get("districts", {}), raw.get("words", {})
-    for key, part in (("districts", districts), ("words", words), ("streets", raw["streets"])):
+    unidentified = raw.get("unidentified", {})
+    for key, part in (
+        ("districts", districts),
+        ("words", words),
+        ("streets", raw["streets"]),
+        ("unidentified", unidentified),
+    ):
         if not isinstance(part, dict):
             raise BuildError(f"{path}: {key} are not an object")
     return Overrides(
         tuple(_override(name, fields) for name, fields in raw["streets"].items()),
         {_district(slug): _district_names(slug, fields) for slug, fields in districts.items()},
         _words(words),
+        tuple(_unidentified(name, fields) for name, fields in unidentified.items()),
     )
 
 

@@ -15,7 +15,9 @@ that finds anything answers:
    when it is marked `former`, a street renamed but for a leftover segment (ENA's «ԱՄԻՐՅԱՆ» is
    Ամիրյան and most of Պապ Թագավորի).
 3. `SHORTENED`: the name without its first words; ENA drops first names («ԶԱՐՅԱՆ» is Նաիրի
-   Զարյան). Numbers never go missing: «ՆՈՐՔ» is not Նորքի 9-րդ.
+   Զարյան). Numbers never go missing: «ՆՈՐՔ» is not Նորքի 9-րդ. A name without a type word is
+   never shortened: it fits every type, so its last word alone, often a common noun («ԱՅԳԻ» of
+   Օղակաձև այգի, «ՃԱՌԱԳԱՅԹ» of Հյուսիսային ճառագայթ), would catch any text.
 
 A longer text never means a shorter name («ՍՈՍ ՍԱՐԳՍՅԱՆ» is not Սարգսյան): another person's street
 would hide that this one is missing.
@@ -320,6 +322,7 @@ class StreetMatcher:
             if len(e.words) > len(words)
             and e.words[-len(words) :] == words
             and e.numbers == numbers
+            and e.type is not None  # it fits every type: «ԱՅԳԻ» is no Օղակաձև այգի (LUY-123)
             and fits(e)
         ]
         if not initials:  # `same` with initials: the text gives the surname without them

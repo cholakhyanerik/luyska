@@ -1,5 +1,5 @@
 {
-  "about": "Hand-made corrections to OpenStreetMap for scripts/build_streets.py; they win over OSM. A district's key is its slug, a word's the one spelling of it in Russian or English names, a street's its Armenian name with its type word, shown as written here. Fields and rules: the script's docstring. Every entry says why.",
+  "about": "Hand-made corrections to OpenStreetMap for scripts/build_streets.py; they win over OSM. A district's key is its slug, a word's the one spelling of it in Russian or English names, a street's its Armenian name with its type word, shown as written here. Fields and rules: the script's docstring. Every entry says why, but an unidentified one: a name as a source writes it that no entry may be given yet, with where it was seen and what was tried (LUY-123).",
   "districts": {
     "ajapnyak": {"name_ru": "Аджапняк", "why": "OSM: «Ачапняк»; Armenian «ջ» is «дж», as in the streets named after it."},
     "kanaker-zeytun": {"name_en": "Kanaker-Zeytun", "why": "OSM: «Qanaqer-Zeytun»; spelt as on yerevan.am."},
@@ -105,7 +105,7 @@
   },
   "streets": {
     "Ալմա-Աթայի փողոց": {"merge": ["Ալմա-Աթաի փողոց"], "name_en": "Alma-Ata Street", "why": "Typo: the genitive of Ալմա-Աթա takes «յ». en: «Almati»."},
-    "Արամ Չոլագյան փողոց": {"merge": ["Արամ Չօլագյան փողոց"], "why": "One way carries both spellings; reformed spelling has «ո» inside a word."},
+    "Արամ Չոլագյան փողոց": {"merge": ["Արամ Չօլագյան փողոց"], "aliases": ["Արամ Չոլաքյան փողոց"], "why": "One way carries both spellings; reformed spelling has «ո» inside a word. ENA writes ԱՐԱՄ ՉՈԼԱՔՅԱՆ, with «ք» as in the ru and en names (LUY-123)."},
     "Արմեն Խոստիկյան փողոց": {"merge": ["Արմեն Խոստիկյան"], "why": "A way without the type word, 193 m from the street."},
     "Առնո Բաբաջանյան փողոց": {"merge": ["Առնո Բաբաջանյան"], "why": "A way without the type word, in the same district."},
     "Գեներալ Նվեր Սաֆարյանի փողոց": {"merge": ["Գեներալ Սաֆարյանի փողոց"], "name_ru": "улица Генерала Нвера Сафаряна", "name_en": "General Nver Safaryan Street", "why": "4 addresses in the same district drop the first name. ru and en: the first name is missing."},
@@ -134,11 +134,16 @@
     "Տիչինայի փողոց 4-րդ նրբանցք": {"merge": ["Տիչինայի փողոց 4-րդ նրբ"], "name_ru": "4-й переулок Тычины", "why": "Abbreviated type word without a period. OSM leaves the name undeclined."},
     "Փիրումյանների փողոց": {"merge": ["Պիրումյանների"], "name_ru": "улица Пирумянов", "why": "Misspelt first letter and no type word, in the same district. OSM: «Пирумяннер»; as Шаамирянов, Гурзадянов."},
     "Քըրք Քըրքորյանի փողոց": {"merge": ["Քըրք Քըրքոյանի փողոց", "Քըրք Քըրքորյան փողոց", "Քըրք Քըրքորյնի փողոց"], "why": "Typos on single segments, at most 88 m from the street."},
+    "Ֆիզկուլտուրնիկների փողոց": {"merge": ["Ֆիզկուլտուրնիկերի փողոց"], "why": "Typo on all 4 ways and 8 addresses: the plural takes «ն» before «երի», as OSM's «улица Физкультурников» says; ENA writes ՖԻԶԿՈՒԼՏՈՒՐՆԻԿՆԵՐԻ (LUY-123)."},
 
     "Միքայել Չայլախյան փողոց": {"merge": ["Այգեստան 9 փողոց"], "why": "Renamed: old_name on all 5 ways; the 2 ways 83 m away that kept it have no addresses (the street has 81)."},
     "Սուրեն Սաֆարյան փողոց": {"merge": ["Նորքի 10-րդ փողոց"], "why": "Renamed: old_name; 2 ways of Nork and 15 addresses kept the number, as the other Nork streets did in ENA's log."},
     "Օհան Դուրյան փողոց": {"merge": ["Նորքի 5-րդ փողոց"], "why": "Renamed: old_name on all 5 ways; 1 way 153 m away and all 82 addresses kept it."},
     "Բագրևանդի 51-րդ փողոց": {"districts": ["avan"], "name_ru": "51-я улица Багреванда", "name_en": "Bagrevand 51st Street", "why": "OSM way 733382262 has only the English name; as the 50th street's."},
+    "Ազատության հրապարակ": {"districts": ["kentron"], "name_ru": "площадь Свободы", "name_en": "Freedom Square", "why": "No road in OSM. ENA's log (2026-12-20) lists ԱԶԱՏՈՒԹՅԱՆ հրապ. at the start it lists Թումանյան 14 to 54, Մոսկովյան 35 and Մաշտոցի 42 and 46: the Opera's square. ru and en translated, as Republic Square's (LUY-123)."},
+    "Օղակաձև այգի": {"districts": ["kentron"], "name_ru": "Кольцевой парк", "name_en": "Circular Park", "why": "A park: no road in OSM, no type word. ENA's log (2026-12-20) lists ՕՂԱԿԱՁԵՎ ԱՅԳԻ 2 at the start it lists Աղայան, Տերյան, Մոսկովյան, Իսահակյան and the Երիտասարդական station, the streets along the ring (LUY-123)."},
+    "Զաքարիա Քանաքեռցու փողոց": {"districts": ["kanaker-zeytun"], "name_ru": "улица Закарии Канакерци", "name_en": "Zakaria Kanakertsi Street", "why": "Not in OSM. ENA's announcement (2026-12-17) writes Քանաքեռցու փողոց, dropping the first name; news reports and church listings name «Զ. Քանաքեռցու փողոց», the historian's, in Kanaker (LUY-123)."},
+    "Նորք թաղամաս": {"districts": ["nork-marash"], "name_ru": "квартал Норк", "name_en": "Nork Block", "why": "Not in OSM. The old village that, with Marash, names the district; ENA's log (2026-12-20) lists ՆՈՐՔ թաղ. at the start it lists Դավիթ Բեկի 111 and Արմենակ Արմենակյանի 32, streets that run into it; its 2024-02-24 announcement files «Նորք թաղ. 36» under Նորք Մարաշ. Not Nor Nork: ENA numbers its blocks (ՆՈՐՔԻ 4 մկշ.) (LUY-123)."},
 
     "1-ին մաս թաղամաս": {"drop": true, "why": "«Part 1» of a housing estate: names no block, and no address uses it."},
     "3-րդ մաս թաղամաս": {"drop": true, "why": "«Part 3» of a housing estate: names no block, and no address uses it."},
@@ -154,7 +159,7 @@
     "Մանթաշյան փողոց": {"aliases": ["Koshevoy street"], "why": "OSM old_name «Koshevoy» on 1 of 7 segments; type word added."},
     "Մովսես Խորենացու փողոց": {"aliases": ["Marx Street"], "why": "OSM old_name on 8 of 49 segments; no other street has it."},
     "Ռուբեն Սևակի փողոց": {"aliases": ["Արաբկիրի 21-րդ փողոց", "21-я улица Арабкир", "Arabkir 21st street"], "why": "OSM old_name on the segment in Arabkir; the other one is a street of the same name in Ajapnyak."},
-    "Սասունցի Դավիթ փողոց": {"aliases": ["Mayakovsky Street"], "name_ru": "улица Сасунци Давида", "why": "OSM old_name on 3 of 13 segments; no other street has it. OSM leaves the name undeclined."},
+    "Սասունցի Դավիթ փողոց": {"aliases": ["Mayakovsky Street", "Սասունցի Դավթի փողոց"], "name_ru": "улица Сасунци Давида", "why": "OSM old_name on 3 of 13 segments; no other street has it. OSM leaves the name undeclined. ENA writes the genitive, ՍԱՍՈՒՆՑԻ ԴԱՎԹԻ փող. (LUY-123)."},
     "Սեբաստիայի փողոց": {"aliases": ["Լենինականի փողոց", "Leninakan street"], "why": "OSM old_name «Leninakan street» on 47 of 50 segments; ENA writes ԼԵՆԻՆԱԿԱՆԻ փող. (docs/street-sources.md, no. 1)."},
     "Ադմիրալ Իսակովի պողոտա": {"aliases": ["Ծովակալ Իսակովի պողոտա"], "why": "ENA writes ԾՈՎԱԿԱԼ ԻՍԱԿՈՎԻ պող.: «ծովակալ» is Armenian for admiral (docs/street-sources.md, no. 2)."},
     "Հայկ Գյուլիքևխյան փողոց": {"aliases": ["Գյուլիքևխյան փողոց"], "why": "ENA drops the first name (docs/street-sources.md, no. 5)."},
@@ -167,6 +172,8 @@
     "Հին Վերին Ջրաշեն թաղամաս": {"aliases": ["Վերին Ջրաշեն թաղամաս", "Verin Jrashen block"], "name_en": "Old Verin Jrashen Block", "why": "OSM old_name; Ջրաշեն թաղամաս is the block beside it. No en in OSM; as its neighbours'."},
     "Տիգրան Մեծի պողոտա": {"aliases": ["Hoktemberyan Avenue"], "why": "OSM old_name on 1 of 41 segments; no other street has it."},
     "Փավստոս Բուզանդի փողոց": {"aliases": ["Sverdlov Street"], "why": "OSM old_name on 3 of 12 segments; no other street has it."},
+    "Բագրատունյաց պողոտա": {"aliases": ["Բագրատունյանց պողոտա"], "why": "ENA writes ԲԱԳՐԱՏՈՒՆՅԱՆՑ պող. (2026-12-20: houses 8, 10 and 44), one letter off; no other street has the name (LUY-123)."},
+    "Ռուստավելի փողոց": {"aliases": ["Ռուսթավելի փողոց"], "why": "ENA writes Ռուսթավելի (2026-12-17), with «թ» as Armenian often spells Georgian names; the only street of the name (LUY-123)."},
 
     "Բայդուկովի փողոց": {"name_ru": "улица Байдукова", "name_en": "Baydukov Street", "why": "Address-only: OSM has no ru or en name."},
     "Լեփսիուսի 2-րդ փողոց": {"name_ru": "2-я улица Лепсиуса", "name_en": "Lepsius 2nd Street", "why": "Address-only: ru and en as the 3rd street's."},
@@ -451,5 +458,12 @@
     "Նիկողայոս Բունիաթյանի փողոց": {"name_ru": "улица Никогаоса Буниатяна", "why": "OSM leaves the name undeclined."},
     "Հովհաննես Գրիգորյան փողոց": {"name_ru": "улица Ованеса Григоряна", "why": "OSM: «Оганеса»; as the other streets of a Hovhannes."},
     "Շիրակի Մուշ փողոց": {"name_ru": "улица Ширак Муш", "why": "OSM keeps the Armenian genitive."}
+  },
+  "unidentified": {
+    "ԳՈՐԾԿՈՄԻ փող.": {"seen": "ENA's emergency log of 2026-12-16 (docs/street-sources.md, no. 47); no saved fixture has it.", "tried": "OSM snapshot of 2026-12-16: no name, old name or address value holds «Գործկոմ»; web search (2026-12-21): nothing. «Executive committee»: a Soviet name, so an old one, of a street unknown."},
+    "ԶԵՅԹՈՒՆԻ 4 փող.": {"seen": "ENA's emergency log of 2026-12-16 (docs/street-sources.md, no. 6); no saved fixture has it.", "tried": "OSM snapshot of 2026-12-16: no name, old name or address value holds «Զեյթուն» (Kanaker-Zeytun's numbered streets are Քանաքեռ 1-ին to 17-րդ); web search (2026-12-21): nothing. Likely Nor Zeytun's numbered names from before a renaming, as ENA keeps Nork's (ՆՈՐՔԻ 9 is Սարգիս Բաղդասարյան); which street, unknown."},
+    "ԶԵՅԹՈՒՆԻ 8 փող.": {"seen": "ENA's emergency log of 2026-12-17; no saved fixture has it.", "tried": "As ԶԵՅԹՈՒՆԻ 4 փող.: nothing in OSM or on the web."},
+    "ԷՋՄԻԱԾՆԻ խճ.": {"seen": "ENA's emergency log of 2026-12-16 (docs/street-sources.md, no. 4); no saved fixture has it.", "tried": "OSM snapshot of 2026-12-16: no name, old name or address value holds «Էջմիած» or «Վաղարշապատ»; web search (2026-12-21): nothing. The road west to Vagharshapat leaves through Malatia-Sebastia, but no road there carries the name."},
+    "ՀԱՂԹԱՆԱԿԻ փող.": {"seen": "ENA's emergency log: the 2025-03-25 and 2026-12-20 fixtures (house 1, one subscriber, alone at its start) and docs/street-sources.md, no. 46.", "tried": "OSM snapshot of 2026-12-16: only the Haghtanak block (Ajapnyak, Malatia-Sebastia) with its Հաղթանակ 1-ին to 18-րդ փողոց, and Victory Bridge (Kentron); web search (2026-12-21): no Haghtanak street. A numbered street of the block without its number?"}
   }
 }

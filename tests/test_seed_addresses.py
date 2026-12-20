@@ -96,15 +96,15 @@ def test_the_package_directory_loads_and_a_second_run_changes_nothing(
     first = app.test_cli_runner().invoke(args=["seed-addresses"])
     assert first.exit_code == 0, first.output
     loaded = snapshot(db)
-    assert [len(loaded[name]) for name in ("city", "district", "street")] == [1, 12, 1350]
+    assert [len(loaded[name]) for name in ("city", "district", "street")] == [1, 12, 1354]
     assert len(loaded["street_alias"]) == sum(map(len, files.aliases.values())) > 250
-    assert len(loaded["street_district"]) == sum(map(len, files.links.values())) > 1350
-    assert "street: 1350 in the directory, 1350 added, 0 changed, 0 removed" in first.stdout
+    assert len(loaded["street_district"]) == sum(map(len, files.links.values())) > 1354
+    assert "street: 1354 in the directory, 1354 added, 0 changed, 0 removed" in first.stdout
 
     second = app.test_cli_runner().invoke(args=["seed-addresses"])
     assert second.exit_code == 0, second.output
     assert snapshot(db) == loaded  # the same rows, not just as many
-    assert "street: 1350 in the directory, 0 added, 0 changed, 0 removed" in second.stdout
+    assert "street: 1354 in the directory, 0 added, 0 changed, 0 removed" in second.stdout
     assert "kept" not in second.stdout
 
     city = db.session.scalars(sa.select(City)).one()

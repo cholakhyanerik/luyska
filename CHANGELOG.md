@@ -3,6 +3,35 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.9] - 2026-12-21
+
+### Added
+- Street directory (LUY-123, D-058): Freedom Square and the Circular Park (Kentron), Zakaria
+  Kanakertsi Street (Kanaker-Zeytun) and Nork Block (Nork-Marash), which OSM lacks (evidence:
+  the rows ENA lists at the same start, its announcements, and for Zakaria Kanakertsi news
+  reports); aliases for ENA's spellings «Բագրատունյանց», «Սասունցի Դավթի», «Արամ Չոլաքյան» and
+  «Ռուսթավելի». 1 354 entries.
+- `data/street_overrides.json` has an `unidentified` section: names a source writes that no
+  entry may be given yet, each with where it was seen and what was tried (ԳՈՐԾԿՈՄԻ, ԶԵՅԹՈՒՆԻ
+  4 and 8, ԷՋՄԻԱԾՆԻ խճ., ՀԱՂԹԱՆԱԿԻ); `scripts/build_streets.py` reads and checks it.
+- Tests: every Yerevan name of the saved emergency logs is labelled by hand in
+  `yerevan-street-names.json` (17 names added) and reaches a target unless unidentified; a
+  row without area or way reaches exactly its labelled streets; a name labelled with one street
+  is a sure match, but for the labels' `unsure` list («ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.», «ՀՈՎՀԱՆՆԻՍՅԱՆ
+  Հ. փող.», each with its reason); a name labelled without one is a whole district or
+  unidentified, and an unidentified one matches nothing.
+
+### Changed
+- The 2026-12-20 log's Yerevan outages reach a target 283 of 284 times (279 before), 11 more
+  of them sure; the planned fixtures' Yerevan places 1 056 of 1 210 (1 052).
+
+### Fixed
+- OSM's «Ֆիզկուլտուրնիկերի փողոց» is shown as «Ֆիզկուլտուրնիկների փողոց»; the misspelling
+  stays an alias (same slug).
+- The matcher no longer finds a name without a type word by its last words: a bare «ՃԱՌԱԳԱՅԹ»
+  was Հյուսիսային ճառագայթ for sure, and «ԱՅԳԻ» would have been the Circular Park's (found in
+  review).
+
 ## [0.3.8] - 2026-12-20
 
 ### Added

@@ -14,7 +14,7 @@ import pytest
 import sqlalchemy as sa
 from flask_sqlalchemy import SQLAlchemy
 
-from luyska.addresses.resolve import Line, Resolver, line_values, target_values
+from luyska.addresses.resolve import Address, Line, Resolver, line_values, target_values
 from luyska.addresses.seed import seed_addresses
 from luyska.languages import Language
 from luyska.models import (
@@ -22,6 +22,7 @@ from luyska.models import (
     Outage,
     OutageKind,
     OutageTarget,
+    SettlementKind,
     Street,
     UnparsedLine,
     UnparsedReason,
@@ -46,6 +47,13 @@ LOGS = sorted(n for n, e in SOURCES.items() if "emergency" in e["parts"] and "-h
 ANNOUNCEMENTS = sorted(n for n, e in SOURCES.items() if "planned" in e["parts"] and "-hy." in n)
 URL = page_url(Language.HY)
 YEREVAN = "ԵՐԵՎԱՆ"
+# Labelled by hand (LUY-019, LUY-123), those rightly left candidates, and the names no entry may
+# be given yet.
+LABELS = json.loads((FOLDER / "yerevan-street-names.json").read_text(encoding="utf-8"))
+NAMES: dict[str, list[str]] = LABELS["names"]
+UNSURE = frozenset(LABELS["unsure"])
+OVERRIDES = Path(__file__).resolve().parents[1] / "data" / "street_overrides.json"
+UNIDENTIFIED = frozenset(json.loads(OVERRIDES.read_text(encoding="utf-8")).get("unidentified", {}))
 
 
 @cache
@@ -119,10 +127,12 @@ def test_a_fixture_run_stores_targets_and_a_reason_for_every_unresolved_row(
     assert reasons[UnparsedReason.UNKNOWN_SETTLEMENT] == len(elsewhere) == 641
     hit = set(db.session.scalars(sa.select(OutageTarget.outage_id).distinct()))
     assert hit.isdisjoint(ids[d] for d in elsewhere)
-    # Yerevan: nearly every outage reaches its streets; the rest is the directory's (LUY-123).
-    in_yerevan = len(ids) - len(elsewhere)
-    assert len(hit) >= 0.97 * in_yerevan
-    assert reasons[UnparsedReason.UNKNOWN_STREET] <= 0.03 * in_yerevan
+    # Yerevan: every outage reaches its streets, but one of a name unidentified (LUY-123).
+    unidentified = {d for d, rows in log("2026-12-20-hy.html").by_outage().items()
+                    if rows[0].street in UNIDENTIFIED}  # fmt: skip
+    assert len(unidentified) == 1  # «ՀԱՂԹԱՆԱԿԻ փող. 1»
+    assert len(hit) == len(ids) - len(elsewhere) - len(unidentified)
+    assert reasons[UnparsedReason.UNKNOWN_STREET] == len(unidentified)
     assert reasons[UnparsedReason.MALFORMED] == 0
 
 
@@ -174,6 +184,53 @@ def test_every_row_of_every_log_resolves_to_a_target_or_a_line(
         assert resolved.targets or resolved.lines, rows[0].address
         if rows[0].settlement.name != YEREVAN:
             assert resolved == ((), (Line(UnparsedReason.UNKNOWN_SETTLEMENT, rows[0].address),))
+
+
+@pytest.mark.parametrize("name", LOGS)
+def test_every_yerevan_name_of_every_log_is_labelled_and_reaches_a_target(
+    db: SQLAlchemy, resolver: Resolver, name: str
+) -> None:
+    """LUY-123: a log saved later brings its new names to `yerevan-street-names.json`, labelled
+    by hand; each reaches a target unless `data/street_overrides.json` holds it as unidentified,
+    a row without an area or a way exactly its labelled streets, and only a name of several
+    streets (or one the labels call unsure) ends as candidates."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+    for rows in log(name).by_outage().values():
+        row = rows[0]
+        if row.settlement.name != YEREVAN or not row.street:
+            continue
+        assert row.street in NAMES, row.street
+        resolved = resolve_row(resolver, row)
+        reasons = {line.reason for line in resolved.lines}
+        if row.street in UNIDENTIFIED:
+            assert (resolved.targets, reasons) == ((), {UnparsedReason.UNKNOWN_STREET})
+            continue
+        assert resolved.targets, row.address
+        assert UnparsedReason.UNKNOWN_STREET not in reasons, row.address
+        if UnparsedReason.AMBIGUOUS_STREET in reasons:
+            assert len(NAMES[row.street]) > 1 or row.street in UNSURE, row.address
+        if NAMES[row.street] and not (row.area or row.houses.way):
+            found = {slugs[t["street_id"]] for t in resolved.targets if t["street_id"]}
+            assert found == set(NAMES[row.street]), row.address
+
+
+def test_a_name_labelled_without_a_street_is_a_district_or_unidentified(
+    resolver: Resolver,
+) -> None:
+    """LUY-123: «[]» in the labels is a whole district («ԴԱՎԹԱՇԵՆ թաղ.») or an unidentified
+    name; anything else a label without a street hides is a gap of the directory."""
+    without = sorted(name for name, slugs in NAMES.items() if not slugs)
+    assert set(without) > UNIDENTIFIED
+    for name in without:
+        resolved = resolver.resolve(
+            Address(settlement=YEREVAN, text=name, kind=SettlementKind.CITY, street=name)
+        )
+        if name in UNIDENTIFIED:
+            assert resolved == ((), (Line(UnparsedReason.UNKNOWN_STREET, name),))
+        else:
+            assert [(bool(t["district_id"]), t["street_id"]) for t in resolved.targets] == [
+                (True, None)
+            ], name
 
 
 # --- The planned announcement -------------------------------------------------------------------

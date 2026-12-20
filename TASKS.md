@@ -8,9 +8,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-123, LUY-130, LUY-131, LUY-030
+- **Next up:** LUY-130, LUY-131, LUY-030
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
-- **Next free ID:** LUY-132
+- **Next free ID:** LUY-134
 
 ---
 
@@ -20,10 +20,12 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: an outage of a day the page still announces that a run no longer lists is withdrawn (decided in `docs/decisions.md`: an additive `cancelled_at` column, or deletion while no alert went out), never when the day left the page (a new announcement replaced it) nor when the announcement failed to parse or lost most of its slots (a guard like `close_unlisted`'s, D-053); a slot re-listed with other streets gives one live outage (D-056 keys the list); a list repeated at two times that loses one keeps the remaining time's outage (D-056 orders a list's spans by appearance: today the remaining time takes the first one's key, a false "moved", and the second outage stays; match a repeated list's spans to its stored outages by start instead); tests on two versions of a made-up page; LUY-062's cancellation notice reads it.
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
   - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
-- **LUY-123** `chore` `S` — Every Yerevan name in ENA's emergency fixtures resolves or is in `data/street_overrides.json`
-  - Done when: a test runs the matcher over every Yerevan street, block and station name in the emergency fixtures (hy logs of 2020-01-31, 2025-03-25 and 2026-12-20: 272 distinct Yerevan addresses): each resolves, or the overrides file holds it as a new entry (district, hy/ru/en), as an alias of a mapped street, or as "unidentified" with what was tried; it starts from the names without a street in `tests/fixtures/ena/yerevan-street-names.json` (Էջմիածնի խճ., Զեյթունի 4 and 8, Գործկոմի, Հաղթանակի, Քանաքեռցու, Օղակաձև այգի), and gives the misspelt ones that only match one letter off an alias or a corrected name (Չոլագյան, Բագրատունյաց, Ռուստավելի, Ֆիզկուլտուրնիկերի).
 - **LUY-130** `chore` `S` — Every Yerevan name in ENA's planned fixtures resolves or is in `data/street_overrides.json`
-  - Done when: of the 1 210 places in Yerevan in the planned fixtures, the 154 whose street is unknown to the resolver (D-055: «Ավան 7-րդ փողոց», «Նոր Շենգավիթ 11-րդ փողոց», «Ներքին Շենգավիթ 7 փողոց», «Նոր Խարբերդ 7 փողոց» under Nor Nork's 4th block, «Եզ. Կողբացի փ.», «Հյուսիսային պող» without its period …) resolve, or the overrides file holds each (a new entry, an alias of a mapped street, or "unidentified" with what was tried), or the parser reads them better (a regression test each); `test_most_places_in_yerevan_reach_a_street` asks 95 %.
+  - Done when: of the 1 210 places in Yerevan in the planned fixtures, the 150 whose street is unknown to the resolver (D-055, D-058: «Ավան 7-րդ փողոց», «Նոր Շենգավիթ 11-րդ փողոց», «Ներքին Շենգավիթ 7 փողոց», «Նոր Խարբերդ 7 փողոց» under Nor Nork's 4th block, «Եզ. Կողբացի փ.», «Հյուսիսային պող» without its period …) resolve, or the overrides file holds each (a new entry, an alias of a mapped street, or under `unidentified` with what was tried), or the parser reads them better (a regression test each); every Yerevan name of the planned fixtures is labelled in `tests/fixtures/ena/yerevan-street-names.json`, as LUY-123 did for the logs; `test_most_places_in_yerevan_reach_a_street` asks 95 %.
+- **LUY-132** `research` `S` — Which streets are ENA's unidentified names (ԳՈՐԾԿՈՄԻ, ԶԵՅԹՈՒՆԻ 4 and 8, ԷՋՄԻԱԾՆԻ խճ., ՀԱՂԹԱՆԱԿԻ)
+  - Done when: each name under `unidentified` in `data/street_overrides.json` (D-058) is an alias or entry with its evidence (Yerevan Council renaming decisions on arlis.am, the district's own pages, ENA's ru/en rows of the same start), or its `tried` lists the sources searched; a name settled leaves `unidentified` and gets its label in `yerevan-street-names.json`.
+- **LUY-133** `chore` `XS` — One Russian form of Nork in the numbered streets' names
+  - Done when: the numbered Nork streets and their lanes write the place one way in `name_ru` (today «2-я улица Норк», «15-я улица Норк» beside «3-я улица Норка», «1-й переулок 7-й улицы Норка», «1-й переулок 17-й улицы Норка»; Kanaker's series is undeclined), chosen in `docs/decisions.md` and set through `data/street_overrides.json`, the directory rebuilt; «массив Нор Норка» and «проезд Старого и Нового Норка» are other phrases and may stay.
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `S` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)

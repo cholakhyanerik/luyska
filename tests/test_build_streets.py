@@ -11,7 +11,7 @@ from collections import defaultdict
 from importlib.resources import files
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Final
 
 import pytest
 
@@ -1085,13 +1085,14 @@ def test_overrides_that_contradict_each_other_stop_the_build(
     ("text", "message"),
     [
         ("{", "is not JSON"),
-        ("[]", "not an object of about, districts, words and streets"),
+        ("[]", "not an object of about, districts, words, streets and unidentified"),
         ('{"about": "", "streets": []}', "streets are not an object"),
         ('{"about": "", "districts": [], "streets": {}}', "districts are not an object"),
         ('{"about": "", "words": [], "streets": {}}', "words are not an object"),
+        ('{"about": "", "streets": {}, "unidentified": []}', "unidentified are not an object"),
         (
             '{"about": "", "streets": {}, "more": 1}',
-            "not an object of about, districts, words and streets",
+            "not an object of about, districts, words, streets and unidentified",
         ),
         ('{"about": "", "streets": {"Ա": {"why": "x"}, "Ա": {"why": "y"}}}', '"Ա" is there twice'),
     ],
@@ -1188,6 +1189,39 @@ def test_a_malformed_word_is_refused(tmp_path: Path, words: object, message: str
     path.write_text(json.dumps({"about": "", "words": words, "streets": {}}), encoding="utf-8")
     with pytest.raises(streets.BuildError, match=message):
         streets.read_overrides(path)
+
+
+SEEN_AND_TRIED: Final = {"seen": "ENA, 2026-12-16", "tried": "OSM, the web"}
+
+
+@pytest.mark.parametrize(
+    ("name", "fields", "message"),
+    [
+        ("ԱԲ փող.", [], 'unidentified "ԱԲ փող.": not an object'),
+        ("ԱԲ փող.", {"tried": "OSM"}, "seen is missing"),
+        ("ԱԲ փող.", {"seen": "ENA", "tried": " "}, "tried is missing"),
+        ("ԱԲ փող.", {**SEEN_AND_TRIED, "why": "x"}, 'unknown field "why"'),
+        ("AB str.", SEEN_AND_TRIED, "the name is not Armenian"),
+        ("ԱԲ\x1b[2J", SEEN_AND_TRIED, "not a clean name"),
+    ],
+)
+def test_a_malformed_unidentified_name_is_refused(
+    tmp_path: Path, name: str, fields: object, message: str
+) -> None:
+    path = tmp_path / "overrides.json"
+    text = json.dumps({"about": "", "streets": {}, "unidentified": {name: fields}})
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(streets.BuildError, match=message):
+        streets.read_overrides(path)
+
+
+def test_unidentified_names_are_read_and_build_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "overrides.json"
+    text = json.dumps({"about": "", "streets": {}, "unidentified": {"ԱԲ փող.": SEEN_AND_TRIED}})
+    path.write_text(text, encoding="utf-8")
+    overrides = streets.read_overrides(path)
+    assert overrides.unidentified == (streets.Unidentified("ԱԲ փող.", **SEEN_AND_TRIED),)
+    assert overrides.streets == ()
 
 
 # --- Wording (the rules themselves: test_street_wording.py) --------------------------------------

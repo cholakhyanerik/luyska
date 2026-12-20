@@ -1318,3 +1318,49 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (pooler), per-part locks (order), waiting for the lock (two runs would store one page twice
   in a row), one transaction for the whole run (one part's failure would lose the other),
   `--force-close` as a flag (lifts the cap for any page).
+- **D-058 · 2026-12-21 · ENA's Yerevan names in the directory (LUY-123): every Yerevan street,
+  block and station name of the saved emergency logs (and the names labelled without a street)
+  is settled in `data/street_overrides.json`: a misspelling one letter off of ENA's gets an
+  alias (Բագրատունյանց, Սասունցի Դավթի, Արամ Չոլաքյան, Ռուսթավելի); OSM's own typo a corrected
+  name merging it (Ֆիզկուլտուրնիկների); a place the evidence shows real becomes an entry with
+  district, ru and en (Freedom Square, Circular Park, Zakaria Kanakertsi Street, Nork Block); a
+  name nothing identifies goes into a new section, `unidentified`, as ENA writes it, with where
+  it was seen and what was tried (ԳՈՐԾԿՈՄԻ, ԶԵՅԹՈՒՆԻ 4 and 8, ԷՋՄԻԱԾՆԻ խճ., ՀԱՂԹԱՆԱԿԻ). The
+  build reads and checks that section and makes nothing of it. Tests keep each such name
+  labelled `[]` and matching nothing, every Yerevan name of a saved log labelled by hand (a row
+  without area or way reaching exactly its labelled streets), and a name labelled with one
+  street a sure match of it, but for the names the labels' `unsure` lists with a reason. The
+  matcher never finds a name without a type word by its shortened form.** Why: a name that
+  reaches no street is an outage nobody is alerted to, and one that reaches it only as
+  "possibly" warns its street's followers less clearly. The evidence for the new entries:
+  ENA's rows at the same start (Freedom Square with Թումանյան 14 to 54, Մոսկովյան 35 and
+  Մաշտոցի 42 and 46; the Circular Park with Աղայան, Տերյան, Մոսկովյան and the Երիտասարդական
+  station; Նորք with Դավիթ Բեկի and Արմենակ Արմենակյանի, streets that run into it), the
+  2024-02-24 announcement filing «Նորք թաղ. 36» under Նորք Մարաշ, and for Zakaria Kanakertsi,
+  which OSM lacks, news reports and church listings. Նորք is a block of Nork-Marash, the
+  district named after it and Marash; ENA numbers the blocks of Nor Nork (ՆՈՐՔԻ 4 մկշ.), so
+  the bare name is the old village. The park has no type word: «այգի» would be a new type for
+  one name, and an untyped entry already fits any type. Unidentified names are not guessed:
+  Haghtanak has a block and 18 numbered streets, Zeytun probably old numbered names as Nork's
+  were, and a wrong street alerts the wrong people while a line at least reaches review
+  (LUY-102); LUY-132 looks for them in the council's renaming decisions. Labels: 17 names of
+  the logs were missing from `yerevan-street-names.json` and are added, each checked against
+  the directory and the rows beside it. Measured: the 2026-12-20 log's Yerevan outages reach a
+  target 283 of 284 times (279 before), 11 more of them sure; the planned fixtures' Yerevan
+  places 1 056 of 1 210 (1 052), the other 150 unknown streets LUY-130's. Review: the reviewer
+  agent showed that an alias «Մոնթե Մելքոնյան փողոց» (ENA's type word for the avenue) made
+  «Մ. ՄԵԼՔՈՆՅԱՆ փող.» the avenue's for sure through the initials step, hiding Nor Nork's
+  Մելքոնյան փողոց even under that district: the alias is gone and the name stays a candidate
+  (`unsure`), as does ՀՈՎՀԱՆՆԻՍՅԱՆ Հ. (an initial; the only Հովհաննիսյան street has no first
+  name). It also showed that the untyped park made a bare «ԱՅԳԻ» or «ԱՅԳՈՒ փող.» the park's for
+  sure by the shortened step, as «ՃԱՌԱԳԱՅԹ» already was Հյուսիսային ճառագայթ's: an untyped
+  name fits every type, so its last word alone is no evidence, and the matcher no longer
+  shortens one. Known risk, kept: a numberless «ՆՈՐՔԻ մկշ.» or «Նորքի զանգված» is Nork Block
+  for sure, since every block word is one type; ENA writes Nor Nork's blocks with their
+  numbers in every fixture. Alternatives: renaming OSM's «Չոլագյան» to ENA's «Չոլաքյան» (both
+  spellings of the surname are in use and OSM's ways agree; an alias costs nothing); a park
+  type word; the unidentified names as a list in a test (the task asked for the overrides
+  file, where the street data's decisions live); Khaghag Don's 1st lane as a new entry (one row
+  of evidence; the street is alerted, possibly); a resolver rule calling an initials match
+  "possibly" when a surname-only street lies in the announced district (more rules for one
+  name).

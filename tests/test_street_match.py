@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from time import perf_counter
+from typing import Final
 
 import pytest
 import sqlalchemy as sa
@@ -22,7 +23,13 @@ from luyska.languages import Language
 from luyska.models import AliasSource, City, Marz, SettlementKind, Street, StreetAlias
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ena" / "yerevan-street-names.json"
-ENA_NAMES: dict[str, list[str]] = json.loads(FIXTURE.read_text(encoding="utf-8"))["names"]
+LABELS: Final = json.loads(FIXTURE.read_text(encoding="utf-8"))
+ENA_NAMES: dict[str, list[str]] = LABELS["names"]
+UNSURE: dict[str, str] = LABELS["unsure"]  # one street, rightly a candidate: why
+OVERRIDES = Path(__file__).resolve().parents[1] / "data" / "street_overrides.json"
+UNIDENTIFIED: dict[str, dict[str, str]] = json.loads(OVERRIDES.read_text(encoding="utf-8")).get(
+    "unidentified", {}
+)
 
 
 class Directory:
@@ -96,6 +103,27 @@ def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
     assert {name: [slug] for name, slug in sure.items()} == {name: ENA_NAMES[name] for name in sure}
 
 
+def test_a_name_of_one_street_is_sure(directory: Directory) -> None:
+    """LUY-123: a spelling one letter off («ԲԱԳՐԱՏՈՒՆՅԱՆՑ») or with another type word gets an
+    alias, or OSM's misspelt name a correction («Ֆիզկուլտուրնիկերի»), in the overrides: ENA's
+    names of one street are alerted without "possibly"."""
+    unsure = {
+        name: directory.match(name)
+        for name, expected in ENA_NAMES.items()
+        if len(expected) == 1 and directory.sure(name) != expected[0]
+    }
+    assert unsure.keys() == UNSURE.keys(), unsure
+
+
+def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
+    directory: Directory,
+) -> None:
+    """LUY-123: one the matcher finds now is stale: label it and take it out of the overrides."""
+    for name in UNIDENTIFIED:
+        assert ENA_NAMES.get(name) == [], name
+        assert directory.match(name) == [], name
+
+
 @pytest.mark.parametrize(
     ("name", "found"),
     [
@@ -138,6 +166,15 @@ def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
         ("Մ. ԱՄԻՐՅԱՆ փող.", [("amiryan-street", How.SURNAME), ("king-pap-street", How.SURNAME)]),
         # An alias without a type word («Կոնդ») has its street's type.
         ("ԿՈՆԴԻ նրբ.", []),
+        # Review of LUY-123: an alias «Մոնթե Մելքոնյան փողոց» took the initials of any
+        # Մելքոնյան from the street of Nor Nork; the avenue stays a candidate by its type.
+        ("Մ. ՄԵԼՔՈՆՅԱՆ փող.", [("melkonyan-street", How.SURNAME)]),
+        ("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.NAME)]),
+        # A name without a type word is found whole, never by its last word.
+        ("ՕՂԱԿԱՁԵՎ ԱՅԳԻ", [("circular-park", How.NAME)]),
+        ("ԱՅԳԻ", []),
+        ("ԱՅԳՈՒ փող.", []),
+        ("ՃԱՌԱԳԱՅԹ", []),
     ],
 )
 def test_the_cases_of_the_directory(
@@ -262,6 +299,16 @@ def test_one_unknown_word_may_be_one_letter_off(name: str, found: list[int]) -> 
     matches = streets.match(name)
     assert ids(matches) == found
     assert all(match.confidence < SURE for match in matches)
+
+
+def test_a_name_without_a_type_word_is_never_shortened() -> None:
+    """LUY-123: it fits every type, so its last word alone would catch any text ending so."""
+    streets = matcher("Օղակաձև այգի", "Հյուսիսային ճառագայթ 2", "Նաիրի Զարյան փողոց")
+    assert ids(streets.match("ՕՂԱԿԱՁԵՎ ԱՅԳԻ")) == [0]
+    assert ids(streets.match("ՕՂԱԿԱՁԵՎ ԱՅԳԻ փող.")) == [0]  # whole, it fits any type
+    assert streets.match("ԱՅԳԻ") == streets.match("ԱՅԳԻ փող.") == ()
+    assert streets.match("ՃԱՌԱԳԱՅԹ 2") == streets.match("Ա. ԱՅԳԻ") == ()
+    assert ids(streets.match("ԶԱՐՅԱՆ փող.")) == [2]  # a typed name still is
 
 
 def test_a_known_word_is_not_respelled() -> None:

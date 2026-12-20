@@ -124,8 +124,9 @@ def test_several_matches_are_each_possibly_meant(directory: SQLAlchemy) -> None:
 
 
 def test_one_match_below_sure_is_possibly_meant(directory: SQLAlchemy) -> None:
-    """One letter off (D-046): never sure."""
-    targets, lines = found(directory, yerevan("ՍԱՍՈՒՆՑԻ ԴԱՎԹԻ փող.", "9"))
+    """One letter off (D-046): never sure. Made up: ENA's genitive «ԴԱՎԹԻ» is an alias now
+    (LUY-123)."""
+    targets, lines = found(directory, yerevan("ՍԱՍՈՒՆՑԻ ԴԱՎԻԴ փող.", "9"))
     assert (targets, lines) == (
         [("yerevan", None, "sasuntsi-davit-street", "9", True)],
         [AMBIGUOUS],

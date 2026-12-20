@@ -85,6 +85,11 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   blocks and metro stations (type word in the name), each with ≥ 1 district (slugs of the
   file's `districts` map) and `aliases_hy/ru/en` when it has any. Never hand-edit the built
   file: change the overrides (each says `why`) and rebuild; a test compares the two.
+  - A source's name that no entry may be given yet (nothing says which street it is) goes under
+    the overrides' `unidentified`, as written, with `seen` and `tried` (LUY-123): labelled `[]`,
+    it must match nothing (a test), so a later entry or alias shows it stale. A name the
+    evidence proves real is an entry (`districts`, ru and en; why: the rows ENA lists at its
+    start, an announcement's district, a published source), never a guess.
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the
@@ -148,7 +153,13 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   first names missing. A wrong or missing match is fixed in the data (an alias in the overrides)
   before the rules; an old name that another entry still has goes under `former`, after checking
   that the whole street was renamed. New ENA spellings join
-  `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output.
+  `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output:
+  every Yerevan name of a saved log must be there, and a name labelled with one street must be
+  a sure match of it (tests; the file's `unsure` lists the exceptions, each with why). A
+  misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
+  (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
+  փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
+  word is found only whole, never shortened (it fits every type).
 - Houses (D-048, `luyska/addresses/houses.py`): `parse_houses(text)` reads what follows the
   street's type word → `way` (lane or section before the house: match "<street> <way>" first),
   `ranges`, `unread` (store it as an `UnparsedLine`, never drop it). A range is every number in
@@ -307,8 +318,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   New name forms join `test_people_are_never_stored` and the `people_mask` table.
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
-  no line (notes). Measured on the fixtures: Yerevan emergency outages 279 of 284 with a target,
-  planned places 1 052 of 1 210; the rest are directory gaps (LUY-123, LUY-130).
+  no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
+  (one name unidentified, LUY-123), planned places 1 056 of 1 210; the rest are directory gaps
+  (LUY-130).
 
 ## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
 - Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,

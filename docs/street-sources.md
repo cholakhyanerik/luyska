@@ -3,7 +3,9 @@
 > Built since (LUY-124, D-042): no. 1 «ԼԵՆԻՆԱԿԱՆԻ» is Սեբաստիայի փողոց (OSM `old_name`
 > "Leninakan street"), an alias through `data/street_overrides.json`. The matcher (LUY-019,
 > D-046) resolves the found ones; `tests/fixtures/ena/yerevan-street-names.json` holds them
-> and 99 more, labelled. The text below is the research as of 2026-12-16.
+> and 99 more, labelled. LUY-123 (D-058): the missing nos. 4, 6, 46 and 47 are held as
+> unidentified in the overrides, with what was tried. The text below is the research as of
+> 2026-12-16.
 
 Checked 2026-12-16. Decision: D-037 in [decisions.md](decisions.md) — OpenStreetMap is the
 source; no usable municipal list exists.
