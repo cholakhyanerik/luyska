@@ -196,9 +196,10 @@ paths:
   (`column - timedelta(hours=12)`) is fine.
 - Ranges shown next to a separate day label: show the day only when `spans_days()` is false.
 - Open-ended outages (`Outage.ends_at` None: ENA's emergency log has no end) drop out of
-  `end > start_of_day`: day queries add `or_(Outage.ends_at.is_(None), …)` plus the expiry rule
-  of LUY-024, and display them as "from 09:00" (an i18n string; `format_time_range` needs an
-  end). An announced end past midnight lies on the next day (`22:00–02:00`, `24:00`).
+  `end > start_of_day`: day queries add `or_(Outage.ends_at.is_(None), …)` (one stays open only
+  while ENA lists it: each run ends the rest, D-053), and display them as "from 09:00" (an
+  i18n string; `format_time_range` needs an end). An announced end past midnight lies on the
+  next day (`22:00–02:00`, `24:00`).
 - Tests pass `now=` instead of patching the clock; cover the Yerevan midnight (20:00 UTC).
 - Keep the original announcement text and source URL for every outage.
 

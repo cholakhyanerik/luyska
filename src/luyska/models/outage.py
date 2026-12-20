@@ -6,8 +6,9 @@
   `content_hash` that is unique, so a repeated fetch finds the outage it already stored
   (upsert rules: LUY-028). `ends_at` is None while no end is known (ENA's emergency log gives
   only the start); otherwise it is after `starts_at`. An open-ended outage drops out of the
-  plain overlap test `ends_at > start`: queries add `or_(Outage.ends_at.is_(None), …)` and an
-  expiry rule (LUY-024), and display shows "from 09:00" (`format_time_range` needs an end).
+  plain overlap test `ends_at > start`: queries add `or_(Outage.ends_at.is_(None), …)`; it stays
+  open only while ENA lists it (`parsers.ena.emergency.close_unlisted`, D-053), and display
+  shows "from 09:00" (`format_time_range` needs an end).
   `created_at` / `updated_at` are set by the ORM and Core UPDATEs; an upsert's `set_` must set
   `updated_at` itself, and changing only the targets leaves it alone.
 - `source_url` is rendered as a link, so it must be an `http(s)://` URL (the ORM refuses

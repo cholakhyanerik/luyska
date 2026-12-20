@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.4] - 2026-12-20
+
+### Added
+- Parser for ENA's emergency log (LUY-024, D-053), `luyska.parsers.ena.emergency`:
+  `parse_emergency()` reads the table into rows — start (Yerevan time, stored in UTC),
+  settlement with its type and old district, an area inside it, the street, block or station,
+  and `parse_houses()` of the rest, so a lane, dead end or street inside a block stays apart as
+  the `way`; blocks without a type word take their last number as the house («ԴԱՎԹԱՇԵՆ-4 41»),
+  glued type words are set apart. All 2 235 rows of the four fixture logs parse; a row that
+  does not fit becomes an unparsed line, a page without the whole table raises `ParseError`.
+- `outage_values()` and `unparsed_values()`: one outage per start and address of the Armenian
+  page (an address ENA lists twice at one start is one outage holding both rows), one line per
+  distinct malformed row, keyed so the next fetch finds them.
+- Expiry of open-ended outages (D-053): `close_unlisted()` ends, at the fetch's time, each open
+  emergency outage the log no longer lists, through the index on `ends_at`; a page that lists
+  nothing or more than 5 % malformed rows closes nothing.
+- `luyska.parsers.ena`: `page_url()` per language and `ParseError`.
+
+### Security
+- The emergency log is hostile input (reviewer and security-auditor agents): settlement types
+  per language, so a Russian page read as Armenian stores and closes nothing; an outage key
+  without case or spaces beside punctuation, so a respaced page changes no outage; closing more
+  than half of the open outages (and over 200) at once needs `force` and logs an error, so a
+  paged or cut page cannot tell everyone that power is back; only the table's own slice is
+  parsed (≤ 1.5 MB), nested tables and rows are refused (they made parsing quadratic), and
+  years outside 2010–2099 are malformed (ASP.NET's empty date crashed the parse).
+
 ## [0.3.3] - 2026-12-20
 
 ### Added

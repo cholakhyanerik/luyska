@@ -168,12 +168,41 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   changing a rule, re-measure against the snapshot (agreement with OSM's `name:ru` /
   `name:en`, keys shared by distinct streets) and fuzz idempotence and the round trip.
 
+## ENA's emergency log (D-053, `luyska/parsers/ena/emergency.py`)
+- `parse_emergency(html, language)` → `EmergencyLog` of `EmergencyRow`s (start in UTC,
+  `Settlement` kind/name/`region`, `area`, `street`, `houses` = `parse_houses()` of the rest,
+  `subscribers`) and `MalformedRow`s (problem: cells, start, subscribers, address, settlement);
+  `ParseError` (`luyska.parsers.ena`) when the page lacks one whole table. Page URLs:
+  `page_url(language)`.
+- Hostile page: only the table's slice reaches BeautifulSoup (≤ `TABLE_LENGTH`); nested tables
+  or rows-inside-rows raise `ParseError` (cell texts would turn quadratic); the table is found
+  by `str.find` of its id, never a regex that retries at every `<table`. New guards get a
+  timing test (`test_a_table_of_nested_rows_is_refused_quickly`).
+- The street ends with the first type word in small letters (ENA: names in capitals); else a
+  last token starting with a digit is the house. Capital type words stay in the name; a comma
+  inside or right after the street marks an area. New real forms join `FIXTURE_ROWS` in
+  `tests/test_ena_emergency.py`, plausible ones `MADE_UP_ROWS`.
+- Settlement types are per language (`ք.`/`գ.` hy, `г.`/`с.` ru): a page in the wrong language
+  is all malformed, never parsed. Closing scopes by `source_url`: if `page_url()` changes, move
+  the stored open outages to the new URL in the same change.
+- Only the Armenian page is stored: `outage_values`, `unparsed_values` and `close_unlisted`
+  refuse another language. `content_hash` = source tag + start + `_key(address)` (no case, no
+  space beside punctuation), nothing else (never the count: ENA lists an address twice with
+  other counts, one outage holds both rows). Never change `_key`: stored hashes would not match.
+- Expiry: open while listed. `close_unlisted(session, log, url, now)` ends (at the fetch's time)
+  the page's open emergency outages it no longer lists; never when the log has no row, more than
+  `MAX_MALFORMED_SHARE` malformed, or would end over `MAX_CLOSED_SHARE` of the open ones and over
+  `CLOSE_FLOOR` (then only with `force=True`, after a person checked the page). Refusals log
+  errors. The upsert reopens a row listed again (LUY-028).
+
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original
   text + language + source URL, unique `content_hash`) and `OutageTarget` (city; optional
   district, street, inclusive `house_from`–`house_to` with `house_text`; `partial`). Times go in
   through `yerevan_moment()`; `source_url` must be `http(s)://` (it is rendered as a link).
 - The resolver keeps a target's street and district inside its city; nothing else checks it.
+- An open emergency outage (`ends_at` None) is one ENA still lists (D-053); planned ones always
+  have an end.
 
 ## Parsing rules
 - Store the raw text + source URL always. Never drop an unparsed line: save it with a reason

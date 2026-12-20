@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-024, LUY-026, LUY-027, LUY-123
+- **Next up:** LUY-026, LUY-027, LUY-123, LUY-028
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-130
 
@@ -16,16 +16,14 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-024** `feature` `S` — Emergency table parser → rows (start, settlement type, settlement, street, house, subscribers)
-  - Done when: every row of the fixtures parses; the Armenian page is the one resolved (the ru/en pages drop the street in some rows and garble initials, D-037); rows without a type word (29.5 % of Yerevan rows: «ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41», metro stations «մ/կայ.» without a house) split into name and house — the trailing token is the house, «-4» stays in the name (test); a lane or dead end after its street («ԱՃԱՌՅԱՆ փող. 2 փակ. 6», «ԽԱՂԱՂ ԴՈՆԻ փող. 1 նրբ. 5») is `parse_houses()`'s `way`: the row keeps street, way and houses apart (test); malformed rows go to `UnparsedLine`; one event = one `Outage` although hy and ru pages list the same rows (the hash is language-independent, or one page creates outages; only pages fetched together list the same rows, D-052); open-ended outages (`ends_at` None) expire by a rule decided from the fixtures (`last_seen_at` touched by each fetch, additive, or a fixed window; ENA drops rows, and not the oldest: 2 826 on 2026-12-13, 933 on 2026-12-20, still from 13.02.2025 — a row that left the log may mean power is back); a subscriber-count column only if the map needs it.
 - **LUY-026** `feature` `M` — Planned-outage text parser
   - Done when: day (year inferred), district blocks, time ranges (an end past midnight, `24:00` included, lies on the next day), street + house lists (`parse_houses()` per street; it leaves lists of streets unread: «3, 4, 5, 8 փողոցներ», «5, 7, 9 փողոցների առանձնատներ», «6-րդ, 7-րդ միկրոշրջաններ» become one street each here, with the name before them: Սիլիկյան 3), «մասնակի» partial flag, non-residential notes extracted from all fixtures; the old formats of the fixtures read too: «։» in times, digits split across Word tags, Word's conditional comments, one «Երևան քաղաքում» block instead of districts, a year in the lead line («2019թ.», «ս/թ»), quotes written as private-use U+F6B6 and U+F6B7, an empty announcement; sole traders, owners, citizens and named subscribers («…» ԱՁ, «սեփականատերեր՝ «Ա. …»», «քաղ․ “Ա. …”», «“Ա. …” բաժանորդը») are notes, never streets, tested with made-up names (fixtures hold none, D-052).
 - **LUY-027** `feature` `S` — Resolver: parsed addresses → `OutageTarget`; unresolved → `UnparsedLine` with reason
-  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one; a row naming a whole district («ԴԱՎԹԱՇԵՆ թաղ.», no house) becomes a district-level target, not a street (D-033, D-037), and district names are compared by `street_key()` («Նորք Մարաշ» / «Նորք-Մարաշ», D-043); names go through `load_matcher()` once per run: `sure_match()` gives the street, every other match becomes a target flagged "possibly your address" (D-046; how a target stores that is decided here); houses come from `parse_houses()` (D-048): with a way, "<street> <way>" is matched first (Աճառյան's 2nd dead end) and the street alone only when that finds nothing («2 հատված» is no street), then `target_columns()`; `unread` texts become `UNREADABLE_HOUSES` lines, and only unread ones make no target; and a planned announcement's district may choose between several matches, makes a sure one "possibly" when the street lies elsewhere and a fuller name lies in it (a bare «ՎԱՐԴԱՆՅԱՆ փող.» is sure, though Գևորգ, Հրանտ and Երեմ Վարդանյան have streets too), and never drops the only one (ENA lists Մինաս Ավետիսյան under Nor Nork, OSM has it in Kanaker-Zeytun).
+  - Done when: fixture run stores targets for resolved lines and a reason for every unresolved one; a row naming a whole district («ԴԱՎԹԱՇԵՆ թաղ.», no house) becomes a district-level target, not a street (D-033, D-037), and district names are compared by `street_key()` («Նորք Մարաշ» / «Նորք-Մարաշ», D-043); names go through `load_matcher()` once per run: `sure_match()` gives the street, every other match becomes a target flagged "possibly your address" (D-046; how a target stores that is decided here); houses come from `parse_houses()` (D-048): with a way, "<street> <way>" is matched first (Աճառյան's 2nd dead end) and the street alone only when that finds nothing («2 հատված» is no street), then `target_columns()`; `unread` texts become `UNREADABLE_HOUSES` lines, and only unread ones make no target; and a planned announcement's district may choose between several matches, makes a sure one "possibly" when the street lies elsewhere and a fuller name lies in it (a bare «ՎԱՐԴԱՆՅԱՆ փող.» is sure, though Գևորգ, Հրանտ and Երեմ Վարդանյան have streets too), and never drops the only one (ENA lists Մինաս Ավետիսյան under Nor Nork, OSM has it in Kanaker-Zeytun); emergency rows come as `EmergencyRow` (D-053): a settlement outside the directory is `UNKNOWN_SETTLEMENT` (`region` tells villages of one name apart), an `area` («ՋՐՎԵԺ», «ՀԱԹ») is tried as a district or settlement before it is ignored, and houses without a street («գ.ՋՐՎԵԺ, 7») make a settlement-level `partial` target or a line, as decided there (a house needs a street).
 - **LUY-028** `feature` `S` — Upsert by content hash; changed times update the outage
-  - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`).
+  - Done when: three repeated runs on the same page create no duplicates; what the hash covers is decided so that changed times update the stored outage; an upsert's `set_` sets `updated_at` (ON CONFLICT runs no `onupdate`); an emergency row listed again reopens its outage (`ends_at` back to None, same id, D-053), `set_` also takes `source_url` (closing scopes by it), and `close_unlisted()` runs after the upsert in the same transaction.
 - **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
-  - Done when: end-to-end test on fixtures (pages served by `httpx.MockTransport` through one `Fetcher`, D-051); a `FetchError` of one page is logged and the other pages still run.
+  - Done when: end-to-end test on fixtures (pages served by `httpx.MockTransport` through one `Fetcher`, D-051); a `FetchError` or `ParseError` of one page is logged and the other pages still run; the emergency log is read from the Armenian page only (`page_url(Language.HY)`), and `close_unlisted()` gets the fetch's time; the page is fetched with `limit=` about 2 MB (its table may hold 1.5 MB, D-053); a `--force-close` option ends a mass of unlisted outages after a person checked the page (the cap of D-053).
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
   - Done when: ≥ 95 % of addresses resolved correctly; the test fails below that.
 - **LUY-123** `chore` `S` — Every Yerevan name in ENA's emergency fixtures resolves or is in `data/street_overrides.json`
@@ -33,7 +31,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `XS` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)
-  - Done when: a test with a broken fixture triggers the alert.
+  - Done when: a test with a broken fixture triggers the alert; the emergency log's share is `EmergencyLog.malformed_share` against `MAX_MALFORMED_SHARE` (D-053), plus its unresolved lines; a refused close (`close_unlisted` logs an error) alerts too; above the share at most a few hundred malformed lines of a page are stored (a garbage page of 37 000 rows must not fill the table).
 - **LUY-032** `research` `XS` — Look for fallback ENA channels (Facebook, Telegram, news)
   - Done when: findings recorded in `docs/market.md`.
 
@@ -61,7 +59,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: every street has a page per language with canonical + `hreflang` built from `SITE_URL`.
   - Depends: LUY-113
 - **LUY-040** `feature` `S` — "Outages today / tomorrow in Yerevan" pages per district, refreshed after each parse
-  - Done when: pages list current outages, open-ended ones included, and show the last update time (of the parse run: `Outage.updated_at` misses target-only changes).
+  - Done when: pages list current outages, open-ended ones included, and show the last update time (of the parse run: `Outage.updated_at` misses target-only changes); an open emergency outage shows its start date («since 13.02.2025»): ENA keeps some rows for months (D-053).
 - **LUY-041** `feature` `XS` — `sitemap.xml` (all languages) + `robots.txt`
   - Done when: sitemap lists all street/district pages; validated against the sitemap schema in a test.
 - **LUY-125** `feature` `S` — Public ODbL export of the live street directory (streets, blocks, stations, districts, aliases of every source)
@@ -121,7 +119,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-062** `feature` `S` — `flask send-notifications --slot evening|morning`, idempotent via `Notification`
   - Done when: running a slot twice sends each alert once (test); a message's rows (one per place) are claimed in one transaction with `INSERT … ON CONFLICT DO NOTHING RETURNING` and only claimed places are sent; open alerts (neither `sent_at` nor `failed_at`) are retried after a set delay, a Telegram 400 or a hard bounce sets `failed_at`; an outage moved after its alert gets new alerts that say it moved (the key holds the announced start), and a cancelled one gets a notice or none, as decided in `docs/decisions.md` (tests).
 - **LUY-063** `feature` `S` — Instant alert for new emergency outages (opt-in per place)
-  - Done when: a new emergency row for a subscribed street triggers one alert (test); "new" found by an indexed query (a `starts_at` window, or an index on `created_at`).
+  - Done when: a new emergency row for a subscribed street triggers one alert (test); "new" found by an indexed query (a `starts_at` window, or an index on `created_at`); a run whose new outages are far more than any real one (a changed outage key or format: every row new) alerts no one and raises the admin alert (test).
 - **LUY-064** `feature` `XS` — "Share with neighbours" / "Add parents' address" deep links in every alert
   - Done when: links open the bot with a prefilled street (test of link format).
 
@@ -132,7 +130,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config; once deployed, `https://luyska.com/healthz` answers with a valid certificate (Universal SSL).
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
-  - Done when: crons defined in config; endpoint rejects calls without the secret (test); the parse job runs under a hard wall-clock limit (e.g. `flask parse-outages` in a child process killed after a few minutes: the fetcher bounds each page, ~2 min worst case with retries (D-051), but not parser CPU on a hostile page) and never overlaps the previous run (a lock); the request answers without waiting for the job, or gunicorn's `--timeout` (default 30 s) leaves room for a whole run (test).
+  - Done when: crons defined in config; endpoint rejects calls without the secret (test); the parse job runs under a hard wall-clock and memory limit (a hostile 1.5 MB table costs about 0.3 GB, D-053) (e.g. `flask parse-outages` in a child process killed after a few minutes: the fetcher bounds each page, ~2 min worst case with retries (D-051), but not parser CPU on a hostile page) and never overlaps the previous run (a lock); the request answers without waiting for the job, or gunicorn's `--timeout` (default 30 s) leaves room for a whole run (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)
@@ -177,7 +175,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-085** `feature` `S` — Show an outage after ≥ 3 reports from one street within 1 h; auto-expire
   - Done when: tests cover the threshold and expiry; the count is per utility and counts only accounts with a linked Telegram account or a `Place` on that street, plus a per-IP limit when reporting (kept in memory or KV, never stored) — three new email-only accounts do not reach it (test); street-less reports count only for villages.
 - **LUY-086** `feature` `S` — Map page (Leaflet + OSM): ENA emergency outages + aggregated reports; street geocodes cached
-  - Done when: the map shows both layers from fixture data; works on mobile.
+  - Done when: the map shows both layers from fixture data; works on mobile; a subscriber count per emergency outage, if shown, comes from an additive column filled by the parser (the raw text holds it, D-053).
 - **LUY-087** `feature` `XS` — Map JSON API with 60 s cache and rate limit
   - Done when: repeated calls within 60 s hit the cache; excess requests get 429.
 - **LUY-122** `feature` `XS` — Delete reports after the retention period

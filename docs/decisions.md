@@ -1032,3 +1032,54 @@ Format: `D-NNN · date · decision` — why; alternatives.
   guesswork); keeping every page (people's names in a public repo); fixtures outside git (CI
   tests run offline); hashing the whole page (it is not stored, and `__VIEWSTATE` changes per
   request); one file per part (twice the files, no gain).
+- **D-053 · 2026-12-20 · ENA's emergency log (LUY-024): `luyska.parsers.ena.emergency` reads the
+  table into rows (start in UTC, settlement type, name and old district, an area, the street,
+  `parse_houses()` of the rest, the subscriber count); the street ends with the first type word
+  in small letters, else a last token that starts with a digit is the house; glued type words
+  are set apart first; a row that does not fit is kept for an `UnparsedLine`, a page without
+  one whole table raises `ParseError`. One outage per start and address of the Armenian page
+  only (the hash covers a source tag, the start and the cleaned address; rows ENA lists twice
+  become one outage holding both). An outage is open while the log lists it: each run ends, at
+  the fetch's time, the open emergency outages of that page it no longer lists, unless the page
+  lists no row or more than 5 % of its rows are malformed; a row listed again reopens its
+  outage (LUY-028). No subscriber-count column.** Why: of the 933 rows of 2026-12-20, 157
+  started within 6 hours of the fetch, 51 more within a week, 225 more within a month, 397
+  within a year and 103 earlier; 14 of the 82 rows of 2025-03-25 were still listed 21 months
+  later, and the log shrank from 2 826 rows to 933 in the week before, keeping the oldest. A
+  fixed window would end real outages of several days early and keep showing rows ENA dropped
+  hours ago: ENA's own list is
+  the only sign that power is back. Writing the end into `ends_at` keeps the day queries of
+  D-029 as they are and gives an end within 30 minutes of the real one; a `last_seen_at` column
+  would need a migration and a record of each source's last good run, and would hide every
+  outage when the cron stops, where a stale page with its update time is honest. A page that
+  lists nothing or is mostly unreadable (a format change, a cut body) would end every outage at
+  once, while one bad row must not block closing for good, hence a share, LUY-031's 5 %. A row
+  that flaps keeps its outage id when it returns, so it gets no second alert (LUY-063 alerts per
+  outage). ENA writes names in capitals and type words in small letters: 249 of the 272
+  distinct Yerevan addresses of the three Armenian logs carry such a word, the others are
+  blocks and a park («ԴԱՎԹԱՇԵՆ-4 41», «ՕՂԱԿԱՁԵՎ ԱՅԳԻ 2»); capital type words belong to names
+  («Գ.ՆԺԴԵՀԻ ՀՐԱՊԱՐԱԿ մ/կայ.» is a station, «Ա-3 ԹԱՂԱՄԱՍ» a block). What follows the first one
+  goes to `parse_houses()`, whose `way` already carries a lane, a dead end or a street inside a
+  block, which the resolver tries first. An area stands before a second comma in capitals only
+  («ՋՐՎԵԺ», «ՀԱԹ»): house lists use commas without a space («165,165»). The subscriber count is
+  no part of the event: ENA lists 8 addresses twice at one start with other counts (Հ.ՔՈՉԱՐԻ 27:
+  64 and 56). The Russian page drops streets (842 distinct addresses against 925 in Armenian),
+  so it cannot key outages; it still parses, so tests compare the two. The map task asks for no
+  count; the raw text keeps it for an additive column later. Alternatives: one outage per start
+  holding all its rows (ENA drops them one by one, so one hash would cover a changing set);
+  `last_seen_at` or a fixed window (above); hashing the Russian text as well (it loses
+  streets). Review: the reviewer agent showed that the language was trusted by its label (the
+  Russian page read as Armenian parsed cleanly and closed 925 of 925 outages), so settlement
+  types are per language now and such a page is all malformed. The security-auditor agent showed
+  that a page of 50 valid rows (paging), one row, or one extra space after «ք.» (every hash new)
+  passed the 5 % guard and closed most outages; hence a key without case or spaces beside
+  punctuation, and a cap: ending more than half of the open outages and more than 200 at once
+  (one incident had 157 rows) needs `force` and logs an error. It may hold back a real mass
+  cleanup by ENA until a person forces it; a false "power is back" for thousands is worse. A
+  check that the page still holds the newest rows was left out: the newest incident ending first
+  looks the same. It also found nested unclosed rows quadratic (20 s for a 50 KB page), ASP.NET's
+  empty date `01.01.0001 00:00` crashing the parse (year 0 in UTC), and 1.2 GB of memory for a
+  4 MB page of attributes: the table's slice alone is parsed, at most 1.5 MB, nested tables and
+  rows are refused, years run from 2010 to 2099, names keep to the three scripts. Alternatives
+  for the page: a `SoupStrainer` over the whole page (html.parser still reads every tag);
+  a regular-expression row reader (fragile with markup).
