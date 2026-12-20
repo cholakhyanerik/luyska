@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-029, LUY-123, LUY-130, LUY-131
+- **Next up:** LUY-123, LUY-130, LUY-131, LUY-030
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094
 - **Next free ID:** LUY-132
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-029** `feature` `S` — `flask parse-outages` CLI: fetch → parse → store, summary log, exit ≠ 0 on failure
-  - Done when: end-to-end test on fixtures (pages served by `httpx.MockTransport` through one `Fetcher`, D-051); a `FetchError` or `ParseError` of one page is logged and the other pages still run; the emergency log is read from the Armenian page only (`page_url(Language.HY)`), and `store_emergency()` gets the fetch's time (it runs `close_unlisted()`, D-056); the planned announcement is parsed with `now=` the fetch's time and stored by `store_planned()`; the page is fetched with `limit=` about 2 MB (its table may hold 1.5 MB, D-053); a `--force-close` option ends a mass of unlisted outages after a person checked the page (the cap of D-053); one `Resolver` for the whole run, every page (D-055); each part commits on its own (a failed part rolls back alone) and logs its `Stored` counts; runs never overlap (a PostgreSQL advisory lock held for the run; a second run logs and exits 0; overlapping runs could store a slot's targets twice, D-056); a database error is logged by its class name, never its text (it holds the parameters in development).
 - **LUY-131** `feature` `S` — Planned outages ENA withdraws or re-lists with other streets
   - Done when: an outage of a day the page still announces that a run no longer lists is withdrawn (decided in `docs/decisions.md`: an additive `cancelled_at` column, or deletion while no alert went out), never when the day left the page (a new announcement replaced it) nor when the announcement failed to parse or lost most of its slots (a guard like `close_unlisted`'s, D-053); a slot re-listed with other streets gives one live outage (D-056 keys the list); a list repeated at two times that loses one keeps the remaining time's outage (D-056 orders a list's spans by appearance: today the remaining time takes the first one's key, a false "moved", and the second outage stays; match a repeated list's spans to its stored outages by start instead); tests on two versions of a made-up page; LUY-062's cancellation notice reads it.
 - **LUY-030** `test` `S` — Accuracy test on 30 hand-labelled announcements
@@ -29,7 +27,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `S` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)
-  - Done when: a test with a broken fixture triggers the alert; the emergency log's share is `EmergencyLog.malformed_share` against `MAX_MALFORMED_SHARE` (D-053), plus its unresolved lines; a refused close (`close_unlisted` logs an error) alerts too; above the share at most a few hundred malformed lines of a page are stored (a garbage page of 37 000 rows must not fill the table); `UNKNOWN_SETTLEMENT` lines (villages, marz places: they wait for «Regions», D-055) and `AMBIGUOUS_STREET` lines (their candidates are alerted) are left out of the share; a run whose new outages are far more than any real run's (`Stored.new`: a page of new keys every run adds up to `MAX_OUTAGES` rows each time, D-056) alerts too.
+  - Done when: a test with a broken fixture triggers the alert; the emergency log's share is `EmergencyLog.malformed_share` against `MAX_MALFORMED_SHARE` (D-053), plus its unresolved lines; a refused close (`close_unlisted` logs an error) alerts too; above the share at most a few hundred malformed lines of a page are stored (a garbage page of 37 000 rows must not fill the table); `UNKNOWN_SETTLEMENT` lines (villages, marz places: they wait for «Regions», D-055) and `AMBIGUOUS_STREET` lines (their candidates are alerted) are left out of the share; a run whose new outages are far more than any real run's (`Stored.new`: a page of new keys every run adds up to `MAX_OUTAGES` rows each time, D-056) alerts too, and so do runs that keep failing or skipping (no part stored for over 90 minutes: a skipped run exits 0, D-057).
 - **LUY-032** `research` `XS` — Look for fallback ENA channels (Facebook, Telegram, news)
   - Done when: findings recorded in `docs/market.md`.
 
@@ -128,7 +126,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-066** `ops` `S` — Edge Worker in `deploy/worker/` routing to the Container; `wrangler.jsonc` without secrets
   - Done when: `wrangler dev` routes `/healthz` and `/telegram/webhook` to the container locally; the Worker never answers or caches `/healthz` itself; `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are Cloudflare secrets (`wrangler secret put`), never in the config; once deployed, `https://luyska.com/healthz` answers with a valid certificate (Universal SSL).
 - **LUY-067** `ops` `S` — Cron Triggers → `POST /tasks/parse` (every 30 min) and notification slots; secret-header check
-  - Done when: crons defined in config; endpoint rejects calls without the secret (test); the parse job runs under a hard wall-clock and memory limit (a hostile 1.5 MB table costs about 0.3 GB, D-053) (e.g. `flask parse-outages` in a child process killed after a few minutes: the fetcher bounds each page, ~2 min worst case with retries (D-051), but not parser CPU on a hostile page) and never overlaps the previous run (a lock); the request answers without waiting for the job, or gunicorn's `--timeout` (default 30 s) leaves room for a whole run (test).
+  - Done when: crons defined in config; endpoint rejects calls without the secret (test); the parse job runs under a hard wall-clock and memory limit (a hostile 1.5 MB table costs about 0.3 GB, D-053) (e.g. `flask parse-outages` in a child process killed after a few minutes: the fetcher bounds each page, ~2 min worst case with retries (D-051), but not parser CPU on a hostile page) and never overlaps the previous run (`run_ena` takes the run's lock, D-057; a killed child's connection closes and the lock goes with it); the request answers without waiting for the job, or gunicorn's `--timeout` (default 30 s) leaves room for a whole run (test).
 - **LUY-068** `ops` `XS` `owner` — Workers Paid plan + managed Postgres account (PlanetScale via Cloudflare or Neon)
   - Done when: plan active; `DATABASE_URL` stored as a Cloudflare secret.
 - **LUY-069** `ops` `S` — Migrations on deploy; Postgres settings (SSL required, small pool)

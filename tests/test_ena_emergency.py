@@ -321,6 +321,16 @@ def test_a_table_too_large_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         parse_emergency(html, Language.HY)
 
 
+def test_a_table_of_too_many_rows_is_refused_quickly() -> None:
+    """LUY-029's security review: 20 000 distinct rows fit in `TABLE_LENGTH`; each is an outage
+    or a line, every run."""
+    rows = "<tr><td>1</td><td>2</td><td>3</td></tr>" * (emergency.MAX_ROWS + 1)
+    started = perf_counter()
+    with pytest.raises(ParseError, match="more than 10000 rows"):
+        parse_emergency(f'<table id="{TABLE_ID}">{rows}</table>', Language.HY)
+    assert perf_counter() - started < 3
+
+
 def test_a_page_of_unclosed_table_tags_is_searched_quickly() -> None:
     started = perf_counter()
     with pytest.raises(ParseError, match="no emergency table"):
@@ -349,12 +359,20 @@ def test_one_outage_per_start_and_address() -> None:
     merged = [v for v in values if "Հ.ՔՈՉԱՐԻ փող. 27" in v["raw_text"]]
     assert [len(v["raw_text"].splitlines()) for v in merged] == [2]
     assert merged[0]["raw_text"].splitlines() == [
-        "11.06.2026 14:30 | ք.ԵՐԵՎԱՆ, Հ.ՔՈՉԱՐԻ փող. 27 | 64",
         "11.06.2026 14:30 | ք.ԵՐԵՎԱՆ, Հ.ՔՈՉԱՐԻ փող. 27 | 56",
+        "11.06.2026 14:30 | ք.ԵՐԵՎԱՆ, Հ.ՔՈՉԱՐԻ փող. 27 | 64",
     ]
     assert {(v["utility"], v["kind"], v["ends_at"], v["language"]) for v in values} == {
         (Utility.POWER, OutageKind.EMERGENCY, None, Language.HY)
     }
+
+
+def test_the_rows_of_one_outage_in_another_order_change_nothing() -> None:
+    """LUY-029, live: ENA lists the rows of one start in another order from fetch to fetch; the
+    raw text flipped, and the outage counted as changed every other run."""
+    one, five = ("20.12.2026 20:04", "գ.ԱՌԻՆՋ, Բ թաղ. 3 փող.", "1"), ("20.12.2026 20:04", "գ.ԱՌԻՆՋ, Բ թաղ. 3 փող.", "5")  # fmt: skip  # noqa: E501
+    first = outage_values(parse_emergency(page(one, five), Language.HY), URL)
+    assert first == outage_values(parse_emergency(page(five, one), Language.HY), URL)
 
 
 def test_the_outages_of_a_fixture_are_stored(db: SQLAlchemy) -> None:
@@ -517,8 +535,12 @@ def test_a_page_that_drops_most_outages_at_once_closes_none(
             close_unlisted(db.session, paged.__class__(Language.HY, log.rows[:1], ()), URL, NOW)
             == 0
         )
-    assert "875 of 925 open outages unlisted" in caplog.text
-    assert close_unlisted(db.session, paged, URL, NOW, force=True) == 925 - len(first)
+    assert "875 of 925 open outages unlisted; none closed" in caplog.text
+    assert "force 875" in caplog.text
+    assert close_unlisted(db.session, paged, URL, NOW, force=874) == 0  # the page dropped more
+    with caplog.at_level(logging.WARNING, logger=emergency.__name__):
+        assert close_unlisted(db.session, paged, URL, NOW, force=875) == 925 - len(first)
+    assert "forced, 875 of 925 open outages closed" in caplog.text
 
 
 def test_an_incident_restored_at_once_closes(db: SQLAlchemy) -> None:

@@ -52,7 +52,8 @@ each open outage of the log that the page no longer lists. A broken page must no
 everyone that power is back: it closes nothing when the page lists no row, when more than
 `MAX_MALFORMED_SHARE` of its rows are malformed, or when more than `MAX_CLOSED_SHARE` of the
 open outages, and more than `CLOSE_FLOOR`, would end at once (a cut, paged or rewritten page)
-unless a person `force`s it; each refusal is logged as an error. A row listed again reopens its
+unless a person allows that many (`force`, the count the refusal logged); each refusal is
+logged as an error. A row listed again reopens its
 outage (`luyska.parsers.ena.store`: the upsert sets `ends_at` back to None, LUY-028).
 """
 
@@ -85,6 +86,7 @@ __all__ = [
     "CLOSE_FLOOR",
     "MAX_CLOSED_SHARE",
     "MAX_MALFORMED_SHARE",
+    "MAX_ROWS",
     "TABLE_ID",
     "TABLE_LENGTH",
     "EmergencyLog",
@@ -104,10 +106,13 @@ TABLE_ID: Final = "ctl00_ContentPlaceHolder1_vtarayin"
 ADDRESS_LENGTH: Final = 200  # the longest seen: 52 characters
 MAX_MALFORMED_SHARE: Final = 0.05  # LUY-031 alerts above it too
 # Ending more than this share of the open outages, and more than `CLOSE_FLOOR` of them, in one run
-# looks like a cut, paged or rewritten page, not power coming back: it needs `force`.
+# looks like a cut, paged or rewritten page, not power coming back: it needs `force` that many.
 MAX_CLOSED_SHARE: Final = 0.5
 CLOSE_FLOOR: Final = 200  # one incident of 2026-12-20 had 157 rows
 TABLE_LENGTH: Final = 1_500_000  # characters; 933 rows take 157 000, the most seen were 2 826
+# Rows of one table: each is an outage or a line, every run (a hostile table within
+# `TABLE_LENGTH` holds 20 000: rows by the million a day if its keys changed every run).
+MAX_ROWS: Final = 10_000
 _YEARS: Final = range(2010, 2100)  # the log keeps rows for months; ASP.NET's empty date is 0001
 _CELLS: Final = " | "  # between the cells of a row's text
 _SOURCE: Final = "ena-emergency"  # opens every hash: no other source's outage can share one
@@ -355,12 +360,14 @@ def _rows(table: Tag) -> list[Tag]:
 def parse_emergency(html: str, language: Language) -> EmergencyLog:
     """The rows of the emergency log on ENA's page `html` (a decoded `str`, the rules of
     `luyska.parsers.fetch`) in `language`, Armenian or Russian; `ParseError` when the page lacks
-    one whole table of plain rows, at most `TABLE_LENGTH` characters long."""
+    one whole table of plain rows, at most `TABLE_LENGTH` characters long and `MAX_ROWS` rows."""
     if language not in _SETTLEMENT_KINDS:
         raise ValueError(f"ENA's {language} log is not read")
     rows: list[EmergencyRow] = []
     malformed: list[MalformedRow] = []
-    for tr in _rows(_table(html)):
+    if len(table_rows := _rows(_table(html))) > MAX_ROWS:
+        raise ParseError(f"the emergency table has more than {MAX_ROWS} rows")
+    for tr in table_rows:
         cells = [_cell(cell) for cell in tr.find_all("td", recursive=False)]
         if not any(cells):
             continue  # the header (`th` cells), or a blank row: nothing to read or keep
@@ -381,7 +388,7 @@ def _masked(text: str, mask: Callable[[str], str]) -> str:
 
 def outage_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
     """The `Outage` columns of the log's outages, one per `content_hash` (for the upsert); the
-    raw text through `people_mask(())`, cell by cell."""
+    raw text through `people_mask(())`, cell by cell, its rows sorted."""
     _armenian(log)
     mask = people_mask(())  # per call: its cache of texts must not outlive the run
     return [
@@ -391,7 +398,9 @@ def outage_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
             "starts_at": rows[0].starts_at,
             "ends_at": None,
             "source_url": source_url,
-            "raw_text": "\n".join(_masked(row.text, mask) for row in rows),
+            # Sorted: ENA lists the rows of one start in another order from one fetch to the
+            # next (LUY-029, live), which made the outage "changed" every other run.
+            "raw_text": "\n".join(sorted(_masked(row.text, mask) for row in rows)),
             "language": log.language,
             "content_hash": digest,
         }
@@ -436,13 +445,15 @@ def open_outages_query(source_url: str, now: datetime) -> sa.Select[tuple[int, s
 
 
 def close_unlisted(
-    session: Session, log: EmergencyLog, source_url: str, now: datetime, *, force: bool = False
+    session: Session, log: EmergencyLog, source_url: str, now: datetime, *, force: int = 0
 ) -> int:
     """End, at `now` (the fetch's time), each open emergency outage from `source_url` that `log`
     no longer lists; return how many. Nothing closes when the log has no rows or too many are
-    malformed, nor an outage that starts after `now` (an end must follow its start); nor, unless
-    `force` (a person checked the page), when more than `MAX_CLOSED_SHARE` of the open outages,
-    and more than `CLOSE_FLOOR`, would end at once. A refusal is logged as an error."""
+    malformed, nor an outage that starts after `now` (an end must follow its start); nor when
+    more than `MAX_CLOSED_SHARE` of the open outages, and more than `CLOSE_FLOOR`, would end at
+    once, unless a person who checked the page allows that many: `force` is the most that may
+    end (the count the refusal logged; a page that drops more than it is refused again). A
+    refusal is logged as an error, a forced close as a warning."""
     _armenian(log)
     if not log.rows or log.malformed_share > MAX_MALFORMED_SHARE:
         logger.error(
@@ -454,13 +465,19 @@ def close_unlisted(
     listed = {row.content_hash for row in log.rows}
     open_outages = session.execute(open_outages_query(source_url, now)).all()
     gone = [outage_id for outage_id, digest in open_outages if digest not in listed]
-    if not force and len(gone) > max(CLOSE_FLOOR, MAX_CLOSED_SHARE * len(open_outages)):
-        logger.error(
-            "emergency log: %d of %d open outages unlisted; none closed (a cut or changed page?)",
-            len(gone),
-            len(open_outages),
+    if len(gone) > max(CLOSE_FLOOR, MAX_CLOSED_SHARE * len(open_outages)):
+        if len(gone) > force:
+            logger.error(
+                "emergency log: %d of %d open outages unlisted; none closed (a cut or changed"
+                " page? if the page is right, force %d)",
+                len(gone),
+                len(open_outages),
+                len(gone),
+            )
+            return 0
+        logger.warning(
+            "emergency log: forced, %d of %d open outages closed", len(gone), len(open_outages)
         )
-        return 0
     for chunk in batched(gone, _CLOSE_CHUNK, strict=False):
         session.execute(
             sa.update(Outage).where(Outage.id.in_(chunk)).values(ends_at=now),

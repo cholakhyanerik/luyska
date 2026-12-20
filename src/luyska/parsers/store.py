@@ -17,7 +17,8 @@ when the run's differ, unparsed lines inserted once. Source-neutral; ENA's runs:
 - `insert_lines(session, values)`: `UnparsedLine` rows, `ON CONFLICT DO NOTHING` by hash: a line
   stored by an earlier run stays as it is (an admin may have resolved it, LUY-102).
 
-Nothing here commits: the caller's transaction holds the whole run (the CLI, LUY-029).
+Nothing here commits: the caller's transaction holds the part (ENA's run commits each part,
+`luyska.parsers.ena.job`).
 """
 
 from collections import Counter, defaultdict

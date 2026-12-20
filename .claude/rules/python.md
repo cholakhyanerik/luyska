@@ -35,10 +35,13 @@ paths:
   stays a liveness check: no database or network calls (D-021).
 - CLI commands are Flask CLI commands (`flask --app luyska <cmd>`) in `luyska/cli.py`, added by
   `register_commands()`: thin, a service does the work, the command commits and prints to
-  stdout, a known failure raises `click.ClickException` (exit 1). Test them with
-  `app.test_cli_runner()` inside `db`. `flask --help` lists them (with `--app` before `--help`
-  Flask skips `.flaskenv` and the app refuses to start). The `luyska` console
-  script only prints a pointer (D-013).
+  stdout, a known failure raises `click.ClickException` (exit 1). A job of independent parts
+  (`parse-outages`, D-057) commits each part itself, so a failed part rolls back alone. Test
+  them with `app.test_cli_runner()` inside `db` (`result.stdout`: logs go to stderr). `flask
+  --help` lists them (with `--app` before `--help` Flask skips `.flaskenv` and the app refuses
+  to start). The `luyska` console script only prints a pointer (D-013). An option that must
+  never come from the environment sets `allow_from_autoenv=False` (Flask reads
+  `FLASK_<COMMAND>_<OPTION>`).
 
 ## Logging (D-028)
 - `create_app()` calls `luyska.logs.configure_logging(LOG_LEVEL)`: one console handler on the

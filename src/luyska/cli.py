@@ -33,5 +33,35 @@ def seed_addresses_command() -> None:
             click.echo(f"  no longer in the directory, kept: {place}")
 
 
+@click.command("parse-outages")
+@click.option(
+    "--force-close",
+    type=click.IntRange(min=0),
+    default=0,
+    metavar="COUNT",
+    allow_from_autoenv=False,  # never FLASK_PARSE_OUTAGES_FORCE_CLOSE: set once, it stays
+    help="After checking ENA's page: let up to COUNT emergency outages it no longer lists end at"
+    " once (the count a refused close logged).",
+)
+@with_appcontext
+def parse_outages_command(force_close: int) -> None:
+    """Fetch ENA's outage page and store its emergency log and planned announcement.
+
+    Each part commits on its own; a part that fails is logged and the other still runs. Exits 1
+    when a part failed, 0 when another run held the lock. Run it every 30 minutes (cron).
+    """
+    # Imported here: the parsers take 0.2 s to import, which every web worker would pay.
+    from luyska.parsers.ena.job import run_ena
+    from luyska.parsers.fetch import Fetcher
+
+    with Fetcher() as fetcher:
+        parts = run_ena(db.session, fetcher, force_close=force_close)
+    for part in parts:
+        click.echo(part.summary())
+    if failed := [part.name for part in parts if part.failed]:
+        raise click.ClickException(f"failed: {', '.join(failed)}")
+
+
 def register_commands(app: Flask) -> None:
     app.cli.add_command(seed_addresses_command)
+    app.cli.add_command(parse_outages_command)

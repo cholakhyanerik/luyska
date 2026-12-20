@@ -1281,3 +1281,40 @@ Format: `D-NNN · date · decision` — why; alternatives.
   outage); ordering a list's spans by start (a withdrawn earlier time shifts it the same way);
   updating every row each run (`updated_at` meaningless, 925 writes every 30 minutes);
   select-then-insert (two overlapping runs collide on the unique index).
+- **D-057 · 2026-12-20 · The run (LUY-029): `flask parse-outages` calls
+  `luyska.parsers.ena.job.run_ena`, which takes one transaction-level advisory lock on a
+  connection of its own (PostgreSQL), fetches ENA's Armenian page once with `limit=MAX_BODY`,
+  then stores the emergency log and the planned announcement as two parts, each its own
+  transaction (it commits, or rolls back alone and the other runs) under statement, lock and idle
+  timeouts. A run that finds the lock held stops before the fetch and exits 0; a failed part
+  exits 1. Failures are logged as our own text: fetch and parse messages, database errors by
+  class names, anything else by class and place. `--force-close COUNT` lets a person who checked
+  the page end that many unlisted outages at once beyond D-053's cap, and is never read from
+  the environment. The emergency table holds at most 10 000 rows. A grouped outage's rows are
+  sorted in its raw text.** Why: both parts sit on one page, so one fetch serves them, and a
+  part's failure (ENA changed the table) must not stop the other. One lock for the run keeps
+  the order of fetches: with a lock per part, an older page stored after a newer one reopened
+  what the newer closed (reviewer agent). The lock is transaction-level because a pooler in
+  transaction mode (PgBouncer at Neon or PlanetScale) takes and releases a session-level lock on
+  different server connections; an open transaction keeps its own, and its idle timeout ends it
+  when the process is gone, so a dead run cannot keep every later run skipping (security-auditor
+  agent: a lock held by a vanished client lasts until TCP keepalive, about 2 h). The part's
+  timeouts bound a stuck statement or row lock the same way. A skipped run exits 0 because the
+  run holding the lock does the work; LUY-031 alerts when runs keep skipping. The limit is the
+  fetcher's 4 MiB: what both parsers may read (about 3.7 MB), the largest page seen about 1.4 MB
+  (the task said about 2 MB; that would refuse a page each parser accepts). A run longer than
+  the lock's idle timeout (10 min; the fetch takes 2.5 min at most) would go on without the lock;
+  accepted. The service commits
+  per part (unlike other commands) so that the cron endpoint can call it as the CLI does. A run
+  against ENA's live page stored 1 459 emergency and 42 planned outages in 2.4 s, and showed ENA
+  listing the rows of one start in another order on every fetch, so a grouped outage counted as
+  changed every other run: its rows are sorted now. The security-auditor agent also showed
+  Flask reading `FLASK_PARSE_OUTAGES_FORCE_CLOSE` for the option (set once, the cap would be gone
+  for every run), a bare `--force-close` applying to whatever page the next run fetched (now a
+  count the refusal printed), exceptions logged as objects (their frames keep the page), a
+  failed rollback leaving the run with the first error's text in its chain, and 20 000 rows of
+  a hostile table becoming as many outages every run. The parsers are imported inside the
+  command: 0.2 s each web worker would pay. Alternatives: a session-level lock for the run
+  (pooler), per-part locks (order), waiting for the lock (two runs would store one page twice
+  in a row), one transaction for the whole run (one part's failure would lose the other),
+  `--force-close` as a flag (lifts the cap for any page).

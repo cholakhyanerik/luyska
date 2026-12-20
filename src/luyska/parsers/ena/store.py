@@ -1,6 +1,7 @@
 """ENA's pages → the database (LUY-028): the emergency log and the planned announcement of one
 fetch, each in the caller's transaction (`luyska.parsers.store` upserts, replaces targets and
-inserts lines; the CLI commits, LUY-029). One `Resolver` serves the whole run (D-055).
+inserts lines; the run commits each part, `luyska.parsers.ena.job`). One `Resolver` serves the
+whole run (D-055).
 
 - `store_emergency`: one outage per `by_outage()` group (D-053), resolved by its first row
   (`resolve_row`); the malformed rows as page lines; then `close_unlisted()` at the fetch's time,
@@ -39,10 +40,11 @@ def store_emergency(
     source_url: str,
     now: datetime,
     *,
-    force: bool = False,
+    force: int = 0,
 ) -> Stored:
     """Store the emergency log of the Armenian page fetched from `source_url` at `now`, and end
-    the outages it no longer lists (`force`: `close_unlisted`'s, after a person checked)."""
+    the outages it no longer lists (`force`: how many `close_unlisted` may end beyond its cap,
+    after a person checked the page)."""
     ids, new, changed = upsert_outages(session, emergency.outage_values(log, source_url))
     resolved: dict[int, Resolved] = {}
     lines: list[dict[str, Any]] = unparsed_values(log, source_url)

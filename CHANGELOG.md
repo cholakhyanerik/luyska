@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.8] - 2026-12-20
+
+### Added
+- `flask parse-outages [--force-close COUNT]` (LUY-029, D-057): fetches ENA's Armenian page once
+  and stores its emergency log and planned announcement, each part in its own transaction (a
+  failed part rolls back alone; the other still runs); one line per part on stdout, exit 1
+  when a part failed. Service: `luyska.parsers.ena.job.run_ena()`, for the cron endpoint too.
+- The run's lock: one transaction-level PostgreSQL advisory lock on a connection of its own,
+  from before the fetch to after the last part; a run that finds it held stops before the fetch
+  and exits 0. Statement, lock and idle timeouts on each part; an idle timeout on the lock.
+- `--force-close COUNT`: after checking the page, a person lets up to COUNT unlisted emergency
+  outages end at once beyond D-053's cap (the refusal logs the count); never read from the
+  environment.
+- `emergency.MAX_ROWS`: at most 10 000 rows in ENA's emergency table.
+
+### Changed
+- `close_unlisted(force=…)` and `store_emergency(force=…)` take a count instead of a flag; a
+  forced close is logged as a warning.
+
+### Fixed
+- ENA lists the rows of one start in another order on every fetch: an outage holding several
+  rows counted as changed every other run. Its rows are sorted in the raw text (found running
+  against the live page).
+
 ## [0.3.7] - 2026-12-20
 
 ### Added

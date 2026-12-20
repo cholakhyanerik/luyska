@@ -174,8 +174,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   `subscribers`) and `MalformedRow`s (problem: cells, start, subscribers, address, settlement);
   `ParseError` (`luyska.parsers.ena`) when the page lacks one whole table. Page URLs:
   `page_url(language)`.
-- Hostile page: only the table's slice reaches BeautifulSoup (≤ `TABLE_LENGTH`); nested tables
-  or rows-inside-rows raise `ParseError` (cell texts would turn quadratic); the table is found
+- Hostile page: only the table's slice reaches BeautifulSoup (≤ `TABLE_LENGTH`, ≤ `MAX_ROWS`
+  rows: each is an outage or a line, every run); nested tables or rows-inside-rows raise
+  `ParseError` (cell texts would turn quadratic); the table is found
   by `str.find` of its id, never a regex that retries at every `<table`. New guards get a
   timing test (`test_a_table_of_nested_rows_is_refused_quickly`).
 - The street ends with the first type word in small letters (ENA: names in capitals); else a
@@ -191,12 +192,14 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   other counts, one outage holds both rows). Never change `_key`: stored hashes would not match.
   Stored texts (raw texts, malformed rows) go through `people_mask(())` cell by cell (a name in
   the address must not take the start or the count), cut after it (a mask lengthens: «ԱՁ» →
-  «[…]»); the hashes never.
+  «[…]»); the hashes never. An outage's rows are sorted in its raw text: ENA lists the rows
+  of one start in another order from fetch to fetch.
 - Expiry: open while listed. `close_unlisted(session, log, url, now)` ends (at the fetch's time)
   the page's open emergency outages it no longer lists; never when the log has no row, more than
   `MAX_MALFORMED_SHARE` malformed, or would end over `MAX_CLOSED_SHARE` of the open ones and over
-  `CLOSE_FLOOR` (then only with `force=True`, after a person checked the page). Refusals log
-  errors. The upsert reopens a row listed again (same id, `ends_at` None); `store_emergency`
+  `CLOSE_FLOOR`, unless `force` (an int: a person who checked the page allows that many, the
+  count the refusal logged; a page that drops more is refused again). Refusals log errors, a
+  forced close a warning. The upsert reopens a row listed again (same id, `ends_at` None); `store_emergency`
   closes after it, in the same transaction.
 
 ## ENA's planned announcement (D-054, `luyska/parsers/ena/planned.py`)
@@ -327,8 +330,34 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Left: a planned slot ENA withdraws or re-lists with other streets keeps its old outage, and
   a repeated list that loses one of its times shifts the other's order (LUY-131); a page of new
   keys every run adds up to `MAX_OUTAGES` rows each time (LUY-031 alerts); a relisted mass of
-  old emergency rows reopens with no cap (LUY-063 alerts no one on a flood); overlapping runs
-  (LUY-029 locks).
+  old emergency rows reopens with no cap (LUY-063 alerts no one on a flood).
+
+## A run (D-057, `luyska/parsers/ena/job.py`, `flask parse-outages`)
+- `run_ena(session, fetcher, force_close=, clock=)`: the run's lock, one fetch of the Armenian
+  page (`limit=PAGE_LIMIT`, `MAX_BODY`: what both parsers may read), the fetch's time from
+  `clock`, then the parts `ena-emergency` and `ena-planned` (`PARTS`), each one transaction:
+  commit when stored, roll back alone when it fails (`_rollback` survives a broken
+  connection), the other still runs. One `Resolver`, made by the first part. Parsing runs only
+  after the lock: a skipped run costs nothing.
+- Lock: one transaction-level advisory lock (`pg_try_advisory_xact_lock`, `_LOCK_KEY`) on a
+  connection of its own, its transaction open from before the fetch to after the last part
+  (`_LOCK_IDLE` ends it when the process is gone). Never a session-level lock (a pooler in
+  transaction mode takes and releases it on different server connections), never one lock per
+  part (an older page stored after a newer one reopens what the newer closed). Held → every part
+  skipped, logged, exit 0. A session bound to one connection (the `db` test fixture) or SQLite
+  takes none; `test_the_lock_keeps_a_second_run_out_on_postgresql` covers it on PostgreSQL.
+- Each part runs under `_PART_LIMITS` on PostgreSQL (statement, lock and idle timeouts, by
+  `set_config(..., true)`: transaction-scoped, bound values).
+- Logged as our own text only: `FetchError`/`ParseError` messages (`str(error)`, never the
+  object: it keeps the page and the frames, D-028), database errors by class names
+  (`IntegrityError (UniqueViolation)`: their text holds the parameters in development),
+  anything else by class, place and our innermost line (`_origin`).
+- The command: `flask --app luyska parse-outages [--force-close COUNT]`; one line per part on
+  stdout (`Part.summary()`), exit 1 when a part `failed`. `--force-close` is never read from the
+  environment (`allow_from_autoenv=False`: Flask reads `FLASK_<COMMAND>_<OPTION>`; set once, it
+  would lift the cap every run). The parsers are imported inside it (0.2 s each web worker would
+  pay). The job commits per part, unlike other commands (D-057). Tests:
+  `tests/test_parse_outages.py`, a page joined from two fixtures behind `httpx.MockTransport`.
 
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original
