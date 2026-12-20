@@ -152,8 +152,9 @@ class StreetType(StrEnum):
 
 class StreetKey(NamedTuple):
     """`street_key()`'s result: the name without type words, initials and ordinal forms; the
-    head type word's type; the initials' letters, in order (they tell «Գ. ՔՈՉԱՐ» from another
-    Քոչար: the matcher prefers a street whose first word starts so, LUY-019)."""
+    head type word's type; the initials, in order, a letter or two each (they tell «Գ. ՔՈՉԱՐ»
+    or «Հր.ՔՈՉԱՐ» from another Քոչար: the matcher prefers a street whose first word starts so,
+    LUY-019)."""
 
     key: str
     type: StreetType | None
@@ -161,7 +162,8 @@ class StreetKey(NamedTuple):
 
 
 # Type words as `normalize_name` leaves them. Abbreviations count only with their period
-# (ENA always writes it; «թաղ» alone is part of «Սարի Թաղ»); slash forms with or without.
+# («թաղ» alone is part of «Սարի Թաղ»), but «պող», which is no word but ENA's avenue (LUY-130);
+# slash forms with or without.
 # Sources: OSM's names (last words of 1 315 hy, first and last of the ru and en names), ENA's
 # emergency log (`docs/street-sources.md`) and its planned announcements («փ.», «զանգ.», «անց.»,
 # «միկրո.»: 419, 48, 5 and 2 times in the fixtures, D-054). ENA's ru «проезд» and en «passage»
@@ -169,7 +171,9 @@ class StreetKey(NamedTuple):
 # matched.
 _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.STREET: "փողոց փող. փ. улица улицы ул. street str. st.",
-    StreetType.AVENUE: "պողոտա պողոտայի պող. проспект проспекта просп. пр. пр-т avenue ave. av.",
+    StreetType.AVENUE: (
+        "պողոտա պողոտայի պող. պող проспект проспекта просп. пр. пр-т avenue ave. av."
+    ),
     StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet nrb.",
     StreetType.DEAD_END: (
         "փակուղի փակուղու փակ. тупик тупика туп. dead-end deadend deadlock deadstreet"
@@ -220,6 +224,10 @@ _LATIN_SPELLINGS: Final[dict[str, str]] = {
     "տ": "t", "ր": "r", "ց": "ts c tz", "փ": "p ph", "ք": "k q",
 }  # fmt: skip
 _FINAL_I: Final = "ի"
+# Type words without Latin spellings: an abbreviation without its period («պող», LUY-130);
+# in Latin, «pogh» is both «փող.» and «պող.».
+_NO_LATIN: Final = frozenset({"պող"})
+_HYPHEN_ENDINGS: Final = frozenset({_FINAL_I})  # «ՀԷԿ-ի»: the genitive of an abbreviation
 _LATIN_UNIT: Final = re.compile("ու|յի|.")
 
 
@@ -233,7 +241,7 @@ def _latin_type_words() -> dict[str, tuple[StreetType, bool]]:
     """Latin spelling → type, and whether it is a genitive, which modifies («poghotsi»)."""
     found: dict[str, tuple[StreetType, bool]] = {}
     for word, street_type in _TYPE_OF.items():
-        if not word.isalpha() or _script(word[0]) != _ARMENIAN:
+        if not word.isalpha() or _script(word[0]) != _ARMENIAN or word in _NO_LATIN:
             continue  # an abbreviation, or another language's word
         for spelling in _in_latin(word):
             found[spelling] = street_type, word in _MODIFIERS
@@ -272,6 +280,13 @@ _PUNCTUATION: Final = re.compile(r"[^\w\s./-]|_")  # quotes, brackets, commas �
 _TOKEN: Final = re.compile(r"[^\s.]+\.?")  # a period ends a token: «Գ.ՆԺԴԵՀԻ» is two
 _HAS_TEXT: Final = re.compile(r"[^\W_]")  # «-.» and a lone slash are no words
 _INITIAL: Final = re.compile(r"[^\W\d_]\.")  # one letter and a period
+# An Armenian first name cut to two letters («Հր.» Հրաչյա, «Եր.» Երվանդ, «Եզ.» Եզնիկ), unless it
+# is a type word («խճ.»).
+_ABBREVIATED: Final = re.compile(r"[\u0561-\u0586]{2}\.")
+# Words that add nothing to a name: «Գ.Նժդեհի անվան հրապարակ» («named after») is the square;
+# ENA's «ՀԱ» and «ՀԱԹ» (Հարավ-արևմտյան թաղամաս, the Southwest massif of Malatia-Sebastia) stand
+# before its blocks, which no other place shares: «ՀԱ Ա-1 թաղ.» is Ա-1 թաղամաս (LUY-130).
+_FILLERS: Final = frozenset({"անվան", "հա", "հաթ"})
 
 
 # The type words of several words: hyphens make one token of them.
@@ -286,10 +301,13 @@ class _TypeWord(NamedTuple):
 
 
 def _tokens(text: str) -> Iterator[str]:
-    """The tokens of `text`; a hyphen separates words unless the token is a type word (пр-т)."""
+    """The tokens of `text`; a hyphen separates words unless the token is a type word (пр-т).
+    A lone «ի» after a hyphen is a genitive ending, no word («ՔԱՆԱՔԵՌ ՀԷԿ-Ի», LUY-130)."""
     for token in _TOKEN.findall(text):
         if "-" in token and token not in _TYPE_OF:
-            yield from (part for part in token.split("-") if part)  # «դավթաշեն-4», «սարի-թաղամաս»
+            first, *rest = token.split("-")  # «դավթաշեն-4», «սարի-թաղամաս»
+            rest = [part for part in rest if part not in _HYPHEN_ENDINGS]
+            yield from (part for part in (first, *rest) if part)
         else:
             yield token
 
@@ -307,7 +325,8 @@ def type_word(word: str, *, strict: bool = False) -> StreetType | None:
     """The street type one word names, an abbreviation also without its period (ENA's «14ՓԱԿ»);
     None for any other word. `strict`: an abbreviation counts only with its period, as inside
     names (`street_key`): «Սարի Թաղ» is a name. Without its period an abbreviation needs two
-    letters: a lone «Փ» is a letter, not «փ.» (ENA's capital «Փող.» must stay one word)."""
+    letters: a lone «Փ» is a letter, not «փ.» (ENA's capital «Փող.» must stay one word).
+    «պող», listed without its period (LUY-130), counts in both."""
     token = normalize_name(word)
     bare = token.removesuffix(".")
     found = _type_of(token) or (None if strict or len(bare) < 2 else _type_of(f"{bare}."))
@@ -375,11 +394,14 @@ def street_key(name: str) -> StreetKey:
       stays, without a type;
       Armenian type words count in Latin letters too («Baghramyan poghota», «poxota»);
     - initials go to `initials`: a letter with a period, before or after the name
-      («Գ.ՆԺԴԵՀԻ», "QOCHAR V."); longer abbreviations of first names stay words;
+      («Գ.ՆԺԴԵՀԻ», "QOCHAR V."), or two Armenian letters with one («Հր.ՔՈՉԱՐԻ», never a type
+      word such as «խճ.»); longer abbreviations of first names stay words; «անվան» ("named
+      after") goes;
     - ordinals become their number: «2-րդ», «1-ին» ("1-in"), «2-й», «13-я», «13th» → «2», «1», «13»
       (ENA writes «ՍԻԼԻԿՅԱՆ 13», OSM «13-րդ»);
-    - hyphens separate words: «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ», «ԽՆԿՈ-ԱՊՈՐ» = «Խնկո Ապոր»;
-      so do a letter and the number after it: «Գ1» = «Գ-1»;
+    - hyphens separate words: «ԴԱՎԹԱՇԵՆ-4» = «Դավթաշենի 4-րդ», «ԽՆԿՈ-ԱՊՈՐ» = «Խնկո Ապոր»,
+      and a genitive ending after one goes («ՀԷԿ-Ի»); so do a letter and the number after it:
+      «Գ1» = «Գ-1»;
     - a final «ի» goes from every Armenian word (Պետրոսյան = Պետրոսյանի, Արգիշտիի = Արգիշտի),
       with the «յ» a vowel stem takes before it (Սայաթ-Նովայի = Սայաթ-Նովա): ENA and OSM differ
       in the genitive. So does «ու», the genitive of a name in «ի» (Երևանցու = Երևանցի), in
@@ -393,18 +415,25 @@ def street_key(name: str) -> StreetKey:
     found: list[_TypeWord] = []
     words: list[str] = []
     initials: list[str] = []
+    fillers: list[str] = []
     for position, token in enumerate(_tokens(text)):
         if (type_of := _type_of(token)) is not None and (words or not _INITIAL.fullmatch(token)):
             found.append(_TypeWord(position, token, *type_of))
         elif _INITIAL.fullmatch(token) is not None:
             initials.append(token[0])
+        elif _ABBREVIATED.fullmatch(token) is not None:
+            initials.append(token[:2])
+        elif token in _FILLERS:
+            fillers.append(token)
         elif word := _word(token):
             words.append(word)
+    words = words or fillers  # «ՀԱ թաղ.» names the massif, no block of it (LUY-130 review)
     if not found:
         return StreetKey(" ".join(words), None, tuple(initials))
     head = _head(found)
     if not words:  # only type words (and initials): the others name it
         words = [w for i, t in enumerate(found) if i != head if (w := _word(t.token))]
-        if not words:
-            return StreetKey(_word(found[head].token), None, tuple(initials))
+        if not words:  # a lone abbreviation («թաղ.») names nothing; a whole word may («Փողոց»)
+            lone = found[head].token
+            return StreetKey("" if lone.endswith(".") else _word(lone), None, tuple(initials))
     return StreetKey(" ".join(words), found[head].type, tuple(initials))

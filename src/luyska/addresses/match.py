@@ -22,9 +22,11 @@ that finds anything answers:
 A longer text never means a shorter name («ՍՈՍ ՍԱՐԳՍՅԱՆ» is not Սարգսյան): another person's street
 would hide that this one is missing.
 
-With initials («Գ. ՔՈՉԱՐ») the steps are: `NAME`, a street with the same initials in its name,
+With initials («Գ. ՔՈՉԱՐ», ENA's two-letter «Հր.ՔՈՉԱՐ») the steps are: `NAME`, a street with
+the same initials in its name, or one starting the other («Գ.» and OSM's «Գր. Հարությունյան»),
 and with it `INITIALS`, streets whose first words start with them (Գևորգ Քոչար, not Երվանդ
-Քոչար); `SURNAME`, a street named by the surname alone, which is never sure.
+Քոչար; «Հր.» Հրաչյա, not Հովհաննես); `SURNAME`, a street named by the surname alone, which is
+never sure.
 
 The type word must be the street's («փող.» is not the lane of that name); an alias without one has
 its street's. A text without one («ԴԱՎԹԱՇԵՆ-4») takes every type, blocks first, as ENA leaves it
@@ -143,6 +145,13 @@ def _one_edit(a: str, b: str) -> bool:
     while a and b and a[-1] == b[-1]:
         a, b = a[:-1], b[:-1]
     return max(len(a), len(b)) <= 1 or (len(a) == 2 and a == b[::-1])
+
+
+def _initials_agree(a: Words, b: Words) -> bool:
+    """One first name's initials: «Գ.» and OSM's «Գր.» agree, «Գր.» and «Գա.» do not."""
+    return len(a) == len(b) and all(
+        x.startswith(y) or y.startswith(x) for x, y in zip(a, b, strict=True)
+    )
 
 
 def _starts_with(words: Words, initials: Words) -> bool:
@@ -303,7 +312,7 @@ class StreetMatcher:
         """What the first step that finds anything finds (`key`: the text's initials and type)."""
         initials = key.initials
         same = [e for e in self._exact.get((tuple(sorted(words)), numbers), ()) if fits(e)]
-        named = [e for e in same if e.initials == initials]
+        named = [e for e in same if _initials_agree(e.initials, initials)]
         exact = [(e, How.NAME) for e in named if e.source is None]
         if exact:
             types = {e.type for e, _ in exact}

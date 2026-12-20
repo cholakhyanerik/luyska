@@ -170,6 +170,25 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         # Մելքոնյան from the street of Nor Nork; the avenue stays a candidate by its type.
         ("Մ. ՄԵԼՔՈՆՅԱՆ փող.", [("melkonyan-street", How.SURNAME)]),
         ("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.NAME)]),
+        # LUY-130: ENA's two-letter initials, OSM's own, «ՀԷԿ-ի», «պող» without its period,
+        # «անվան», and «ՀԱ» of the Southwest massif (its Բ blocks share names with Nubarashen's
+        # microdistricts: «ՀԱ» is the only difference, and the key drops it).
+        ("Հր.Քոչարի փ.", [("hrachya-kochar-street", How.INITIALS)]),
+        ("Եր. Քոչարի փ.", [("yervand-kochar-street", How.INITIALS)]),
+        ("Եզ. Կողբացի փ.", [("yeznik-koghbatsi-street", How.INITIALS)]),
+        ("Գր. Լուսավորչի փող.", [("grigor-lusavorich-street", How.INITIALS)]),
+        ("Գ.Հարությունյան փ.", [("grigor-harutyunyan-street", How.NAME)]),
+        ("Քանաքեռ ՀԷԿ-ի", [("kanaker-hps-block", How.NAME)]),
+        ("Հյուսիսային պող", [("northern-avenue", How.NAME)]),
+        ("Գ.Նժդեհի անվան հրապարակի", [("garegin-nzhdeh-square", How.INITIALS)]),
+        ("ՀԱ Ա-1 թաղ.", [("a-1-block", How.NAME)]),
+        ("ՀԱ Բ-4 թաղամաս", [("b-4-block", How.NAME), ("b-4-microdistrict", How.NAME)]),
+        # Review of LUY-130: with «ՀԱ» gone, «ՀԱԹ թաղ. 12» was Սարի Թաղ for sure, as was a lone
+        # «թաղ.» (its key fell back to the abbreviation, the end of «Սարի Թաղ»).
+        ("ՀԱԹ թաղ.", []),
+        ("ՀԱ նրբ.", []),
+        ("թաղ.", []),
+        ("ՆՐԲ.", []),
         # A name without a type word is found whole, never by its last word.
         ("ՕՂԱԿԱՁԵՎ ԱՅԳԻ", [("circular-park", How.NAME)]),
         ("ԱՅԳԻ", []),
@@ -239,6 +258,21 @@ def test_initials_choose_the_first_name_and_never_make_a_surname_exact() -> None
     assert (surname.street_id, surname.how) == (0, How.SURNAME)
     assert surname.confidence < SURE
     assert matcher("Երվանդ Քոչարի փողոց").match("Գ. ՔՈՉԱՐ փող.") == ()
+
+
+def test_initials_of_two_letters_tell_more_first_names_apart() -> None:
+    """LUY-130: ENA cuts some first names to two letters («Հր.», «Եր.»), and OSM once does
+    («Գր. Հարությունյան»): one initial and two agree when one starts the other."""
+    streets = matcher("Հրաչյա Քոչարի փողոց", "Հովհաննես Քոչարի փողոց", "Գր. Հարությունյան փողոց")
+    assert ids(streets.match("Հր.Քոչարի փ.")) == [0]
+    assert ids(streets.match("Հ. ՔՈՉԱՐ փող.")) == [0, 1]
+    assert streets.match("Գ.Հարությունյան փ.") == (Match(2, 1.0, How.NAME),)
+    assert streets.match("Գր. ՀԱՐՈՒԹՅՈՒՆՅԱՆ փող.") == (Match(2, 1.0, How.NAME),)
+    assert streets.match("Ար. Հարությունյան փ.") == ()  # another person
+    # A type word is no initial: «ԽՃ.» is a highway, the streets only its related type's.
+    assert {(m.how, m.confidence < SURE) for m in streets.match("ԽՃ. ՔՈՉԱՐԻ")} == {
+        (How.SHORTENED, True)
+    }
 
 
 def test_a_directory_name_with_initials() -> None:

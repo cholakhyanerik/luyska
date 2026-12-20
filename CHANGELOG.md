@@ -3,6 +3,22 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.10] - 2026-12-21
+
+### Changed
+- `street_key()` (LUY-130, D-059): two Armenian letters and a period are initials («Հր.Քոչարի»,
+  «Եր. Քոչարի», «Եզ. Կողբացի»; never a type word such as «խճ.»); a lone «ի» after a hyphen is a
+  genitive ending («Քանաքեռ ՀԷԿ-ի»); «անվան» and ENA's «ՀԱ»/«ՀԱԹ» of the Southwest massif go;
+  ENA's «պող» without its period is an avenue (no Latin spellings).
+- The matcher: initials agree when one starts the other (ENA's «Գ.», OSM's «Գր.»).
+- The planned fixtures' Yerevan places reach a street 1 067 of 1 210 times (1 056); no other
+  place or log row changed its targets.
+
+### Fixed
+- «Գր. Լուսավորչի փող.» found no street; it is Grigor Lusavorich Street.
+- A name of a lone abbreviated type word («թաղ.», «նրբ.») was Սարի Թաղ թաղամաս or a lane
+  «… նրբ» for sure; it matches nothing now (found in review).
+
 ## [0.3.9] - 2026-12-21
 
 ### Added

@@ -140,10 +140,15 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `street_key()` (same module, D-039) is what the matcher compares, never stored: type words,
   ordinal suffixes and trailing «ի» out, the head type word returned as a `StreetType` and the
   initials apart (they tell same-surname streets apart). A new type word goes in `_TYPE_WORDS`
-  in normal form (a test checks), an abbreviation with its period; genitive forms also in
-  `_MODIFIERS`. Latin spellings of Armenian type words («poxota») are generated from
-  `_LATIN_SPELLINGS`, never listed (D-047). After changing the rules, check the snapshot's names and aliases that share a
-  key and type (LUY-124's build lists them): only spelling variants of one street may.
+  in normal form (a test checks), an abbreviation with its period (only ENA's «պող» is listed
+  without, and gets no Latin spellings: `_NO_LATIN`); genitive forms also in `_MODIFIERS`.
+  Latin spellings of Armenian type words («poxota») are generated from `_LATIN_SPELLINGS`,
+  never listed (D-047). Two Armenian letters and a period are initials («Հր.», «Գր.»; never a
+  type word: «խճ.»); a lone «ի» after a hyphen is a genitive ending («ՀԷԿ-ի»); words that add
+  nothing go in `_FILLERS` («անվան», ENA's «ՀԱ»/«ՀԱԹ» of the Southwest massif) (D-059). After
+  changing the rules, check the snapshot's names and aliases that share a key and type
+  (LUY-124's build lists them): only spelling variants of one street may; and diff every
+  fixture place's targets before and after (D-059: only the intended ones may move).
   Comments and docstrings avoid words made only of look-alike letters (RUF002/003); tests
   write mixed-script strings with `\N{…}` escapes (tool input decodes `\u`).
 - Matcher (D-046, `luyska/addresses/match.py`): `load_matcher(session, city_id)` once per run,
@@ -159,7 +164,10 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
-  word is found only whole, never shortened (it fits every type).
+  word is found only whole, never shortened (it fits every type). Initials agree when one
+  starts the other (ENA's «Գ.», OSM's «Գր. Հարությունյան»). An alias must stay findable by the
+  search (`test_every_old_name_finds_its_street`): own names rank first there (D-049), so a
+  prefix ENA adds («ՀԱ») is a `_FILLERS` word, not an alias (D-059).
 - Houses (D-048, `luyska/addresses/houses.py`): `parse_houses(text)` reads what follows the
   street's type word → `way` (lane or section before the house: match "<street> <way>" first),
   `ranges`, `unread` (store it as an `UnparsedLine`, never drop it). A range is every number in
@@ -319,8 +327,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 056 of 1 210; the rest are directory gaps
-  (LUY-130).
+  (one name unidentified, LUY-123), planned places 1 067 of 1 210; the rest are directory gaps
+  and parser misreads (LUY-134 to LUY-137).
 
 ## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
 - Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,

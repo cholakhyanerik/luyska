@@ -1364,3 +1364,34 @@ Format: `D-NNN · date · decision` — why; alternatives.
   of evidence; the street is alerted, possibly); a resolver rule calling an initials match
   "possibly" when a surname-only street lies in the announced district (more rules for one
   name).
+- **D-059 · 2026-12-21 · Planned names the key misread (LUY-130, rescoped): `street_key()` reads
+  two Armenian letters and a period as initials («Հր.», «Եր.», «Եզ.»; never a type word such as
+  «խճ.»), drops a lone «ի» after a hyphen («ՔԱՆԱՔԵՌ ՀԷԿ-Ի») and the `_FILLERS` «անվան» («Գ.Նժդեհի
+  անվան հրապարակ») and «ՀԱ»/«ՀԱԹ» (ENA's abbreviation of Հարավ-արևմտյան, the Southwest massif of
+  Malatia-Sebastia, before its blocks), and knows ENA's «պող» without its period as an avenue,
+  with no Latin spellings; the matcher lets initials agree when one starts the other (ENA's «Գ.»
+  and OSM's «Գր. Հարությունյան»). The task's other parts became LUY-134 (other forms and lanes),
+  LUY-135 (numbered streets), LUY-136 (Nor Kharberd), LUY-137 (notes and lists the parser takes
+  for streets), LUY-138 and LUY-030 (hand labels for the 781 planned names and the 95 % test).**
+  Why: the 150 places without a street were five kinds of work, each at least half a day
+  (rule 5); the key's misreads come first because they also fix names the fixtures never
+  showed. Two-letter initials: «Հր.Քոչարի» was a longer name than Հրաչյա Քոչարի and found
+  nothing, and two letters tell more first names apart than one (Հրաչյա from Հովհաննես); OSM's
+  one «Գր. Հարությունյան» then became initials too, and «Գ.Հարությունյան» stopped matching it,
+  hence the agreement by prefix (found by diffing every fixture's targets). «Գր. Լուսավորչի»,
+  which found nothing, now reaches Grigor Lusavorich Street. «ՀԱ» as a filler instead of seven
+  aliases: an alias «ՀԱ Բ-1 թաղամաս» could not be found by the search, where own names rank
+  before aliases (D-049) and the short words «ՀԱ» and «Բ» begin ten other blocks' names by
+  sound. Known limit: «ՀԱ Բ-4 թաղամաս» reaches both the Բ-4 block (Malatia-Sebastia) and
+  Nubarashen's Բ-4 microdistrict as "possibly", since «ՀԱ» was the only difference; before, it
+  reached nothing. Measured: 11 places of the planned fixtures now reach their street (1 067 of
+  1 210 in Yerevan), and no other place or log row changed its targets (every one compared
+  before and after); the review list of the build is unchanged. Review: the reviewer agent
+  showed that with «ՀԱ» dropped, «ՀԱԹ թաղ. 12» keyed as the bare «թաղ» and was Սարի Թաղ for
+  sure, as a lone «թաղ.» or «նրբ.» already was (the end of «Սարի Թաղ», of a lane «… նրբ»): a
+  filler now stays when nothing else names the place, and a lone abbreviated type word keys
+  to nothing (a whole one, «Փողոց», keeps its word). Alternatives: initials of any
+  length (Russian «им.», "St." become initials); «պող» as a bare abbreviation everywhere
+  (`type_word` already reads one without its period outside names); aliases per block with a
+  search change (D-049 is the search's own decision); keeping LUY-130 whole (days of work in
+  one task).

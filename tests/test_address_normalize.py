@@ -170,7 +170,8 @@ KEYS = [
     ("Աշտարակի խճուղու 2-րդ նրբանցք", "աշտարակ 2", L),  # genitive not in «ի»
     ("1-й переулок Нор Ареш 5-я улица", "1 нор ареш 5", L),  # a lane outranks its street
     ("Սարի-թաղամաս", "սար", StreetType.BLOCK),  # a type word joined by a hyphen
-    ("Գր. Լուսավորչի փող.", "գր լուսավորչ", S),  # longer abbreviations stay words
+    ("Գր. Լուսավորչի փող.", "լուսավորչ", S),  # two letters are initials (LUY-130)
+    ("Գրիգ. Լուսավորչի փող.", "գրիգ լուսավորչ", S),  # longer abbreviations stay words
     # ENA's planned announcement (LUY-026): its own abbreviations
     ("Անդրանիկի փ.", "անդրանիկ", S),
     ("Արեշ 4 փ.", "արեշ 4", S),
@@ -178,6 +179,13 @@ KEYS = [
     ("Նոր Նորքի 1-ին զանգ.", "նոր նորք 1", StreetType.BLOCK),
     ("1-ին միկրո.", "1", StreetType.BLOCK),
     ("Սիլիկյան թաղ. 3 փողոց", "սիլիկյան 3", S),  # a block's street: the street is the head
+    # LUY-130: a genitive ending after a hyphen, «անվան», an abbreviation without its period
+    ("Քանաքեռ ՀԷԿ-ի", "քանաքեռ հէկ", None),
+    ("Գ.Նժդեհի անվան հրապարակի", "նժդեհ", StreetType.SQUARE),
+    ("Հյուսիսային պող", "հյուսիսային", A),
+    ("ՀԱ Ա-1 թաղ.", "ա 1", StreetType.BLOCK),  # «ՀԱ»: the Southwest massif
+    ("ՀԱ թաղ.", "հա", StreetType.BLOCK),  # a filler alone stays (review of LUY-130)
+    ("թաղ.", "", None),  # a lone abbreviation names nothing
     # Edges
     ("Կամուրջ փողոց", "կամուրջ", S),  # type words only: all but the head name it
     ("Փողոց", "փողոց", None),  # a lone type word stays
@@ -217,6 +225,9 @@ def test_street_key(name: str, key: str, street_type: StreetType | None) -> None
         pytest.param("ԳԱՅԻ պող.", "Գայի պողոտա", id="avenue"),
         pytest.param("Մելիք Մելիքյան նրբանցք", "Մելիք Մելիքյան փողոց նրբանցք", id="osm lane"),
         pytest.param("ՍԱՅԱԹ-ՆՈՎԱ պող.", "Սայաթ-Նովայի պողոտա", id="vowel stem genitive"),
+        pytest.param("Քանաքեռ ՀԷԿ-ի", "Քանաքեռ ՀԷԿ թաղամաս", id="genitive of an abbreviation"),
+        pytest.param("Հյուսիսային պող", "Հյուսիսային պողոտա", id="avenue without its period"),
+        pytest.param("ՀԱԹ Ա-3 ԹԱՂԱՄԱՍ", "Ա-3 թաղամաս", id="the massif of a block"),
         pytest.param("\N{LATIN CAPITAL LETTER L}ևոն Ներսիսյան փողոց", "Լևոն Ներսիսյան փողոց",
                      id="mixed script"),
     ],
@@ -280,8 +291,9 @@ def test_latin_spellings_of_type_words_have_the_armenian_words_type() -> None:
     """Generated (LUY-127): no spelling may stand for two types, hide a listed word of another
     type, or be a form the lookup never sees."""
     spellings: dict[str, set[tuple[StreetType, bool]]] = {}
+    assert "pogh" not in normalize._LATIN_TYPE_OF  # «փող.» or «պող.»: «պող» has none (LUY-130)
     for word, street_type in normalize._TYPE_OF.items():
-        if word.isalpha() and "ա" <= word[0] <= "ֆ":
+        if word.isalpha() and "ա" <= word[0] <= "ֆ" and word not in normalize._NO_LATIN:
             for spelling in normalize._in_latin(word):
                 spellings.setdefault(spelling, set()).add(
                     (street_type, word in normalize._MODIFIERS)
@@ -315,6 +327,13 @@ def test_latin_type_words_leave_other_words_alone(name: str) -> None:
         ("Բաղրամյան պող.", ()),
         ("Ա.Խաչատրյան փ.", ("ա",)),  # «փ.» is a type word, no initial (LUY-026)
         ("Փ.ԲՈՒԶԱՆԴԻ փող.", ("փ",)),  # but before a name it is an initial
+        # LUY-130: an Armenian first name cut to two letters, never a type word
+        ("Հր.Քոչարի փ.", ("հր",)),
+        ("Եր. ՔՈՉԱՐԻ փող.", ("եր",)),
+        ("Գր. Հարությունյան փողոց", ("գր",)),
+        ("ԽՃ. ԱՇՏԱՐԱԿԻ", ()),
+        ("Արեշ 41/1փ.", ()),
+        ("Kochar Hr. Street", ()),  # Armenian letters only
     ],
 )
 def test_initials_are_returned_beside_the_key(name: str, initials: tuple[str, ...]) -> None:
