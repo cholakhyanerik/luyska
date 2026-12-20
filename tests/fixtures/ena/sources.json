@@ -1,0 +1,333 @@
+{
+  "about": "Real ENA outage pages (Info.aspx?id=5), cut by scripts/save_fixture.py (LUY-023): each file holds the listed parts as byte-exact slices of the page served at `captured` (UTC), from `url` (ENA itself or a raw Wayback Machine capture). Never edit a fixture by hand: a test checks `sha256`.",
+  "fixtures": {
+    "2017-06-06-hy.html": {
+      "url": "https://web.archive.org/web/20170606165711id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2017-06-06T16:57:11Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "341511da46e6db7328ee9aa078cca8842528c06e38741b2fe1edb52847fc6b47"
+    },
+    "2017-12-02-hy.html": {
+      "url": "https://web.archive.org/web/20171201220332id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2017-12-01T22:03:32Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "76c9b161edbfe1b29a85244416f9d40bae405dccd5f4cee160af657754c919ca"
+    },
+    "2018-06-25-hy.html": {
+      "url": "https://web.archive.org/web/20180624205428id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2018-06-24T20:54:28Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "c9a823360876fd124728c3d9affe00de8bd7ab6fdea47f6cf35e4bc4b08839ff"
+    },
+    "2018-12-09-hy.html": {
+      "url": "https://web.archive.org/web/20181208214124id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2018-12-08T21:41:24Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "4abebc9e0eab46f4a19acdf2949f4059a6128d1ae6e726af37b1057b589932ae"
+    },
+    "2019-12-02-hy.html": {
+      "url": "https://web.archive.org/web/20191202095258id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2019-12-02T09:52:58Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "8e1e5b7ca3e56422f56ea733bcb697f4d8590352991155789c4d1f90c2c46338"
+    },
+    "2020-01-31-hy.html": {
+      "url": "https://web.archive.org/web/20200131164504id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-01-31T16:45:04Z",
+      "parts": [
+        "emergency"
+      ],
+      "sha256": "d021e2a26b74cf924c60303cba9a5b99bd504c57ff36b56b89550a86953d251c"
+    },
+    "2020-02-26-hy.html": {
+      "url": "https://web.archive.org/web/20200226040441id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-02-26T04:04:41Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "6015dece32a190531b5f3d7fc4b7ce8857eb629e3e37006365a635285a05ffb3"
+    },
+    "2020-05-09-hy.html": {
+      "url": "https://web.archive.org/web/20200508200436id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-05-08T20:04:36Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "6081fbd1bc41f52827b7f05e6acdb443eceb776f3d4b311bc67511e18a96fa75"
+    },
+    "2020-06-18-hy.html": {
+      "url": "https://web.archive.org/web/20200618033926id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-06-18T03:39:26Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "5a5cbf3177ce05a9294bd389417a28a102d3852fd94a91f2301130527badf8db"
+    },
+    "2020-07-08-hy.html": {
+      "url": "https://web.archive.org/web/20200708011641id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-07-08T01:16:41Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "0ac6b7395fa7c6b24883e0632e52b0ef7204c3966bdf437c0568f839da7b6e30"
+    },
+    "2020-07-16-hy.html": {
+      "url": "https://web.archive.org/web/20200716144124id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-07-16T14:41:24Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "883d37f4aa0d92efa7855b90c2ee65b0b6d2c31a6c651605b76388d4f076817c"
+    },
+    "2020-09-16-hy.html": {
+      "url": "https://web.archive.org/web/20200915202725id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-09-15T20:27:25Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "d7da1319e676bbe3b9d9cdaba18910bf76157b9b5894af37a2d12280819b13e2"
+    },
+    "2020-09-21-hy.html": {
+      "url": "https://web.archive.org/web/20200921155953id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-09-21T15:59:53Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "db6070d442ccd7c2d98ac0d6b57306d8e2ce2518053ac815938246ed5fa6bb44"
+    },
+    "2020-10-20-hy.html": {
+      "url": "https://web.archive.org/web/20201020081239id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-10-20T08:12:39Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "9f4afa86b0fb611482e7b477ca103823550a39c0a35edc2c862976aab005b6ce"
+    },
+    "2020-10-30-hy.html": {
+      "url": "https://web.archive.org/web/20201029221809id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-10-29T22:18:09Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "600aa102762f351b4a83f866ef87f18c1ca9c2ae2792826761ee63585026e429"
+    },
+    "2020-10-30-ru.html": {
+      "url": "https://web.archive.org/web/20201029215935id_/https://www.ena.am/Info.aspx?id=5&lang=3",
+      "captured": "2020-10-29T21:59:35Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "68329f3adfd7266d63a528d62728d3ebf42481e7b14088d470781669edb4c010"
+    },
+    "2020-11-23-hy.html": {
+      "url": "https://web.archive.org/web/20201123154858id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2020-11-23T15:48:58Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "d49b9bdf11377f7196ed72c4e44b65e54d6bc7a60656dbab7bc93ea1f8db592c"
+    },
+    "2021-01-13-hy.html": {
+      "url": "https://web.archive.org/web/20210113162249id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-01-13T16:22:49Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "e9092246db66b2319dbeb872afae713e9f9c6975586dbbe1b75c435ee18cbc11"
+    },
+    "2021-01-21-hy.html": {
+      "url": "https://web.archive.org/web/20210121113324id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-01-21T11:33:24Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "2f9060d1991abd87fa9aa9b9068cc30ac9b87f83e7d56dc61f580eeba4aa282a"
+    },
+    "2021-01-23-hy.html": {
+      "url": "https://web.archive.org/web/20210123034420id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-01-23T03:44:20Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "069d3eb19f0263daca522922c9ab013b4574072dd1a6febe239e595c0e27eac0"
+    },
+    "2021-02-12-hy.html": {
+      "url": "https://web.archive.org/web/20210212015922id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-02-12T01:59:22Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "848b6e7bac3572b0d8ca6ceafd2e39321856e0e756731b957937c3a4a5c639bb"
+    },
+    "2021-02-18-hy.html": {
+      "url": "https://web.archive.org/web/20210218013006id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-02-18T01:30:06Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "371c3fe25cc3a610210350f57b8c7b3f8a2182a721c7392164f838b9edb3f7af"
+    },
+    "2021-04-23-hy.html": {
+      "url": "https://web.archive.org/web/20210423173123id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-04-23T17:31:23Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "6ad5f1ff6a36dfc07061aff153840c0e0d3945018fc03962462cf73ed7c51a18"
+    },
+    "2021-07-30-hy.html": {
+      "url": "https://web.archive.org/web/20210730132202id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-07-30T13:22:02Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "3eecaa9f9c98c7cfe29e242a65fe716b0bda5867a0f65410a848a03ac49ac015"
+    },
+    "2021-10-24-hy.html": {
+      "url": "https://web.archive.org/web/20211023201751id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2021-10-23T20:17:51Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "e5cdcb55536c6aa4dbdb5a45cd8f27d2e2cad26b30d16a85d31a44bfb1e33752"
+    },
+    "2022-01-22-hy.html": {
+      "url": "https://web.archive.org/web/20220122023018id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-01-22T02:30:18Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "d35837d98a41dba93dfaa158461d60c9f80ee45ff8625b27777854dd32ac02ef"
+    },
+    "2022-02-03-hy.html": {
+      "url": "https://web.archive.org/web/20220203085753id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-02-03T08:57:53Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "a42bd6714df3a5ee42af8a27b4cfc85a692269c365332160ceb8e5c7d4a1654d"
+    },
+    "2022-05-26-hy.html": {
+      "url": "https://web.archive.org/web/20220526104327id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-05-26T10:43:27Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "12d288fead66ea6bab2179461daba8560a57efbba48ed5d1778c05023064b726"
+    },
+    "2022-07-19-hy.html": {
+      "url": "https://web.archive.org/web/20220719064825id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-07-19T06:48:25Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "4bc89cede9761d29faaae8cae06bef4c4c74f5b4130ac03a6fac266d9157eb0b"
+    },
+    "2022-07-21-hy.html": {
+      "url": "https://web.archive.org/web/20220721171901id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-07-21T17:19:01Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "2576e01a0c109efd526464b5173046db96442265e3c2fe9f1464952ee5f72013"
+    },
+    "2022-08-09-hy.html": {
+      "url": "https://web.archive.org/web/20220809060005id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-08-09T06:00:05Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "685758612d76bde658fef532ccbfa2d92fd9372bed3f3fd723f7dc298454a6c3"
+    },
+    "2022-12-27-hy.html": {
+      "url": "https://web.archive.org/web/20221227074635id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2022-12-27T07:46:35Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "842db9075d16a93131bff8e5a01ebee79fab0a86191cdca63c2415f1e7d77661"
+    },
+    "2022-12-27-ru.html": {
+      "url": "https://web.archive.org/web/20221227074648id_/https://www.ena.am/Info.aspx?id=5&lang=3",
+      "captured": "2022-12-27T07:46:48Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "1e9dcb918580040ea3eaf189f874a0a9c545d816045bce5277b719f4eec1e8b2"
+    },
+    "2024-02-24-hy.html": {
+      "url": "https://web.archive.org/web/20240224021535id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2024-02-24T02:15:35Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "5e153ad250753cc7eb92e3a0e39735c33b8d30f990a6f18007b1d8ce956ea5f5"
+    },
+    "2024-12-13-hy.html": {
+      "url": "https://web.archive.org/web/20241213082259id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2024-12-13T08:22:59Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "313a078deced5e410146e164f83f4884779fd1e7efd1e5301e09149eb3e0a4bf"
+    },
+    "2025-03-25-hy.html": {
+      "url": "https://web.archive.org/web/20250325020433id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2025-03-25T02:04:33Z",
+      "parts": [
+        "emergency"
+      ],
+      "sha256": "37b3a7f1bbdc06de743754a77830e3702d60ca3dcb5ac6ae95534acc5020ac03"
+    },
+    "2025-04-02-hy.html": {
+      "url": "https://web.archive.org/web/20250402182044id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2025-04-02T18:20:44Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "279f4784a252ffa3e490f53a119c3414edeba472de634b42fad3ea78decb021b"
+    },
+    "2026-10-11-hy.html": {
+      "url": "https://web.archive.org/web/20261011141830id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2026-10-11T14:18:30Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "64b879ab9da4fa983309531b570b95d122e49593daeb0e8a87d5a81bfcd8c2b5"
+    },
+    "2026-12-08-hy.html": {
+      "url": "https://web.archive.org/web/20261208022203id_/https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2026-12-08T02:22:03Z",
+      "parts": [
+        "planned"
+      ],
+      "sha256": "a6ee5e9c6906f2dd4904629720e4ebd14dac196523a90559cb1adc095a29d3fe"
+    },
+    "2026-12-20-hy.html": {
+      "url": "https://www.ena.am/Info.aspx?id=5&lang=1",
+      "captured": "2026-12-20T08:56:13Z",
+      "parts": [
+        "emergency"
+      ],
+      "sha256": "1e98b8ddd45c3b3d776347b79f063f822e39ae0e46213bb410a67672b08edf2c"
+    },
+    "2026-12-20-ru.html": {
+      "url": "https://www.ena.am/Info.aspx?id=5&lang=3",
+      "captured": "2026-12-20T08:56:17Z",
+      "parts": [
+        "emergency"
+      ],
+      "sha256": "e38f27370559c76e85c185ba7f8cbe2afd00b36ca60bf4a8813ea7e6bc327fef"
+    }
+  }
+}

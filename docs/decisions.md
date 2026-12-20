@@ -990,3 +990,45 @@ Format: `D-NNN · date · decision` — why; alternatives.
   backend (private API); offering gzip (decoded chunks can reach ~1 000 × a read before the
   cap); a job-level hard limit only (one hung page would stop every other source: both are
   used, LUY-067).
+- **D-052 · 2026-12-20 · ENA fixtures (LUY-023): `scripts/save_fixture.py` cuts the planned
+  announcement (`span#ctl00_ContentPlaceHolder1_attenbody`) and the emergency log
+  (`table#ctl00_ContentPlaceHolder1_vtarayin`) out of ENA's page as byte-exact slices (CRLF
+  kept: `-text` in `.gitattributes`), one file per Yerevan day and language, recorded with
+  source URL, time, parts and SHA-256 in `sources.json`; older pages come from raw Wayback
+  Machine captures (`<timestamp>id_`); a page that repeats a fixture is skipped, and a part that
+  may name people is never saved: marker words (sole trader, owner, family, citizen, natural
+  person, ENA's short «քաղ․ “…”», a quoted name as «բաժանորդը» or «առանձնատունը»), a quoted
+  surname followed by no legal form or place word, a phone number, Word's author metadata, read
+  in the markup and in the text with and without spaces between tags; companies and places
+  named after people stay.** Why: the live page holds one announcement; the Wayback
+  Machine has ~250 captures since 2017, with the same element ids since 2017 (the table since
+  2020), and its old pages hold formats today's lacks: «։» in times, digits split across Word
+  tags, Word's conditional comments (99 % of a 2020 page's 845 KB), one «Երևան քաղաքում» block
+  instead of districts, a year in the lead line, quotes as private-use U+F6B6/U+F6B7. ENA's
+  announcements name sole traders («…» ԱՁ, ИП), owners («սեփականատերեր՝ «Ա. …»») and citizens
+  («քաղ․ “Ա. …”»): 34 of the 74 pages first saved did, today's too. Marker words alone let 9
+  through (the short «քաղ․», names with no marker: «“Ա. …” բաժանորդը», ««…» առանձնատունը», a
+  workshop under a full name), found by the reviewer and security-auditor agents; hence the
+  quoted-surname rule, measured on every fixture (false hits fixed: -ության, -կայան, Էրեբունի,
+  «…» ոչ բնակիչ-բաժանորդ after companies and stations, CSS `font-family`). The line is drawn at
+  the legal form: an LLC is a legal person even under a person's name, a sole trader is not. The
+  repo is public and the rules forbid personal data in fixtures; masking the names would
+  rewrite the text a parser test then relies on, and finding every name is guesswork, so such
+  pages are left out; the data test applies the saver's rules again (a fixture saved under older
+  ones fails, `save_fixture.py prune` removes it) and a word list of its own, and the parsers
+  meet these forms with made-up names. Left: 34 distinct Armenian announcements, but only 3 of
+  2025–2026 (LUY-129 adds live ones). Hashes make "never edited by hand" testable;
+  git on Windows would turn CRLF into LF in the working tree, so the parser would not meet
+  ENA's line endings. The log is no archive: ENA drops rows (2 826 on 2026-12-13, 933 today,
+  not the oldest ones), and pages fetched five hours apart held 148 and 83 rows, so hy and ru
+  are compared only when fetched together; the emergency part is kept for the live hy + ru
+  pair and two older hy logs (2020, 2025). The live page comes through the app's `Fetcher`;
+  captures through a client of the script's own, because adding `web.archive.org` to
+  `ALLOWED_HOSTS` would put an outside host in the cron's reach for a tool run by hand; built
+  like the `Fetcher` (an `httpx.AsyncClient` under `asyncio.timeout`, `identity` only, the
+  redirect checked before httpx parses it), it follows a redirect only to the same capture and
+  retries the Wayback Machine's frequent 503s (30 of 70 captures on the first run). The
+  hidden-character scan lets only U+F6B6 and U+F6B7 pass, and only in recorded ENA fixtures. Alternatives: masking names (a rewrite, and
+  guesswork); keeping every page (people's names in a public repo); fixtures outside git (CI
+  tests run offline); hashing the whole page (it is not stored, and `__VIEWSTATE` changes per
+  request); one file per part (twice the files, no gain).

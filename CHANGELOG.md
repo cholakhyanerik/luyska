@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.3] - 2026-12-20
+
+### Added
+- ENA fixtures (LUY-023, D-052) in `tests/fixtures/ena/`: 34 distinct Armenian planned
+  announcements from 2017 to 2026 (Wayback Machine captures and today's page) and 2 Russian
+  pages; emergency logs of hy and ru fetched together on 2026-12-20 (933 rows each) and older hy
+  logs of 2020-01-31 and 2025-03-25. `sources.json` records each file's source URL, time,
+  parts and SHA-256; tests check the hashes, names, parts, ≥ 30 announcements and that hy and
+  ru list the same rows.
+- `scripts/save_fixture.py`: `save` cuts the announcement parts out of the live page (through
+  the app's fetcher) or a raw Wayback capture, byte for byte, names the file by the Yerevan day,
+  skips repeats and existing files; `captures` lists the Wayback Machine's captures; `prune`
+  lists (and deletes) fixtures that newer rules refuse. Its Wayback client follows a redirect
+  only to the same capture, bounds each request in wall-clock time, refuses compressed answers
+  and retries a busy archive (503s skipped 30 of 70 captures on the first run).
+- LUY-129: collect current-format announcements from the live page.
+
+### Changed
+- ENA fixtures keep their CRLF line endings (`-text` in `.gitattributes`).
+- The hidden-character scan lets ENA's private-use quotes (U+F6B6, U+F6B7) pass in recorded
+  ENA fixtures only, and now also flags control characters other than a tab (ESC, BS, C1, a CR
+  outside CRLF).
+
+### Security
+- No personal data in the public repo (D-052): ENA's announcements name sole traders, owners
+  and citizens, so a page part that may name people, give a phone number or carry Word's author
+  metadata is not saved, and a test applies the same rules plus a word list of its own to every
+  fixture. The reviewer and security-auditor agents found 9 such pages the first marker list
+  missed (ENA's short «քաղ․», names with no marker word, words split by Word's tags); all were
+  removed before the first commit.
+
 ## [0.3.2] - 2026-12-19
 
 ### Added

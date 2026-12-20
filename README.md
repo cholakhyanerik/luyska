@@ -2,11 +2,12 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.3.2 — address directory of Yerevan done; ENA parser started.** App, `/healthz`,
+> Status: **0.3.3 — address directory of Yerevan done; ENA parser started.** App, `/healthz`,
 > logging and migrations (SQLite, PostgreSQL 18) work. Street directory from OpenStreetMap (12
 > districts, 1 350 streets, blocks and metro stations) with a matcher for ENA's spellings, a
 > house-number parser and a street search in three scripts. A fetcher reads source pages within
-> strict limits. No pages yet. Next: the ENA parser (0.4).
+> strict limits; real ENA pages (34 announcements since 2017, emergency logs) are test fixtures.
+> No pages yet. Next: the ENA parser (0.4).
 > Plan: [TASKS.md](TASKS.md).
 
 ## What it will do
@@ -43,6 +44,7 @@ uv run ruff check .     # lint
 uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
 uv run python scripts/osm_snapshot.py   # check the snapshot: summary + review list of odd names
 uv run python scripts/build_streets.py  # snapshot + data/street_overrides.json → street directory
+uv run python scripts/save_fixture.py save --lang hy ru  # today's ENA page → tests/fixtures/ena/
 ```
 
 ## Links
@@ -70,3 +72,6 @@ of Service, D.5), no licence is granted to use, copy, modify or distribute the c
 Exception: the street data (`src/luyska/addresses/data/`, `data/street_overrides.json`) is
 © OpenStreetMap contributors, under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The test fixtures in `tests/fixtures/ena/` are excerpts of public announcements of Electric
+Networks of Armenia, kept unchanged to test the parser; they are not covered by this notice.

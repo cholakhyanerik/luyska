@@ -1,5 +1,6 @@
 """Guards for the repository rules in CLAUDE.md (rules 5, 7, 13, 17)."""
 
+import json
 import re
 import subprocess
 import tomllib
@@ -124,12 +125,16 @@ def test_readme_exists_and_is_short_form() -> None:
 # sees, unseen in an editor and in review: the default-ignorable code points `normalize_name`
 # drops (zero-width, joiners, soft hyphen, BOM, bidi controls, variation selectors), other
 # format characters, non-ASCII spaces, line and paragraph separators, private-use and
-# unassigned code points, the Braille blank. Source writes them as escapes; tool input can
-# decode a `\u` escape into the character itself (LUY-126).
+# unassigned code points, the Braille blank, and control characters other than a tab (ESC
+# sequences rewrite a terminal; a CR counts only before LF). Source writes them as escapes;
+# tool input can decode a `\u` escape into the character itself (LUY-126).
 _HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn", "Zs", "Zl", "Zp"})
 
 
 def _hidden(line: str) -> bool:
+    line = line.removesuffix("\r")  # the CR of a CRLF line ending (ENA's fixtures keep them)
+    if any(unicodedata.category(c) == "Cc" and c != "\t" for c in line):
+        return True
     if line.isascii():
         return False
     return INVISIBLE.search(line) is not None or any(
@@ -150,19 +155,38 @@ _TEXT_SUFFIXES = frozenset(
         "\N{NO-BREAK SPACE}", "\N{ZERO WIDTH SPACE}", "\N{ZERO WIDTH JOINER}",
         "\N{VARIATION SELECTOR-16}", "\N{HANGUL FILLER}", "\N{LINE SEPARATOR}",
         "\N{ARABIC NUMBER SIGN}", "\N{BRAILLE PATTERN BLANK}", "\ue000", "\u0378",
-        "\U000e0041", "\N{MONGOLIAN FREE VARIATION SELECTOR ONE}",
+        "\U000e0041", "\N{MONGOLIAN FREE VARIATION SELECTOR ONE}", "\x1b", "\x08", "\r",
+        "\x9b",
     ],
 )  # fmt: skip
 def test_a_hidden_character_is_found(char: str) -> None:
     """Regression (LUY-126): tool input wrote the escapes of a test's private-use, unassigned
-    and Hangul filler characters as the characters themselves, and the scan missed them."""
+    and Hangul filler characters as the characters themselves, and the scan missed them.
+    Control characters (LUY-023 security review): ESC and BS can hide text in a terminal."""
     assert _hidden(f'x = "a{char}b"')
     assert not _hidden('x = "Արամի «փողոց» – улица № 5, Ćoş"')
+    assert not _hidden('x = "a\tb"\r')  # a tab, and the CR of CRLF
+
+
+# ENA's fixtures are real pages: they keep the characters ENA wrote, and ENA writes « » as the
+# private-use U+F6B6 and U+F6B7 (D-052). Those two pass in recorded fixtures, nothing else:
+# `test_ena_fixtures.py` holds each fixture to the hash it was saved with.
+_ENA_FIXTURES = "tests/fixtures/ena"
+_ENA_FIXTURE_NAME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-(?:hy|en|ru)\.html")
+_ENA_QUOTES = str.maketrans("", "", "\uf6b6\uf6b7")
+
+
+def _ena_fixtures() -> frozenset[str]:
+    recorded = json.loads((ROOT / _ENA_FIXTURES / "sources.json").read_text(encoding="utf-8"))
+    names = frozenset(recorded["fixtures"])
+    assert all(_ENA_FIXTURE_NAME.fullmatch(name) for name in names)
+    return frozenset(f"{_ENA_FIXTURES}/{name}" for name in names)
 
 
 def test_no_invisible_characters_in_tracked_files() -> None:
     """Regression (LUY-011): an edit wrote a regex's escapes as the invisible characters
     themselves; an editor that drops them would have silently broken the label cleaning."""
+    ena_fixtures = _ena_fixtures()
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=ROOT,
@@ -174,7 +198,11 @@ def test_no_invisible_characters_in_tracked_files() -> None:
         path = ROOT / name
         if path.suffix not in _TEXT_SUFFIXES or not path.is_file():
             continue
-        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        text = path.read_text(encoding="utf-8")
+        if name in ena_fixtures:
+            text = text.translate(_ENA_QUOTES)
+        for number, line in enumerate(text.split("\n"), 1):
             if _hidden(line):
                 found.append(f"{name}:{number}")
     assert not found, "write these characters as escapes: " + ", ".join(found)
+    assert ena_fixtures and all((ROOT / name).is_file() for name in ena_fixtures)

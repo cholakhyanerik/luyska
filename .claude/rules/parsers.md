@@ -20,10 +20,16 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   - *Planned* outages: free text. A lead line with the day ("դեկտեմբերի 14-ին", no year), then
     blocks per Yerevan district / marz; each block `HH:MM–HH:MM` + comma-separated streets and
     buildings. Words to handle: «մասնակի» (partial), «հարակից ոչ բնակիչ-բաժանորդներ»
-    (adjacent non-residential subscribers), company names in «».
+    (adjacent non-residential subscribers), company names in «» (some pages write the quotes
+    as private-use U+F6B6/U+F6B7, which `normalize_name` keeps), sole traders and owners
+    («…» ԱՁ, «սեփականատերեր՝ «Ա. …»»: notes, never streets). Element
+    `span#ctl00_ContentPlaceHolder1_attenbody` since 2017; older pages: «։» in times, digits
+    split across Word tags, Word's conditional comments, one «Երևան քաղաքում» block.
   - *Emergency/preventive* outages: an HTML table `date | address | subscribers`, e.g.
-    `09.12.2026 19:15 | г.ЕРЕВАН, АГАЯН ул. 9 | 153`. Start time only, no end time; a running
-    log (2 826 rows back to 13.02.2025). Address = settlement type (`ք.`/`գ.`, `г.`/`с.`) +
+    `09.12.2026 19:15 | г.ЕРЕВАН, АГАЯН ул. 9 | 153` (`table#ctl00_ContentPlaceHolder1_vtarayin`,
+    since 2020). Start time only, no end time; a log, oldest first, from which ENA drops rows
+    (2 826 on 2026-12-13, 933 on 2026-12-20, still from 13.02.2025): pages fetched hours apart
+    list different rows. Address = settlement type (`ք.`/`գ.`, `г.`/`с.`) +
     settlement + street + type + house. House forms: `30Ա`, `21-23`, `8,10`, `2 туп. 6`,
     `1/2`, or missing. 29.5 % of Yerevan rows have no type word: blocks with houses
     («ՆՈՐԱԳՅՈՒՂ 265», «ԴԱՎԹԱՇԵՆ-4 41» — the trailing token is the house, «-4» is part of the
@@ -175,8 +181,18 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Deduplicate by content hash; repeated fetches must not create duplicates.
 - No house number in the announcement → the whole street is affected; mark partial matches as
   "possibly your address" with a link to the original.
-- Fixtures: real pages under `tests/fixtures/<source>/<yyyy-mm-dd>-<lang>.html`, never edited by
-  hand. Add a fixture for every format change or bug.
+- Fixtures (D-052): real pages under `tests/fixtures/<source>/<yyyy-mm-dd>-<lang>.html` (the
+  Yerevan day the page was served), cut by `scripts/save_fixture.py`, never edited by hand:
+  `sources.json` beside them records URL, time, parts and SHA-256, and a test compares. Parts
+  are byte-exact slices, CRLF kept (`-text` in `.gitattributes`); the hidden-character scan
+  lets only ENA's private-use quotes pass in them. Add a fixture for every format change or bug:
+  `uv run python scripts/save_fixture.py save --lang hy ru` (live; `--part planned` or
+  `emergency`); old pages: `captures --lang hy --since 2024`, then `save --lang hy --wayback
+  <timestamps>` (repeats are skipped; the Wayback Machine often answers 503: it is retried).
 - The repo is public: fixtures must hold no personal data (names, phones, comments) and no
-  whole news articles. Save only the announcement part of the page (cut, never rewrite) and
-  record the source URL next to it.
+  whole news articles. A part that may name people is not saved (`personal_data()`: sole
+  traders ԱՁ / ИП, owners, families, citizens and ENA's «քաղ․ “…”», «“…” բաժանորդը», a quoted
+  surname with no legal form or place word, phone numbers, Word's author metadata); companies
+  and places named after people stay. A test applies the same rules to every fixture: after
+  tightening them, `save_fixture.py prune --delete`. Test those forms with made-up names. Save
+  only the announcement part of the page (cut, never rewrite).
