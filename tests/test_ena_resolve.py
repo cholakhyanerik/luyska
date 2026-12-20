@@ -1,0 +1,370 @@
+"""ENA's addresses resolved (LUY-027): `luyska.parsers.ena.resolve` on every fixture, stored as
+targets and unparsed lines. Names of people are made up (D-052)."""
+
+import hashlib
+import json
+from collections import Counter
+from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
+from time import perf_counter
+
+import pytest
+import sqlalchemy as sa
+from flask_sqlalchemy import SQLAlchemy
+
+from luyska.addresses.resolve import Line, Resolver, line_values, target_values
+from luyska.addresses.seed import seed_addresses
+from luyska.languages import Language
+from luyska.models import (
+    District,
+    Outage,
+    OutageKind,
+    OutageTarget,
+    Street,
+    UnparsedLine,
+    UnparsedReason,
+    Utility,
+)
+from luyska.parsers.ena import page_url
+from luyska.parsers.ena.emergency import EmergencyLog, outage_values, parse_emergency
+from luyska.parsers.ena.planned import (
+    SPAN_ID,
+    PlannedAnnouncement,
+    PlannedSlot,
+    RegionKind,
+    parse_planned,
+    people_mask,
+)
+from luyska.parsers.ena.resolve import resolve_row, resolve_slot
+
+FOLDER = Path(__file__).resolve().parent / "fixtures" / "ena"
+SOURCES = json.loads((FOLDER / "sources.json").read_text(encoding="utf-8"))["fixtures"]
+LOGS = sorted(n for n, e in SOURCES.items() if "emergency" in e["parts"] and "-hy." in n)
+ANNOUNCEMENTS = sorted(n for n, e in SOURCES.items() if "planned" in e["parts"] and "-hy." in n)
+URL = page_url(Language.HY)
+YEREVAN = "ԵՐԵՎԱՆ"
+
+
+@cache
+def log(name: str) -> EmergencyLog:
+    return parse_emergency((FOLDER / name).read_bytes().decode("utf-8"), Language.HY)
+
+
+@cache
+def announcement(name: str) -> PlannedAnnouncement:
+    captured = datetime.strptime(str(SOURCES[name]["captured"]), "%Y-%m-%dT%H:%M:%SZ")
+    html = (FOLDER / name).read_bytes().decode("utf-8")
+    return parse_planned(html, Language.HY, now=captured.replace(tzinfo=UTC))
+
+
+def slots(name: str) -> list[PlannedSlot]:
+    return [found for day in announcement(name).days for found in day.slots]
+
+
+@pytest.fixture
+def resolver(db: SQLAlchemy) -> Resolver:
+    seed_addresses(db.session)
+    return Resolver(db.session)
+
+
+def store_log(db: SQLAlchemy, resolver: Resolver, name: str) -> dict[str, int]:
+    """One run over a log: its outages, then their targets and lines; the ids by hash."""
+    found = log(name)
+    db.session.execute(sa.insert(Outage), outage_values(found, URL))
+    ids = dict(db.session.execute(sa.select(Outage.content_hash, Outage.id)).all())
+    targets: list[dict[str, object]] = []
+    lines: list[dict[str, object]] = []
+    for digest, rows in found.by_outage().items():
+        resolved = resolve_row(resolver, rows[0])
+        targets += target_values(ids[digest], resolved)
+        lines += line_values(
+            resolved.lines,
+            source_url=URL,
+            language=Language.HY,
+            outage_id=ids[digest],
+            outage_hash=digest,
+        )
+    if targets:
+        db.session.execute(sa.insert(OutageTarget), targets)
+    if lines:
+        db.session.execute(sa.insert(UnparsedLine), lines)
+    return ids
+
+
+def without_target_or_line(db: SQLAlchemy) -> int:
+    return db.session.scalar(
+        sa.select(sa.func.count())
+        .select_from(Outage)
+        .where(
+            ~sa.exists().where(OutageTarget.outage_id == Outage.id),
+            ~sa.exists().where(UnparsedLine.outage_id == Outage.id),
+        )
+    )
+
+
+# --- The emergency log --------------------------------------------------------------------------
+def test_a_fixture_run_stores_targets_and_a_reason_for_every_unresolved_row(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    ids = store_log(db, resolver, "2026-12-20-hy.html")
+    assert len(ids) == 925
+    assert without_target_or_line(db) == 0
+    reasons = Counter(db.session.scalars(sa.select(UnparsedLine.reason)))
+    # Villages and towns wait for «Regions»: each of their outages has one line and no target.
+    elsewhere = {d for d, rows in log("2026-12-20-hy.html").by_outage().items()
+                 if rows[0].settlement.name != YEREVAN}  # fmt: skip
+    assert reasons[UnparsedReason.UNKNOWN_SETTLEMENT] == len(elsewhere) == 641
+    hit = set(db.session.scalars(sa.select(OutageTarget.outage_id).distinct()))
+    assert hit.isdisjoint(ids[d] for d in elsewhere)
+    # Yerevan: nearly every outage reaches its streets; the rest is the directory's (LUY-123).
+    in_yerevan = len(ids) - len(elsewhere)
+    assert len(hit) >= 0.97 * in_yerevan
+    assert reasons[UnparsedReason.UNKNOWN_STREET] <= 0.03 * in_yerevan
+    assert reasons[UnparsedReason.MALFORMED] == 0
+
+
+def targets_of(db: SQLAlchemy, address: str) -> list[tuple[str | None, str | None, str | None]]:
+    """District slug, street slug and house text of the stored targets of one address."""
+    return sorted(
+        db.session.execute(
+            sa.select(District.slug, Street.slug, OutageTarget.house_text)
+            .select_from(OutageTarget)
+            .join(Outage, Outage.id == OutageTarget.outage_id)
+            .outerjoin(District, District.id == OutageTarget.district_id)
+            .outerjoin(Street, Street.id == OutageTarget.street_id)
+            .where(Outage.raw_text.contains(f"| {address} |"))
+        ).all(),
+        key=str,
+    )
+
+
+def test_fixture_rows_reach_their_districts_ways_and_roads(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    store_log(db, resolver, "2026-12-20-hy.html")
+    assert targets_of(db, "ք.ԵՐԵՎԱՆ, ԴԱՎԹԱՇԵՆ թաղ.") == [("davtashen", None, None)]
+    assert set(targets_of(db, "ք.ԵՐԵՎԱՆ, ԱՃԱՌՅԱՆ փող. 2 փակ. 6")) == {
+        (None, "hrachya-acharyan-street-2nd-dead-end", "6")
+    }
+    assert {d for d, _, _ in targets_of(db, "ք.ԵՐԵՎԱՆ, ՆՈՒԲԱՐԱՇԵՆԻ խճ.")} == {None}
+
+
+def test_a_second_run_finds_the_lines_it_stored(db: SQLAlchemy, resolver: Resolver) -> None:
+    """The same page again: every line's hash is already there (LUY-028 upserts by it)."""
+    ids = store_log(db, resolver, "2026-12-20-hy.html")
+    stored = set(db.session.scalars(sa.select(UnparsedLine.content_hash)))
+    again = Resolver(db.session)
+    for digest, rows in log("2026-12-20-hy.html").by_outage().items():
+        lines = resolve_row(again, rows[0]).lines
+        values = line_values(
+            lines, source_url=URL, language=Language.HY, outage_id=ids[digest], outage_hash=digest
+        )
+        assert {v["content_hash"] for v in values} <= stored
+
+
+@pytest.mark.parametrize("name", LOGS)
+def test_every_row_of_every_log_resolves_to_a_target_or_a_line(
+    resolver: Resolver, name: str
+) -> None:
+    for rows in log(name).by_outage().values():
+        resolved = resolve_row(resolver, rows[0])
+        assert resolved.targets or resolved.lines, rows[0].address
+        if rows[0].settlement.name != YEREVAN:
+            assert resolved == ((), (Line(UnparsedReason.UNKNOWN_SETTLEMENT, rows[0].address),))
+
+
+# --- The planned announcement -------------------------------------------------------------------
+def store_slots(db: SQLAlchemy, resolver: Resolver, name: str) -> int:
+    """One run over an announcement: an outage per slot and span (its key is LUY-028's: here a
+    made-up one), then targets and lines; how many outages of slots that name a place."""
+    count = 0
+    for i, found in enumerate(slots(name)):
+        if not found.places and not found.unread:  # companies and institutions only: notes
+            assert found.notes
+            assert resolve_slot(resolver, found) == ((), ())
+            continue
+        resolved = resolve_slot(resolver, found)
+        for j, span in enumerate(found.spans):
+            digest = hashlib.sha256(f"test\n{name}\n{i}\n{j}".encode()).hexdigest()
+            outage_id = db.session.scalar(
+                sa.insert(Outage)
+                .values(
+                    utility=Utility.POWER,
+                    kind=OutageKind.PLANNED,
+                    starts_at=span.starts_at,
+                    ends_at=span.ends_at,
+                    source_url=URL,
+                    raw_text=found.text,
+                    language=Language.HY,
+                    content_hash=digest,
+                )
+                .returning(Outage.id)
+            )
+            assert outage_id is not None
+            if targets := target_values(outage_id, resolved):
+                db.session.execute(sa.insert(OutageTarget), targets)
+            if lines := line_values(
+                resolved.lines,
+                source_url=URL,
+                language=Language.HY,
+                outage_id=outage_id,
+                outage_hash=digest,
+            ):
+                db.session.execute(sa.insert(UnparsedLine), lines)
+            count += 1
+    return count
+
+
+@pytest.mark.parametrize("name", ["2026-12-08-hy.html", "2025-04-02-hy.html", "2018-06-25-hy.html"])
+def test_a_planned_fixture_run_stores_targets_and_lines(
+    db: SQLAlchemy, resolver: Resolver, name: str
+) -> None:
+    assert store_slots(db, resolver, name) > 0
+    assert without_target_or_line(db) == 0
+    stored = db.session.scalars(sa.select(UnparsedLine.reason)).all()
+    if name == "2018-06-25-hy.html":  # «53 շենքի 2-րդ փակ. 6-8» of Տիգրան Մեծի պող.
+        assert UnparsedReason.UNREADABLE_HOUSES in stored
+
+
+@pytest.mark.parametrize("name", ANNOUNCEMENTS)
+def test_every_place_of_every_announcement_makes_a_target_or_a_line(
+    resolver: Resolver, name: str
+) -> None:
+    """Yerevan's places resolve one by one; a marz's wait for «Regions», one line per item."""
+    for found in slots(name):
+        resolved = resolve_slot(resolver, found)
+        assert set(found.unread) <= {line.text for line in resolved.lines}  # no people here
+        for place in found.places:
+            alone = resolve_slot(resolver, found._replace(places=(place,), unread=()))
+            assert alone.targets or alone.lines, place
+            if found.region.kind is RegionKind.MARZ:
+                assert alone.targets == ()
+                assert [line.reason for line in alone.lines] == [UnparsedReason.UNKNOWN_SETTLEMENT]
+
+
+def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
+    """The directory's gaps are LUY-123's and LUY-030's: this holds the resolver to them."""
+    places = hit = 0
+    for name in ANNOUNCEMENTS:
+        for found in slots(name):
+            if found.region.kind is RegionKind.MARZ:
+                continue
+            for place in found.places:
+                places += 1
+                hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
+    assert places > 1_000
+    assert hit >= 0.8 * places
+
+
+def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
+    """Since 2026 a heading names the district: of Ավետ, Հունան and Մինաս Ավետիսյան, Nor Nork's."""
+    html = (
+        f'<html><body><span id="{SPAN_ID}"><p>«Հայաստանի էլեկտրական ցանցեր» ՓԲԸ-ն տեղեկացնում է,'
+        " որ դեկտեմբերի 21-ին կդադարեցվի հետևյալ հասցեների էլեկտրամատակարարումը`</p>"
+        "<p>Երևանի Նոր Նորք վարչական շրջան՝</p><p>10:00–13:00 Ավետիսյան փ. 5</p>"
+        "<p>Երևանի Կենտրոն վարչական շրջան՝</p><p>14:00–17:00 Ավետիսյան փ. 5</p>"
+        "</span></body></html>"
+    )
+    found = parse_planned(html, Language.HY, now=datetime(2026, 12, 20, 9, tzinfo=UTC))
+    nor_nork, kentron = (resolve_slot(resolver, s) for s in found.days[0].slots)
+    assert [(t["house_text"], t["partial"]) for t in nor_nork.targets] == [("5", False)]
+    assert nor_nork.lines == ()
+    assert len(kentron.targets) == 3
+    assert [line.reason for line in kentron.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+
+
+DISTRICT = "Երևանի Կենտրոն վարչական շրջան՝"
+MARZ = "Արագածոտնի մարզ՝"
+
+
+def one_slot(region: str, item: str) -> PlannedSlot:
+    """A made-up announcement of one slot (names are made up, D-052)."""
+    html = (
+        f'<html><body><span id="{SPAN_ID}"><p>«Հայաստանի էլեկտրական ցանցեր» ՓԲԸ-ն տեղեկացնում է,'
+        " որ դեկտեմբերի 21-ին կդադարեցվի հետևյալ հասցեների էլեկտրամատակարարումը`</p>"
+        f"<p>{region}</p><p>10:00–13:00 {item}</p></span></body></html>"
+    )
+    (day,) = parse_planned(html, Language.HY, now=datetime(2026, 12, 20, 9, tzinfo=UTC)).days
+    (found,) = day.slots
+    return found
+
+
+@pytest.mark.parametrize(
+    ("region", "item"),
+    [
+        (DISTRICT, "Ավետիսյան փ. 12 շենք և «Ա. Օրինակյան» ԱՁ"),  # a line: the street is unsure
+        (DISTRICT, "Անհայտ փողոց 12 և «Ա. Օրինակյան» ԱՁ"),  # a line: the street is unknown
+        (DISTRICT, "Կորի փողոց 12 շենք և «Ա. Օրինակյան» ԱՁ"),  # targets only
+        # LUY-027's security review: each of these stored the name.
+        (DISTRICT, "Անհայտ փողոց բացառությամբ 5 շենքի և «Ա. Օրինակյան» ԱՁ-ի"),
+        (MARZ, "Աշտարակ քաղաք բացառությամբ Կորի փողոցի և «Ա. Օրինակյան» ԱՁ-ի"),
+        (DISTRICT, "«Ա. Օրինակյան» ԱՁ և Անհայտ փողոց " + "ա " * 1_100),  # too long to read
+        (DISTRICT, "Անհայտ փողոց 12 և Ա եւ «Ա. Օրինակյան» ԱՁ Բ Գուրզադյանների փողոց 5"),
+        (DISTRICT, "Անհայտ փողոց 12 Արամ Օրինակյանի ընտանիք"),
+        (DISTRICT, "Անհայտ փողոց 12 (սեփականատեր՝ «Ա. Օրինակյան»)"),
+        (MARZ, "Աշտարակ քաղաք՝ Կորի փողոց 12, «Ա. Օրինակյան» ԱՁ"),
+        # LUY-027's second security review.
+        (DISTRICT, "Անհայտ փողոց 12 Ա.Օրինակյանի ընտանիք"),
+        (MARZ, "Աշտարակ քաղաքի Կորի փողոց 12 Ա.Օրինակյանի ընտանիք"),
+        (DISTRICT, "Կորի փողոց 12, Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Կորի փողոց 12 Ա.Օրինակյանի ընտանիք"),
+        (DISTRICT, "Կորի փողոց 12 շենք Ա.Օրինակյան"),
+        (DISTRICT, "Անհայտ փողոց 12 «Ա. Օրինակյան» և «Բ. Օրինակյան» ԱՁ-ներ" + " ա" * 1_100),
+        (DISTRICT, "Անհայտ փողոց 12 (սեփականատեր՝ Ա. Օրինակյան, Բ. Օրինակյան)" + " ա" * 1_100),
+        (DISTRICT, "Անհայտ փողոց 12 Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ" + " ա" * 1_100),
+    ],
+)
+def test_people_are_never_stored(resolver: Resolver, region: str, item: str) -> None:
+    """D-052: a note naming a person is no address, and no line or target holds the name."""
+    resolved = resolve_slot(resolver, one_slot(region, item))
+    assert resolved.targets or resolved.lines
+    assert not any("Օրինակյան" in line.text for line in resolved.lines), resolved.lines
+    assert not any("Օրինակյան" in str(t["house_text"]) for t in resolved.targets)
+
+
+def test_a_slot_of_many_people_and_places_resolves_quickly(resolver: Resolver) -> None:
+    """LUY-027's reviews: masking took places times notes (23 s: 3 600 places, 22 000 notes)."""
+    items = ", ".join(f"Կորի փողոց {i}, «Ա{i}» ԱՁ" for i in range(1, 2_001))
+    found = one_slot(DISTRICT, items)
+    assert (len(found.places), len(found.people)) == (2_000, 2_000)
+    started = perf_counter()
+    resolved = resolve_slot(resolver, found)
+    assert perf_counter() - started < 2.0
+    assert len(resolved.targets) == 2_000
+
+
+def test_a_slot_of_many_distinct_people_resolves_quickly(resolver: Resolver) -> None:
+    """LUY-027's second security review: 15 000 distinct notes took seconds per text."""
+    names = [chr(0x0531 + i % 38) + "ա" * (1 + i // 38 % 9) + chr(0x0531 + i // 342 % 38) + "ի"
+             for i in range(6_000)]  # fmt: skip
+    items = ", ".join(
+        [*(f"Կորի փողոց {i}" for i in range(1, 1_001)), *(f"{n} ընտանիք" for n in names)]
+    )
+    found = one_slot(DISTRICT, items)
+    assert len(found.places) == 1_000
+    assert len(found.people) > 5_000
+    started = perf_counter()
+    resolve_slot(resolver, found)
+    people_mask(found.people)(found.text)
+    assert perf_counter() - started < 2.0
+
+
+def test_a_hostile_log_resolves_quickly(resolver: Resolver) -> None:
+    """LUY-027's security review: areas and streets of U+FDFA cost 9.6 ms a row (60 s a page)."""
+    rows = [
+        (
+            "19.12.2026 10:00",
+            f"ք.ԵՐԵՎԱՆ, {chr(0xFDFA) * 80}{i}, {chr(0xFDFA) * 90}{i} փող. {i}",
+            "1",
+        )
+        for i in range(1, 301)
+    ]
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    html = f'<table id="ctl00_ContentPlaceHolder1_vtarayin">{body}</table>'
+    found = parse_emergency(html, Language.HY)
+    assert len(found.rows) == 300
+    started = perf_counter()
+    for row in found.rows:
+        assert resolve_row(resolver, row).lines
+    assert perf_counter() - started < 1.0

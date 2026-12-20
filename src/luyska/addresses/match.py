@@ -40,7 +40,7 @@ from typing import Final, NamedTuple
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from luyska.addresses.normalize import StreetKey, StreetType, street_key
+from luyska.addresses.normalize import StreetKey, StreetType, name_words, street_key
 from luyska.languages import Language
 from luyska.models.address import NAME_LENGTH, AliasSource, Street, StreetAlias
 
@@ -76,6 +76,10 @@ _WAYS: Final = frozenset(
     {StreetType.STREET, StreetType.AVENUE, StreetType.HIGHWAY, StreetType.ALLEY}
 )
 _LANES: Final = frozenset({StreetType.LANE, StreetType.PASSAGE})
+# What a way of a street is: its lane, dead end, passage, row.
+_WAY_TYPES: Final = frozenset(
+    {StreetType.LANE, StreetType.DEAD_END, StreetType.PASSAGE, StreetType.ROW}
+)
 # What ENA names without a type word.
 _TYPELESS: Final = frozenset({StreetType.BLOCK, StreetType.STATION})
 
@@ -145,6 +149,25 @@ def _starts_with(words: Words, initials: Words) -> bool:
     )
 
 
+def _parent_name(name: str) -> tuple[str, bool]:
+    """The street a way's `name` is of, and whether its type is named: up to the type word
+    before the way's own («Մարշալ Բաղրամյան պողոտա» of «Մարշալ Բաղրամյան պողոտա 2-րդ
+    նրբանցք»), else the words before the numbers of a name that ends in a way's type word
+    («Բաղրամյան» of «Բաղրամյան 1-ին փակուղի»); "" otherwise."""
+    if len(name) > NAME_LENGTH:
+        return "", False
+    words = name_words(name)
+    typed = [i for i, (_, word_type) in enumerate(words) if word_type is not None]
+    if len(typed) > 1:
+        return " ".join(word for word, _ in words[: typed[-2] + 1]), True
+    if not typed or typed[-1] != len(words) - 1 or words[-1][1] not in _WAY_TYPES:
+        return "", False  # «Ռուբինյանց փողոց նրբ»: «նրբ» without its period is no type word
+    before = [word for word, _ in words[: typed[-1]]]
+    while before and any(map(str.isdigit, before[-1])):
+        before.pop()
+    return (" ".join(before), False) if len(before) < len(words) - 1 else ("", False)
+
+
 class StreetMatcher:
     """An index over one city's names; lookups cost the same however many streets it has."""
 
@@ -153,6 +176,11 @@ class StreetMatcher:
         self._by_last: defaultdict[str, list[_Entry]] = defaultdict(list)  # last word
         self._near: defaultdict[str, set[str]] = defaultdict(set)  # deletion → words
         self._vocabulary: set[str] = set()
+        self._names: defaultdict[int, list[str]] = defaultdict(list)  # own and other names
+        self._parents: dict[int, frozenset[int]] = {}  # `is_way_of`, read once per way
+        names = list(names)
+        for street_id, name, _ in names:
+            self._names[street_id].append(name)
         keys = [(street_id, source, street_key(name)) for street_id, name, source in names]
         own_types = {street_id: key.type for street_id, source, key in keys if source is None}
         for street_id, source, key in keys:
@@ -207,6 +235,48 @@ class StreetMatcher:
                     )
                     return tuple(match for match, _ in ranked)
         return ()
+
+    def fuller(self, name: str) -> tuple[Match, ...]:
+        """Streets whose name is `name` with first words before it, of its type and initials, as
+        `SHORTENED` matches by id, even where `match()` stops at a street of that very name: a
+        bare «ՎԱՐԴԱՆՅԱՆ փող.» is Վարդանյան, but may be Գևորգ Վարդանյան (the resolver asks the
+        announced district, LUY-027)."""
+        if len(name) > NAME_LENGTH:
+            return ()
+        key = street_key(name)
+        words, numbers = _split(key.key)
+        if not words:
+            return ()
+        found = {
+            e.street_id
+            for e in self._by_last.get(words[-1], ())
+            if len(e.words) > len(words)
+            and e.words[-len(words) :] == words
+            and e.numbers == numbers
+            and (key.type is None or e.type is None or e.type is key.type)
+            and _starts_with(e.words, key.initials)
+        }
+        return tuple(Match(i, CONFIDENCE[How.SHORTENED], How.SHORTENED) for i in sorted(found))
+
+    def is_way_of(self, way_id: int, street_id: int) -> bool:
+        """Whether the street `way_id` is a lane, dead end or the like of `street_id`: one of its
+        names, up to the type word before its own, surely means `street_id` («Հրաչյա Աճառյան
+        փողոց» of its 2nd dead end; «Բաղրամյան պողոտայի» of Ռաֆայել Լեմկինի փողոց, once the
+        avenue's 1st dead end). "<street> <way>" matched alone loses the street's type and first
+        names: «ԲԱՂՐԱՄՅԱՆ փող. 2 նրբ.» finds the 2nd lane of Մարշալ Բաղրամյան պողոտա, not of
+        Բաղրամյան փողոց (LUY-027)."""
+        if (parents := self._parents.get(way_id)) is None:
+            found: set[int] = set()
+            for name in self._names.get(way_id, ()):
+                text, typed = _parent_name(name)
+                matches = self.match(text) if text else ()
+                if typed:  # the street's type is named: it must be sure
+                    found.update(filter(None, (sure_match(matches),)))
+                else:  # «Բաղրամյան 1-ին փակուղի»: any street of that name
+                    found.update(m.street_id for m in matches)
+            found.discard(way_id)
+            parents = self._parents[way_id] = frozenset(found)
+        return street_id in parents
 
     def _respelled(self, words: Words) -> tuple[Words, ...]:
         """`words` with the one unknown word replaced by each known word one letter away; the

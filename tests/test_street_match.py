@@ -270,6 +270,42 @@ def test_a_known_word_is_not_respelled() -> None:
     assert streets.match("ԱՐԱ ՍԱՐԳԻՍՅԱՆ փող.") == ()
 
 
+def test_fuller_names_are_what_a_bare_surname_may_also_mean(directory: Directory) -> None:
+    """LUY-027: `match()` stops at Վարդանյան; the resolver asks the district about the others."""
+    assert directory.sure("ՎԱՐԴԱՆՅԱՆ փող.") == "vardanyan-street"
+
+    def fuller(name: str) -> list[str]:
+        return [directory.slugs[m.street_id] for m in directory.matcher.fuller(name)]
+
+    assert sorted(fuller("ՎԱՐԴԱՆՅԱՆ փող.")) == [
+        "gevorg-vardanyan-street",
+        "hrant-vardanyan-street",
+        "yerem-vardanyan-street",
+    ]
+    assert fuller("Գ. ՎԱՐԴԱՆՅԱՆ փող.") == ["gevorg-vardanyan-street"]  # the initials agree
+    assert fuller("ՎԱՐԴԱՆՅԱՆ նրբ.") == []  # the type agrees
+    assert fuller("ԳԵՎՈՐԳ ՎԱՐԴԱՆՅԱՆ փող.") == []  # nothing fuller
+    assert fuller("ՆՈՐՔԻ փող.") == []  # numbers never go missing: not Նորքի 2-րդ փողոց
+    assert fuller("") == fuller("Ա" * 201) == []
+
+
+def test_a_way_is_of_the_street_its_names_mean(directory: Directory) -> None:
+    """LUY-027: "<street> <way>" alone found a lane of another street of a similar name."""
+    ids = {slug: i for i, slug in enumerate(directory.slugs)}
+
+    def way_of(way: str, street: str) -> bool:
+        return directory.matcher.is_way_of(ids[way], ids[street])
+
+    assert way_of("hrachya-acharyan-street-2nd-dead-end", "hrachya-acharyan-street")
+    assert way_of("marshal-baghramyan-avenue-2nd-lane", "marshal-baghramyan-avenue")
+    assert not way_of("marshal-baghramyan-avenue-2nd-lane", "baghramyan-street")
+    assert way_of("raphael-lemkin-street", "marshal-baghramyan-avenue")  # «Բաղրամյան 1-ին փակուղի»
+    assert not way_of("raphael-lemkin-street", "kor-street")
+    # «Ռուբինյանց փողոց նրբ»: «նրբ» without its period names no type, so no parent is known.
+    assert not way_of("rubinyants-street-lane", "ulnetsi-rubinyants-highway")
+    assert not way_of("hrachya-acharyan-street", "hrachya-acharyan-street")
+
+
 def test_sure_match_needs_one_match_above_the_threshold() -> None:
     sure, unsure = Match(1, SURE, How.NAME), Match(2, SURE - 0.01, How.NAME)
     assert sure_match((sure,)) == 1

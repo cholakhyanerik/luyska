@@ -1152,3 +1152,77 @@ Format: `D-NNN · date · decision` — why; alternatives.
   reading the Russian page too (D-037: it transliterates and reorders the Armenian); dropping
   people's notes at once (the resolver's task decides what to store, D-052's rules stay in one
   place).
+- **D-055 · 2026-12-20 · Resolver (LUY-027): `luyska.addresses.resolve` turns a source-neutral
+  `Address` into `OutageTarget` columns and `Line`s (reason, text); ENA's adapters (`resolve_row`,
+  `resolve_slot`) live in `luyska.parsers.ena.resolve`. One `Resolver` per run reads each
+  settlement's districts, matcher and street districts once and keeps what it looked up; a name
+  longer than `NAME_LENGTH` or of characters no directory name holds is never normalised.
+  "Possibly your address" is `OutageTarget.partial`: candidates each get the houses' rows,
+  partial, and an `AMBIGUOUS_STREET` line. A district or an area narrows several matches to
+  those lying in it, keeps one elsewhere that is surer than all of them, and never drops the only
+  one; a sure match outside it is only possible when `fuller()` finds a street of a fuller name
+  inside. "<street> <way>" is sure only when the way is the street itself or one of the street
+  the name alone surely means (`is_way_of`: a name of the way up to the type word before its
+  own, or before its numbers when it ends in a lane's type word), or, when the name alone finds
+  nothing, when the way was found by its name or an alias (inside the district the name is);
+  else the way and the street are both candidates. A district's name (no type word, or a block's) is
+  the district only without a house. A settlement needs its name and kind; one named with a
+  region is unknown until «Regions». A village or a district may be hit whole, a village
+  partially when a house is named; a city never (a line), nor a district with a house. Villages
+  of the log and marz places of the plan are one `UNKNOWN_SETTLEMENT` line each. Slots naming
+  only companies and institutions make neither a target nor a line. Street targets name no
+  district. A target's house text keeps only words that may be part of a house (numbers with
+  their letters, small words, type words) and stops before any other (a name, an initial, a
+  quote): what it cuts makes the target possible and a line (`shown_houses`). A planned place's
+  line is the place as read (areas, street, way, shown houses), never its list item; every line
+  text goes through `people_mask()`: the slot's notes naming people, quoted names with an
+  initial, remarks in brackets and pieces between commas and «և» holding a marker of people,
+  with the name words and name-only pieces beside them. A place left after a note on people
+  without houses is partial (the note names one home); initialled names waiting before such a
+  note are people. `PlannedPlace.review` holds unreadable house text (it was in the slot's
+  `unread`).** Why: the model already says `partial`
+  is shown as "possibly your address", so a column would repeat it; the line beside the
+  candidates gives an admin the case to settle with an alias (LUY-102). Narrowing without
+  dropping: ENA's districts disagree with OSM's (Մինաս Ավետիսյան: Nor Nork in ENA, Kanaker-Zeytun
+  in OSM); of Ավետ, Հունան and Մինաս Ավետիսյան the 2020 «Նոր Նորքի 7-րդ զանգ.՝ Ավետիսյան փ.» is
+  Հունան's, the one in Nor Nork; the fuller-name rule is D-046's known risk of bare surnames.
+  «ՇԵՆԳԱՎԻԹ մ/կայ.» and «ՆՈՒԲԱՐԱՇԵՆԻ խճ.» share a district's key, and «Շենգավիթ փողոց» exists. ENA
+  writes a region only beside villages that share a name, and the directory holds no old
+  districts: resolving a unique name anyway would put a village of Lori on one of Aragatsotn. A
+  house cannot be stored without a street (D-033's CHECK); a partial alert for a whole city or
+  district would be a false alarm for thousands, while a village is small. The waiting lines let
+  «Regions» find every waiting outage; LUY-031 leaves their reason out of its share. A bank has no
+  address in the directory; its slot keeps its outage and raw text. District pages read
+  `street_district` (streets cross districts). Measured: of the 2026-12-20 log's 925 outages,
+  641 lie outside Yerevan; 279 of 284 in Yerevan reach a target (245 sure: «24շ. Հ.10» is cut
+  to «24շ.», possibly). Of the planned
+  fixtures' 1 210 places in Yerevan, 1 052 do (976 sure); the 154 unknown streets are directory
+  gaps (LUY-130), as are the log's (LUY-123). All fixtures resolve in about 1.3 s. Review: the
+  reviewer agent showed that "<street> <way>" alone made the avenue's 2nd lane sure for
+  «ԲԱՂՐԱՄՅԱՆ փող. 2 նրբ.» (Բաղրամյան փողոց got nothing), that a name without a type word lost
+  its exact street to a fuller one in the district («ՎԱՐԴԱՆՅԱՆ» under Arabkir; 36 such pairs),
+  that «ք.ԵՐԵՎԱՆ» alone alerted the whole city, and that an area naming the settlement itself
+  cleared the district; the lane check by parent name keeps Ռաֆայել Լեմկինի փողոց (once
+  «Բաղրամյան 1-ին փակուղի») sure. The security-auditor agent showed that masking the parser's
+  notes alone let names into lines four ways (after «բացառությամբ», in an item too long to read,
+  through a «եւ» the parser rewrote, before «ընտանիք»), so the parser takes people out first,
+  slices its text, walks back over a person's name, and lines hold no list item; that areas of
+  U+FDFA cost 51 ms a place (4 min a page), hence the character gate and the cache; that a street
+  before a quoted company («Կորի փողոց 12 «…» ՓԲԸ») was a note, no place and no line (fixed in the
+  parser); that a line of an outage scoped to the page could hide another's (`line_values` now
+  refuses it). A second pass of both: the reviewer agent found the name walk making a street sure
+  whole for one family's home, a lane of another surname accepted through an untyped parent
+  («Ռուբինյանց փողոց նրբ», no period), and ways with no street alone (a block's 5th street) or
+  equal to the street turned possible; the security-auditor agent found names in
+  `house_text`, the column shown to everyone (D-048 keeps what follows a number: «12
+  Ա.Օրինակյանի», «12 «Ա. ՕՐԻՆԱԿՅԱՆ» ԱՁ»), glued initials, names listed before a plural
+  marker, brackets and «և» pairs in unread items, and a mask cost of texts times notes (notes
+  are now looked up by first word). The house text is safe by construction (an allow-list); the
+  lines are a safety net over admin-only text (D-035, deleted after review, LUY-102), not a
+  guarantee: finding every name is guesswork (D-052). Known risk, for «Regions»: an area without a settlement word that names a village
+  of the directory moves the address there; it will need the marz or the kind. Alternatives: a
+  `possibly` column (a migration for what `partial` says); keeping only matches inside the
+  district (drops Մինաս Ավետիսյան); choosing the best-ranked candidate (D-046 forbids a silent
+  choice); no line for waiting places (nothing would find them when villages come); a district
+  target with the house in `house_text` (CHECK refuses it); one line per slot (loses which place
+  failed); the list item as line text with names masked (the parser cannot find every name).

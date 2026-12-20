@@ -43,9 +43,11 @@ Notes are what names no address: subscribers and what lies nearby («հարակ�
 բնակիչ-բաժանորդներ», «կից նրբանցքների առանձնատներ»), companies («“…” ՍՊԸ»), institutions
 («թիվ 112 դպրոց»). People are never streets and go to `people`, apart, so that storage can drop
 or mask them: sole traders («…» ԱՁ), owners («սեփականատերեր» before «Ա. …»), citizens («քաղ.
-“Ա. …”») and named subscribers («“Ա. …” բաժանորդը»). An item is split at «և» before a name, a
-quote, a numbered institution or an institution first («Կորի փողոց 12 և «…» ՍՊԸ»), and a note ends
-at the subscribers' word («… բաժանորդներ Պռոշյան փ. 20/23» keeps the street).
+“Ա. …”») and named subscribers («“Ա. …” բաժանորդը»); storage passes every text it keeps
+through `people_mask()`, a safety net for names the parser misses. An item is split at «և»
+before a name, a quote, a numbered institution or an institution first («Կորի փողոց 12 և «…»
+ՍՊԸ»), and a note ends at the subscribers' word («… բաժանորդներ Պռոշյան փ. 20/23» keeps the
+street).
 
 The page is hostile input. Only the span is read, at most `ANNOUNCEMENT_LENGTH` characters of
 markup, by a streaming `HTMLParser` that follows HTML for comments, scripts and attributes and
@@ -57,7 +59,7 @@ stops where the span closes; its text may hold `TEXT_LENGTH`. A list item longer
 
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from enum import StrEnum
@@ -78,6 +80,7 @@ __all__ = [
     "ANNOUNCEMENT_LENGTH",
     "MAX_ITEM_STREETS",
     "MAX_PLACES",
+    "PEOPLE",
     "SPAN_ID",
     "TEXT_LENGTH",
     "PlannedAnnouncement",
@@ -88,6 +91,7 @@ __all__ = [
     "RegionKind",
     "Span",
     "parse_planned",
+    "people_mask",
 ]
 
 SPAN_ID: Final = "ctl00_ContentPlaceHolder1_attenbody"
@@ -245,6 +249,20 @@ _LANES: Final = frozenset(
     {StreetType.LANE, StreetType.DEAD_END, StreetType.PASSAGE, StreetType.ROW}
 )  # ways of a street
 _MAX_WAITING: Final = 100  # names without a type word waiting for a plural one
+PEOPLE: Final = "[…]"  # what storage keeps of a note naming people
+_PEOPLE_PIECES: Final = re.compile(r"(,|;|\s(?:և|եւ)\s)")  # where `people_mask` cuts a text
+_MASK_WORDS: Final = re.compile(r"[\s,;]+")
+_MAX_MASKED_NOTES: Final = 1_000  # notes naming people `people_mask` looks for; a page has a few
+# A quoted text, bounded (linear: one scan of at most 120 characters per quote mark), and a
+# person's initial and name inside one.
+_QUOTE_SPAN: Final = re.compile('[«“"][^«»“”"]{1,120}[»”"]')
+_BRACKET_SPAN: Final = re.compile(r"\([^()]{0,200}\)")  # a remark, bounded: linear
+_INITIAL_NAME: Final = re.compile(r"(?<!\w)[\u0531-\u0556]\.\s?[\u0531-\u0556]")
+# A word of a person's name: «Արամ», «Ա.», glued initials «Ա.Օրինակյանի», «Ա.Բ.».
+_INITIALED: Final = re.compile(
+    r"(?:[\u0531-\u0556]\.\s?)+[\u0531-\u0556][\u0561-\u0587]+"
+)  # «Ա. Օրինակյանի»
+_NAME_WORD: Final = re.compile(r"(?:[\u0531-\u0556]\.)*[\u0531-\u0556][\u0561-\u0587]*\.?")
 _LOWER_START: Final = re.compile(r"[\u0561-\u0587a-z]")
 _PLURAL_GENITIVE: Final = ("ների", "երի")
 _SEGMENT_TOKEN: Final = re.compile(r"(\d)|(?<=[\w)] )[\u0531-\u0556][\u0561-\u0587]")
@@ -282,6 +300,9 @@ class PlannedPlace(NamedTuple):
     houses: Houses
     partial: bool
     text: str  # the list item as written
+    # Houses with a number `parse_houses` could not read («53 շենքի 2-րդ փակ. 6-8»): the street
+    # is `partial` instead, and this text is kept for review (`UNREADABLE_HOUSES`, LUY-027).
+    review: str = ""
 
 
 class PlannedSlot(NamedTuple):
@@ -292,7 +313,7 @@ class PlannedSlot(NamedTuple):
     places: tuple[PlannedPlace, ...]
     notes: tuple[str, ...]  # what names no address: subscribers, companies, institutions
     people: tuple[str, ...]  # notes that name people: personal data, never streets
-    unread: tuple[str, ...]  # list items that could not be read
+    unread: tuple[str, ...]  # list items that could not be read (a place's houses: `review`)
     text: str  # the slot's lines as written
 
 
@@ -858,14 +879,17 @@ def _and_parts(text: str) -> list[str]:
     """`text` split at «և» (`_AND_PART`), but for one name of two people or places: «Գրիգոր և
     Սարգիս Գուրզադյանների փողոց», «Հին և Նոր Նորքերի անցում» (one word before «և», a plural
     genitive before a singular type word after it)."""
-    parts = _AND_PART.split(text)
-    joined: list[str] = []
-    for part in parts:
-        if joined and _one_word(joined[-1]) and _shared_name(part):
-            joined[-1] = f"{joined[-1]} և {part.lstrip()}"
+    spans: list[tuple[int, int]] = []  # of `text` itself: a joined name keeps its own «եւ»
+    start = 0
+    for found in (*_AND_PART.finditer(text), None):
+        end = len(text) if found is None else found.start()
+        if spans and _one_word(text[slice(*spans[-1])]) and _shared_name(text[start:end]):
+            spans[-1] = (spans[-1][0], end)
         else:
-            joined.append(part)
-    return joined
+            spans.append((start, end))
+        if found is not None:
+            start = found.end()
+    return [text[s:e] for s, e in spans]
 
 
 def _one_word(text: str) -> bool:
@@ -881,6 +905,94 @@ def _shared_name(text: str) -> bool:
     return bool(before) and before[-1].endswith(_PLURAL_GENITIVE)
 
 
+def people_mask(people: Iterable[str]) -> Callable[[str], str]:
+    """What storage puts each text of a slot through (D-052, D-055): the slot's notes naming
+    people (`PlannedSlot.people`, the longest first) become `PEOPLE`, and so does every piece
+    between commas and «և» that holds a marker of people (a sole trader, an owner, a family …)
+    or `PEOPLE`, with the pieces of names or quotes only beside it («Ա. Օրինակյանի, Բ.
+    Օրինակյանի ընտանիքներ»), and every quoted name with an initial («“Ա. Օրինակյան” խանութ»):
+    the parser cannot find every name in text it could not read. A safety net, not a guarantee
+    (D-052: finding every name is guesswork); linear in the text. Prepared once per slot; each
+    distinct text is masked once. Notes are looked up by their first word, at most
+    `_MAX_MASKED_NOTES` of them (more is no announcement: the pieces still catch markers)."""
+    notes: dict[str, list[str]] = {}
+    for note in sorted({n.strip() for n in people if n.strip()}, key=len, reverse=True)[
+        :_MAX_MASKED_NOTES
+    ]:
+        notes.setdefault(_MASK_WORDS.split(note, maxsplit=1)[0] or note, []).append(note)
+    done: dict[str, str] = {}
+
+    def mask(text: str) -> str:
+        if (masked := done.get(text)) is not None:
+            return masked
+        masked = text
+        words = set(_MASK_WORDS.split(text))
+        for note in sorted(
+            {n for word in words for n in notes.get(word, ())}, key=len, reverse=True
+        ):
+            masked = masked.replace(note, PEOPLE)
+        masked = _QUOTE_SPAN.sub(
+            lambda found: PEOPLE if _INITIAL_NAME.search(found[0]) else found[0], masked
+        )
+        masked = _BRACKET_SPAN.sub(
+            lambda found: PEOPLE if _PEOPLE.search(found[0]) else found[0], masked
+        )
+        pieces = _PEOPLE_PIECES.split(masked)  # pieces at even places, separators between
+        hit = [i % 2 == 0 and _PEOPLE.search(p) is not None for i, p in enumerate(pieces)]
+        for i in range(0, len(pieces), 2):
+            if not hit[i] and PEOPLE in pieces[i]:
+                pieces[i] = _swallow_names(pieces[i])  # «Ա.Օրինակյանի […]»
+        for i in [i for i in range(0, len(pieces), 2) if hit[i] or PEOPLE in pieces[i]]:
+            j = i - 2  # names before a note on people are theirs («Ա.-ի և Բ.-ի ընտանիքներ»)
+            while j >= 0 and not hit[j]:
+                if not _names_only(pieces[j]):
+                    pieces[j] = _swallow_names(f"{pieces[j]} {PEOPLE}").removesuffix(f" {PEOPLE}")
+                    break
+                hit[j] = True
+                j -= 2
+            j = i + 2
+            while j < len(pieces) and not hit[j] and _names_only(pieces[j]):
+                hit[j] = True
+                j += 2
+        masked = done[text] = "".join(
+            _masked(piece) if is_hit else piece for piece, is_hit in zip(pieces, hit, strict=True)
+        )
+        return masked
+
+    return mask
+
+
+def _name_word(word: str) -> bool:
+    word = word.strip("«»“”\"'(),")
+    return bool(word) and (_NAME_WORD.fullmatch(word) is not None or word == PEOPLE)
+
+
+def _names_only(piece: str) -> bool:
+    """Whether a piece holds only words of people's names and quotes («Բ. Օրինակյան)»)."""
+    words = piece.split()
+    return bool(words) and all(map(_name_word, words))
+
+
+def _swallow_names(piece: str) -> str:
+    """`piece` without the words of a name right before each `PEOPLE` in it."""
+    kept: list[str] = []
+    for word in piece.split(" "):
+        if PEOPLE in word:
+            while kept and kept[-1] and _name_word(kept[-1]) and PEOPLE not in kept[-1]:
+                kept.pop()
+        kept.append(word)
+    return " ".join(kept)
+
+
+def _masked(piece: str) -> str:
+    """`PEOPLE` in the place of `piece`, the spaces around it kept."""
+    stripped = piece.strip()
+    if not stripped:
+        return piece
+    start = piece.index(stripped)
+    return f"{piece[:start]}{PEOPLE}{piece[start + len(stripped) :]}"
+
+
 def _strip_and(text: str) -> str:
     """`text` without the «և», «ինչպես նաև» or comma it ends with."""
     text = text.rstrip()
@@ -893,14 +1005,22 @@ def _strip_and(text: str) -> str:
 
 
 def _people_start(text: str, marker: re.Match[str]) -> int:
-    """Where a note on people opens: at its marker, or at the quoted names right before it
-    («“Ա. …” բաժանորդը», «“Ա. …”, “Բ. …” ԱՁ»)."""
+    """Where a note on people opens: at its marker, at the quoted names right before it
+    («“Ա. …” բաժանորդը», «“Ա. …”, “Բ. …” ԱՁ»), or at the name right before it («Ա.
+    Օրինակյանի ընտանիք», «Արամ Օրինակյանի ընտանիք»: capitalised words and initials)."""
     start = marker.start()
     position = start
     while position > 0 and (text[position - 1] in " ,և" or _PRIVATE.match(text[position - 1])):
         position -= 1
-    quoted = _QUOTE_STAND_IN.search(text, position, start) is not None
-    return position if quoted else start
+    if _QUOTE_STAND_IN.search(text, position, start) is not None:
+        return position
+    head = text[:start].rstrip(" ")
+    cut = len(head)
+    for word in reversed(head.split(" ")):  # one pass: a regex anchored at the end is quadratic
+        if _NAME_WORD.fullmatch(word) is None:
+            break
+        cut -= len(word) + 1
+    return cut + 1 if cut + 1 < len(head) else start
 
 
 @dataclass(slots=True)
@@ -934,6 +1054,7 @@ class _List:
     houses: dict[str, tuple[Houses, bool, str]] = field(default_factory=dict)
     excepting: bool = False  # inside «բացառությամբ …»: the exceptions are notes
     naming: bool = False  # after people and a quoted name: more quoted names are people too
+    cut_people: bool = False  # a note on people was cut from the piece being read
     written: str = ""  # the item being read, as written
 
     def set_area(self, area: tuple[str, ...]) -> None:
@@ -964,11 +1085,9 @@ class _List:
         if len(self.places) >= self.budget:
             raise ParseError("the planned announcement names too many places")
         read, kind_only, review = self.read_houses(self.aside.houses(houses))
-        if review:
-            self.unread.append(review)
         remark = any(self.aside.bracket(found[0]) for found in _PRIVATE.finditer(houses))
         partial = partial or kind_only or (remark and not read.ranges)  # «(13-15 բն.)»: flats
-        self.places.append(PlannedPlace(area, self.aside.name(street), read, partial, text))
+        self.places.append(PlannedPlace(area, self.aside.name(street), read, partial, text, review))
 
     def flush(self) -> None:
         """Names that no plural type word followed: places without a type or houses, which
@@ -1017,26 +1136,43 @@ class _List:
 
     def part(self, text: str) -> tuple[bool, bool]:
         """A piece of an item between «և»s: people and subscribers out, then the place; whether
-        it is partial, and whether a note on what lies nearby names houses. What follows a note
-        on subscribers is read on («… բաժանորդներ Պռոշյան փ. 20/23»), in a loop."""
+        it is partial, and whether a note on what lies nearby names houses. A place left after a
+        note on people without houses is partial: the note names one home («Գյուրջյան փողոց
+        Արամ Օրինակյանի ընտանիք» is not the whole street)."""
+        first = len(self.places)
+        self.cut_people = False
+        found = self._part(text)
+        if self.cut_people:
+            for i in range(first, len(self.places)):
+                if not self.places[i].houses.ranges:
+                    self.places[i] = self.places[i]._replace(partial=True)
+        return found
+
+    def _part(self, text: str) -> tuple[bool, bool]:
+        """`part()`: what follows a note on subscribers is read on («… բաժանորդներ Պռոշյան փ.
+        20/23»), in a loop."""
         partial = nearby = False
         while True:
-            if self.excepting:
-                self.note(text)
-                self.excepting = ")" not in text and not any(t.plural for t in _types(text))
-                return partial, nearby
             if self.naming and _PRIVATE.sub("", text).strip(" ,և") == "":  # «…», «Բ. …»
                 self.note(text, people=True)
                 return partial, nearby
             self.naming = False
-            if (marker := _PEOPLE.search(text)) is not None:
+            whole = text
+            if (marker := _PEOPLE.search(text)) is not None:  # also among exceptions
                 start = _people_start(text, marker)
                 before = text[:start]
                 if not any(c.isdigit() for c in before) and next(_types(before), None) is None:
                     start = 0  # «Օրինակյանների ընտանիք»: the name before the marker is theirs
                 self.note(text[start:], people=True)
                 self.naming = _QUOTE_STAND_IN.search(text[-2:]) is not None
+                self.cut_people = True
+                while self.bare and _INITIALED.fullmatch(self.bare[-1].name):
+                    self.note(self.bare.pop().name, people=True)  # «Ա. …ի, Բ. …ի ընտանիքներ»
                 text = _strip_and(text[:start])
+            if self.excepting:
+                self.note(text)
+                self.excepting = ")" not in whole and not any(t.plural for t in _types(whole))
+                return partial, nearby
             subscribers = _SUBSCRIBERS.search(text)
             if subscribers is None:
                 return (self.main(text) if text.strip(" ,;:։") else partial), nearby
@@ -1098,6 +1234,12 @@ class _List:
             return partial
         if _PRIVATE.search(item) and not self.quoted_place(item):
             self.flush()
+            if (quote := _QUOTE_STAND_IN.search(item)) is not None:
+                head = item[: quote.start()].strip(" ,")
+                if _ENDS_IN_NUMBER.search(head) and _first_type(head, settlement=False):
+                    self.settle(head, partial)  # «Կորի փողոց 12 «…» ՓԲԸ»: a comma left out
+                    self.note(item[quote.start() :])
+                    return partial
             self.note(item)
             return partial
         if _LOWER_START.match(item) and not has_type and _first_type(item, settlement=True) is None:

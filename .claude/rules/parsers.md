@@ -199,11 +199,15 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - `parse_planned(html, Language.HY, now=fetch time)` → `PlannedAnnouncement`: `PlannedDay`s (day,
   `preliminary`, lead) of `PlannedSlot`s (`Region` city / district / marz, `Span`s in UTC, places,
   `notes`, `people`, `unread` items, the lines as written) of `PlannedPlace`s (`area` chain,
-  `street`, `houses` = `parse_houses()`, `partial`, the item as written); lines that fit nowhere
-  in `unread` (→ `UnparsedLine`, `MALFORMED`): an undated lead, a clock that is no slot, a slot
-  without a list. Armenian only; `ParseError` without one whole span or over a limit.
-- `people` holds notes naming persons (D-052's markers): personal data. Storage drops or masks
-  it, nothing logs it; `notes`, texts and leads may still carry names ENA printed.
+  `street`, `houses` = `parse_houses()`, `partial`, the item as written, `review`); lines that
+  fit nowhere in `unread` (→ `UnparsedLine`, `MALFORMED`): an undated lead, a clock that is no
+  slot, a slot without a list. Armenian only; `ParseError` without one whole span or over a limit.
+- `people` holds notes naming persons (D-052's markers; a name right before «ընտանիք», glued
+  initials included, and initialled names waiting before the note are theirs): personal data.
+  A place left by such a note without houses is partial (one home). Storage drops `people` and
+  passes every text it keeps through `people_mask(slot.people)` (a safety net, not a guarantee),
+  nothing logs it; `notes`, texts and leads may still carry names ENA printed. A street with its house before a quoted company is a place («Կորի փողոց 12 «…»
+  ՓԲԸ»: ENA left the comma out).
 - Year: the one nearest to `now`; a written year («2019թ.») wins. Times: «:», «։», «.» for the
   colon, «-ից», «ժամը»; an end at or before the start, `24:00` too, lies on the next day; «Ժամը
   … -ն …» lines are slots. Footers (call centre, safety, «տեղեկացնում է նաև») end the reading
@@ -231,9 +235,52 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   or the street is numbered, else the area's; a block before a named street is its area.
 - `partial`: «մասնակի» and parts of a street; a kind of house without numbers («սեփական
   տներ»), a dropped bracketed remark, text `parse_houses` cannot read (the whole street,
-  partially, unlike D-048's log; with a number the text also goes to `unread`), a bare name, «բացառությամբ» (the area
-  partly, the exceptions a note); what an item's end says holds for all of it. New real forms
-  join the lists in `tests/test_ena_planned.py` (`FOUND_IN_REVIEW` for review findings).
+  partially, unlike D-048's log; with a number the text also goes to the place's `review`), a
+  bare name, «բացառությամբ» (the area partly, the exceptions a note, people among them still
+  people); what an item's end says holds for all of it. New real forms join the lists in
+  `tests/test_ena_planned.py` (`FOUND_IN_REVIEW` for review findings).
+
+## Resolver (D-055, `luyska/addresses/resolve.py`, `luyska/parsers/ena/resolve.py`)
+- One `Resolver(session)` per run: settlements read at once, a settlement's districts, matcher
+  and street districts on first use, then kept; lookups cached per run (an area recurs for
+  every item). `resolve(Address)` → `Resolved` (target columns without `outage_id`, `Line`s);
+  `merge()` dedupes; `target_values()` / `line_values()` give insert rows (a line of an outage
+  needs its hash). ENA: `resolve_row(resolver, row)` (one row per `by_outage()` group),
+  `resolve_slot(resolver, slot)` (shared by its spans).
+- Hostile text: a name over `NAME_LENGTH` or of characters no directory name holds
+  (`_NAME_TEXT`) is never normalised. New lookups go through the gate and the cache; timing
+  tests: `test_names_no_directory_holds_are_never_normalised`, `test_a_hostile_log_resolves_quickly`.
+- "Possibly your address" is `OutageTarget.partial`: candidates (several matches, or one below
+  `SURE`) each get the houses' rows, partial, plus an `AMBIGUOUS_STREET` line. A street target
+  has no `district_id` (streets cross districts: `street_district`).
+- Order: settlement (name + kind; a `region` or two of a name: `UNKNOWN_SETTLEMENT` until
+  «Regions»); areas outermost first (district, another settlement, a block's districts; a missing
+  settlement is a line; the settlement itself or anything else ignored; a number-only part takes
+  the outer name); "<street> <way>" before the street, sure only when it is that street or
+  `is_way_of()` the street the name alone surely means, or found by name or alias when the name
+  alone finds nothing (in the district it names); a district's name with no type or a block's
+  and no house is the
+  district; then the matcher. A district or area narrows several matches, keeps a surer one
+  elsewhere, never drops the only one; a sure match outside it is "possibly" when `fuller()`
+  finds a street inside.
+- No street: a village or a district whole (a village partially with a house); never a city
+  (D-033), nor a district with a house: `UNKNOWN_STREET`. `Houses.unread` and
+  `PlannedPlace.review` make one `UNREADABLE_HOUSES` line; the houses read beside it keep their
+  targets. Unknown street: a line, no target.
+- `house_text` is shown to everyone: `shown_houses()` keeps a house's words up to the first one
+  that may name someone (a capital word, an initial, a quote, another script; type words and
+  house letters stay); a cut makes the target partial with an `UNREADABLE_HOUSES` line.
+- Lines: the emergency row's address cell; a planned place as read (areas, street, way, shown
+  houses), never its list item (notes may name people); slot `unread` items as `MALFORMED`.
+  Every text goes through `people_mask()` (planned parser: the slot's people notes by first word,
+  quoted names with an initial, bracketed remarks and comma/«և» pieces with a marker, with the
+  name words beside them → `PEOPLE`); LUY-028 masks stored raw texts the same way. At most
+  `LINE_LENGTH`, never blank, no NUL; the hash covers outage hash (else page), reason, text.
+  New name forms join `test_people_are_never_stored` and the `people_mask` table.
+- Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
+  leaves the reason out of its share). Slots naming only companies or institutions: no target,
+  no line (notes). Measured on the fixtures: Yerevan emergency outages 279 of 284 with a target,
+  planned places 1 052 of 1 210; the rest are directory gaps (LUY-123, LUY-130).
 
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original

@@ -1,0 +1,559 @@
+"""The resolver (LUY-027): an address as a source names it → the `OutageTarget`s it hits, and the
+`UnparsedLine`s of what could not be resolved.
+
+`Resolver(session)` reads the directory's settlements once; a settlement's districts, its street
+matcher (`load_matcher`) and where its streets lie are read the first time an address names it,
+then kept: build one resolver per run. `resolve(address)` gives a `Resolved`: target columns
+(without `outage_id`) and lines (a reason, the address as written); `merge()` joins several
+without repeats; `target_values()` and `line_values()` give the rows to insert for one outage.
+
+Steps for one `Address`:
+
+1. The settlement: the directory's one of that Armenian name (and kind, when the source gives
+   it). One the directory lacks or holds twice is `UNKNOWN_SETTLEMENT`, and so is one named with
+   a `region`: ENA writes the old district only beside villages that share a name, and the
+   directory cannot tell those apart yet («Regions», after 1.0). Nothing else is read.
+2. The areas, outermost first: a district of the settlement is the district the address lies in
+   (an area's wins over the source's `district`); another settlement of the directory is where
+   the rest lies; a block or a street gives the districts it lies in; a settlement the directory
+   lacks («Առինջ գյուղ») is `UNKNOWN_SETTLEMENT`; the settlement itself, or anything else, is
+   ignored («ՋՐՎԵԺ»). A part that is only a number takes the name of the one around it («Նոր
+   Նորք», then «7-րդ զանգ.»). An address without a street is its innermost area.
+3. The street. With a `way` (D-048), "<street> <way>" first: the street's lane or dead end is
+   the target street (`Houses.target_columns(way_found=True)`). It is sure when it is the street
+   itself or a way of the street the name alone surely means (`StreetMatcher.is_way_of`:
+   «ԲԱՂՐԱՄՅԱՆ փող. 2 նրբ.» finds a lane of the avenue, not of Բաղրամյան փողոց), or when the name
+   alone finds nothing and the way was found by its name or an alias, inside the district the
+   name is («ԴԱՎԹԱՇԵՆ թաղ. 5 փող.»); else both are candidates, the street with the way in its
+   house text. The street alone when the way finds nothing («2 հատված» is no street). A name with
+   a settlement word («Դավթաշեն գյուղ») is that settlement, or its district. A district's name
+   with no type word or a block's («ԴԱՎԹԱՇԵՆ թաղ.») and no house is the whole district, but not
+   a station's or a road's of that name («ՇԵՆԳԱՎԻԹ մ/կայ.», «ՆՈՒԲԱՐԱՇԵՆԻ խճ.»); with a house it
+   is a street of that name when there is one («ՇԵՆԳԱՎԻԹ 5»: Շենգավիթ փողոց). Districts are
+   compared by `street_key()`: «Նորք Մարաշ» is «Նորք-Մարաշ» (D-043). Then
+   `StreetMatcher.match()`; nothing found is `UNKNOWN_STREET`.
+4. The district chooses (D-046): of several matches, those lying in the address's district are
+   kept when any is, and one of them alone may be sure; a match elsewhere that is surer than all
+   of them stays («ՎԱՐԴԱՆՅԱՆ» without a type word is Վարդանյան by name, Գևորգ Վարդանյան only
+   shortened). One match is never dropped (ENA files Մինաս Ավետիսյան under Nor Nork, OSM has it
+   in Kanaker-Zeytun), but a sure one that lies elsewhere is only possibly meant when a street
+   of a fuller name lies in the district (a bare «ՎԱՐԴԱՆՅԱՆ փող.» is Վարդանյան, unless the
+   district has Գևորգ Վարդանյան): both are candidates.
+5. Targets: a sure street gets its houses' rows; every candidate gets them `partial`, which is
+   "possibly your address" (no other column says so), and the address an `AMBIGUOUS_STREET` line
+   for review. A street target names no district: streets cross districts, `street_district`
+   says where each lies. The address's `partial` carries over to every target. A house text is
+   shown to everyone, so `shown_houses()` keeps its words up to the first that may name someone
+   (a capital word, an initial, a quote: D-048 keeps what follows a number, «12 «…» ԱՁ»); a cut
+   makes the target partial, with an `UNREADABLE_HOUSES` line.
+6. No street (D-033: a resolver that lost the street must not alert a whole city): a village,
+   or a district without a house, is hit as a whole; a village with a house named (the log's
+   village Ջրվեժ and house 7 alone) partially, as a house needs a street; a city, or a district
+   with a house (thousands of homes for one house), is an `UNKNOWN_STREET` line, no target.
+7. House text `parse_houses()` could not read, and the source's `review` texts, make one
+   `UNREADABLE_HOUSES` line; the houses read beside it still make their targets (D-048).
+
+A line holds the address as the source gives it (at most `LINE_LENGTH` characters, never
+blank, no NUL) and its reason: one per reason and address. Names longer than `NAME_LENGTH`, or
+of characters no directory name holds, match nothing and are never normalised (NFKC is quadratic
+on runs of some compatibility characters, D-040); a run keeps what it looked up once (an area
+recurs for every item of a list).
+"""
+
+import hashlib
+import re
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any, Final, NamedTuple
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from luyska.addresses.houses import HouseRange, Houses
+from luyska.addresses.match import How, Match, StreetMatcher, load_matcher, sure_match
+from luyska.addresses.normalize import (
+    StreetKey,
+    StreetType,
+    normalize_name,
+    street_key,
+    type_word,
+)
+from luyska.languages import Language
+from luyska.models.address import (
+    NAME_LENGTH,
+    City,
+    District,
+    SettlementKind,
+    Street,
+    street_district,
+)
+from luyska.models.outage import LINE_LENGTH, UnparsedReason
+
+__all__ = [
+    "Address",
+    "Line",
+    "Resolved",
+    "Resolver",
+    "line_values",
+    "merge",
+    "shown_houses",
+    "target_values",
+]
+
+# A settlement word ending a name, in its forms: «Դավթաշեն գյուղ», «Արտաշատ քաղաքի».
+_SETTLEMENT_WORD: Final = re.compile(
+    r"(?:^|\s)(?:գյուղ|քաղաք|համայնք|բնակավայր|տարածաշրջան)(?:ն?եր)?(?:ը|ն|ի|ում)?\.?$"
+)
+_DISTRICT_TYPES: Final = frozenset({None, StreetType.BLOCK})
+# What may stand in a target's house text, shown to everyone (LUY-027's security review): no
+# word that opens with a capital and goes on (a name, an initial «Ա.», a capital abbreviation),
+# no quote, no letter of another script; type words («ՓԱԿ», «փակ.») and house letters («30Ա») stay.
+_NAME_START: Final = re.compile("[A-Z\u0410-\u042f\u0401\u0531-\u0556](?:[^\\W\\d_]|\\.)|[«»“”\"']")
+_THREE_SCRIPTS: Final = re.compile("[A-Za-z\u0400-\u04ff\u0531-\u0556\u0561-\u0587]")
+_LINE_SOURCE: Final = "resolved"  # opens every line hash: no parser's own line can share one
+_NOWHERE: Final[frozenset[int]] = frozenset()
+# What a directory name (the three scripts, digits, a few marks: D-041) and ENA's spellings of one
+# are made of: printable ASCII, Armenian and Cyrillic, quotes, dashes, the one-dot leader.
+_NAME_TEXT: Final = re.compile(
+    "[\x20-\x7e\\s\u00ab\u00bb\u0400-\u04ff\u0531-\u058a\u2010-\u2026\u2116]*"
+)
+
+
+class Address(NamedTuple):
+    """One address as a source names it (see the module docstring)."""
+
+    settlement: str  # «ԵՐԵՎԱՆ», «Երևան»
+    text: str  # the address as written: an unresolved line's text
+    kind: SettlementKind | None = None  # when the source says it (ENA's log: city or village)
+    region: str = ""  # what tells settlements of one name apart (ENA: the old district)
+    areas: tuple[str, ...] = ()  # parts of the settlement before the street, outermost first
+    district: str = ""  # the district the source files the address under
+    street: str = ""  # "" when none is named: the innermost area, else the whole settlement
+    houses: Houses = Houses()
+    partial: bool = False  # the source says only part of it is hit
+    review: tuple[str, ...] = ()  # house texts the source could not read, kept for review
+
+
+class Line(NamedTuple):
+    """What becomes an `UnparsedLine`: why, and the address as written."""
+
+    reason: UnparsedReason
+    text: str
+
+
+class Resolved(NamedTuple):
+    targets: tuple[dict[str, Any], ...] = ()  # `OutageTarget` columns but `outage_id`
+    lines: tuple[Line, ...] = ()
+
+
+_TARGET_KEYS: Final = (
+    "city_id", "district_id", "street_id", "house_from", "house_to", "house_text", "partial"
+)  # fmt: skip
+
+
+def merge(*parts: Resolved) -> Resolved:
+    """`parts` as one, each target and line once, in their order."""
+    targets: dict[tuple[Any, ...], dict[str, Any]] = {}
+    lines: dict[Line, None] = {}
+    for part in parts:
+        for target in part.targets:
+            targets.setdefault(tuple(target[key] for key in _TARGET_KEYS), target)
+        lines.update(dict.fromkeys(part.lines))
+    return Resolved(tuple(targets.values()), tuple(lines))
+
+
+def target_values(outage_id: int, resolved: Resolved) -> list[dict[str, Any]]:
+    """The `OutageTarget` rows of one outage."""
+    return [{"outage_id": outage_id, **target} for target in resolved.targets]
+
+
+def line_values(
+    lines: Iterable[Line],
+    *,
+    source_url: str,
+    language: Language,
+    outage_id: int | None = None,
+    outage_hash: str | None = None,
+) -> list[dict[str, Any]]:
+    """The `UnparsedLine` rows of `lines`, one per distinct line. The hash covers the outage's
+    `content_hash` (else the page), the reason and the text: the next run finds what it stored.
+    A line of an outage needs its hash: scoped to the page, the same text of two outages would
+    be one line, and deleting the first outage would take the second's line with it."""
+    if outage_id is not None and outage_hash is None:
+        raise ValueError("a line of an outage needs the outage's content hash")
+    rows: dict[str, dict[str, Any]] = {}
+    for reason, text in lines:
+        # A bulk insert skips the validators: no NUL, never blank (one bad row fails the batch).
+        text = text.replace("\x00", "")[:LINE_LENGTH]
+        text = text if text.strip() else "?"
+        scope = outage_hash or source_url
+        digest = hashlib.sha256(f"{_LINE_SOURCE}\n{scope}\n{reason}\n{text}".encode()).hexdigest()
+        rows.setdefault(
+            digest,
+            {
+                "outage_id": outage_id,
+                "reason": reason,
+                "source_url": source_url,
+                "raw_text": text,
+                "language": language,
+                "content_hash": digest,
+            },
+        )
+    return list(rows.values())
+
+
+@dataclass(frozen=True, slots=True)
+class _Settlement:
+    """What the resolver keeps of one settlement of the directory."""
+
+    id: int
+    kind: SettlementKind
+    matcher: StreetMatcher
+    districts: dict[str, int]  # `street_key()` of a district's Armenian name → its id
+    lies_in: dict[int, frozenset[int]]  # street → its districts
+
+    def districts_of(self, matches: Iterable[Match]) -> frozenset[int]:
+        return frozenset().union(*(self.lies_in.get(m.street_id, _NOWHERE) for m in matches))
+
+
+class _Unknown:
+    """An area naming a settlement the directory lacks."""
+
+
+_UNKNOWN: Final = _Unknown()
+
+
+def _line(reason: UnparsedReason, text: str) -> Resolved:
+    return Resolved(lines=(Line(reason, text),))
+
+
+def _readable(text: str) -> bool:
+    """Whether `text` may be a name of the directory: short enough, and of the characters such a
+    name and ENA's spellings hold. No other text is normalised (NFKC is quadratic on runs of
+    some compatibility characters, D-040), and none could match."""
+    return len(text) <= NAME_LENGTH and _NAME_TEXT.fullmatch(text) is not None
+
+
+@lru_cache(maxsize=4096)
+def _key(text: str) -> StreetKey | None:
+    """`street_key(text)` of a readable text (an area recurs for every item of a list)."""
+    return street_key(text) if _readable(text) else None
+
+
+@lru_cache(maxsize=4096)
+def _norm(text: str) -> str | None:
+    return normalize_name(text) if _readable(text) else None
+
+
+@lru_cache(maxsize=4096)
+def _settlement_name(text: str) -> str | None:
+    """The settlement `text` names with a settlement word, normalised («Դավթաշեն գյուղ» →
+    «դավթաշեն»); None without such a word."""
+    norm = _norm(text)
+    if norm is None or (found := _SETTLEMENT_WORD.search(norm)) is None:
+        return None
+    return norm[: found.start()].strip() or None
+
+
+@lru_cache(maxsize=4096)
+def _named(outer: str, part: str) -> str:
+    """`part` with the name of the area around it when it has none of its own: «7-րդ զանգ.» in
+    «Նոր Նորք» is «Նոր Նորք 7-րդ զանգ.», as the parser names numbered streets (D-054)."""
+    key = _key(part)
+    if not outer or key is None or not _readable(outer):
+        return part
+    if any(not any(map(str.isdigit, word)) for word in key.key.split()):
+        return part
+    return f"{_settlement_name(outer) or outer} {part}"
+
+
+class Resolver:
+    """The directory of one run (see the module docstring)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._by_name: defaultdict[str, list[tuple[int, SettlementKind]]] = defaultdict(list)
+        rows = session.execute(sa.select(City.id, City.norm_hy, City.kind).order_by(City.id))
+        for city_id, norm, kind in rows:
+            self._by_name[norm].append((city_id, kind))
+        self._loaded: dict[int, _Settlement] = {}
+        self._matches: dict[tuple[int, str], tuple[Match, ...]] = {}
+
+    # --- The directory ----------------------------------------------------------------------
+    def _load(self, city_id: int, kind: SettlementKind) -> _Settlement:
+        """A settlement's districts, matcher and streets' districts: read once per run."""
+        if (found := self._loaded.get(city_id)) is not None:
+            return found
+        districts = {
+            street_key(name).key: district_id
+            for district_id, name in self._session.execute(
+                sa.select(District.id, District.name_hy)
+                .where(District.city_id == city_id)
+                .order_by(District.id)
+            )
+        }
+        lies_in: defaultdict[int, set[int]] = defaultdict(set)
+        for street_id, district_id in self._session.execute(
+            sa.select(street_district.c.street_id, street_district.c.district_id)
+            .join(Street, Street.id == street_district.c.street_id)
+            .where(Street.city_id == city_id)
+        ):
+            lies_in[street_id].add(district_id)
+        found = self._loaded[city_id] = _Settlement(
+            city_id,
+            kind,
+            load_matcher(self._session, city_id),
+            districts,
+            {street_id: frozenset(ids) for street_id, ids in lies_in.items()},
+        )
+        return found
+
+    def _match(self, settlement: _Settlement, text: str) -> tuple[Match, ...]:
+        """`StreetMatcher.match()` of a readable text, once per run."""
+        if (found := self._matches.get((settlement.id, text))) is None:
+            found = settlement.matcher.match(text) if _readable(text) else ()
+            self._matches[settlement.id, text] = found
+        return found
+
+    def _settlement(self, name: str, kind: SettlementKind | None = None) -> _Settlement | None:
+        """The one settlement of the directory with this Armenian name (and kind)."""
+        if (norm := _norm(name)) is None:
+            return None
+        found = [
+            (city_id, city_kind)
+            for city_id, city_kind in self._by_name.get(norm, ())
+            if kind is None or city_kind is kind
+        ]
+        return self._load(*found[0]) if len(found) == 1 else None
+
+    @staticmethod
+    def _district(settlement: _Settlement, name: str) -> int | None:
+        """The district `name` is, with no type word or a block's («ԴԱՎԹԱՇԵՆ թաղ.»)."""
+        key = _key(name)
+        if key is None or key.type not in _DISTRICT_TYPES:
+            return None
+        return settlement.districts.get(key.key)
+
+    def _area(self, settlement: _Settlement, area: str) -> _Settlement | frozenset[int] | _Unknown:
+        """What an area says: another settlement, the districts the rest lies in (none: ignored),
+        or a settlement the directory lacks."""
+        named = _settlement_name(area)
+        name = area if named is None else named
+        if (district := self._district(settlement, name)) is not None:
+            return frozenset({district})
+        if (other := self._settlement(name)) is not None:
+            return other
+        if named is not None:
+            return _UNKNOWN
+        return settlement.districts_of(self._match(settlement, area))
+
+    # --- One address --------------------------------------------------------------------------
+    def resolve(self, address: Address) -> Resolved:
+        """The targets and lines of `address` (see the module docstring)."""
+        text = (
+            address.text.strip()
+            or " ".join((address.settlement, *address.areas, address.street)).strip()
+            or "?"
+        )[:LINE_LENGTH]
+        settlement = None if address.region else self._settlement(address.settlement, address.kind)
+        if settlement is None:
+            return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
+        district = self._district(settlement, address.district) if address.district else None
+        hint = _NOWHERE if district is None else frozenset({district})
+        areas, street = address.areas, address.street.strip()
+        if not street and areas:
+            areas, street = areas[:-1], areas[-1].strip()
+        outer = ""
+        for area in areas:
+            found = self._area(settlement, _named(outer, area))
+            if isinstance(found, _Unknown):
+                return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
+            if isinstance(found, _Settlement):
+                if found.id != settlement.id:  # the settlement itself named again: nothing new
+                    settlement, hint = found, _NOWHERE
+            elif found:
+                hint = (hint & found) or found  # an inner area narrows, or else wins
+            outer = area
+        resolved = self._street(settlement, hint, _named(outer, street), address, text)
+        unknown = {UnparsedReason.UNKNOWN_SETTLEMENT, UnparsedReason.UNKNOWN_STREET}
+        if (address.houses.unread or address.review) and not any(
+            line.reason in unknown for line in resolved.lines
+        ):  # houses of a place not found are no question yet
+            return merge(resolved, _line(UnparsedReason.UNREADABLE_HOUSES, text))
+        return resolved
+
+    def _street(
+        self,
+        settlement: _Settlement,
+        hint: frozenset[int],
+        street: str,
+        address: Address,
+        text: str,
+    ) -> Resolved:
+        houses = address.houses
+        if not street:
+            return self._whole(settlement, None, address, text)
+        if houses.way and (on_way := self._match(settlement, f"{street} {houses.way}")):
+            return self._on_way(settlement, hint, street, on_way, address, text)
+        named = _settlement_name(street)
+        name = street if named is None else named
+        district = self._district(settlement, name)
+        if district is not None and houses == Houses():
+            return self._whole(settlement, district, address, text)
+        if named is not None and district is None:
+            other = self._settlement(named)
+            if other is None:
+                return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
+            return self._whole(other, None, address, text)
+        matches = self._match(settlement, street)
+        if not matches:
+            if district is not None:  # a district's name with a house, and no street of it
+                return self._whole(settlement, district, address, text)
+            return _line(UnparsedReason.UNKNOWN_STREET, text)
+        chosen, sure = self._choose(settlement, matches, hint, street)
+        streets = [(street_id, False) for street_id in chosen]
+        return _targets(settlement, streets, sure, address, text)
+
+    def _on_way(
+        self,
+        settlement: _Settlement,
+        hint: frozenset[int],
+        street: str,
+        on_way: tuple[Match, ...],
+        address: Address,
+        text: str,
+    ) -> Resolved:
+        """ "<street> <way>" found streets: one is sure when it is the street itself or a way of
+        the street the name alone surely means, or, when the name alone finds nothing, when it
+        was found by its name or an alias (in the district the name is, if it is one); else
+        these and the street's matches (the way in its house text) are all possibly meant
+        (step 3 of the module docstring)."""
+        ways, way_sure = self._choose(settlement, on_way, hint, f"{street} {address.houses.way}")
+        alone = self._match(settlement, street)
+        streets: tuple[int, ...] = ()
+        street_sure = False
+        if alone:
+            streets, street_sure = self._choose(settlement, alone, hint, street)
+        if way_sure:
+            way = ways[0]
+            if street_sure and (way == streets[0] or settlement.matcher.is_way_of(way, streets[0])):
+                return _targets(settlement, [(way, True)], True, address, text)
+            how = next(m.how for m in on_way if m.street_id == way)
+            district = self._district(settlement, _settlement_name(street) or street)
+            if (
+                not alone
+                and how in (How.NAME, How.ALIAS)
+                and (district is None or district in settlement.lies_in.get(way, _NOWHERE))
+            ):  # «ԴԱՎԹԱՇԵՆ թաղ. 5 փող. 3»: no street is named as a district is
+                return _targets(settlement, [(way, True)], True, address, text)
+        found = [(street_id, True) for street_id in ways] + [(s, False) for s in streets]
+        return _targets(settlement, found, False, address, text)
+
+    @staticmethod
+    def _choose(
+        settlement: _Settlement, matches: tuple[Match, ...], hint: frozenset[int], matched: str
+    ) -> tuple[tuple[int, ...], bool]:
+        """The streets meant, and whether the one is sure (step 4 of the module docstring)."""
+
+        def inside(match: Match) -> bool:
+            return not hint.isdisjoint(settlement.lies_in.get(match.street_id, _NOWHERE))
+
+        sure = sure_match(matches)
+        if hint and len(matches) > 1:
+            if kept := [m for m in matches if inside(m)]:
+                best = max(m.confidence for m in kept)  # a better match elsewhere stays
+                matches = tuple(m for m in matches if inside(m) or m.confidence > best)
+            sure = sure_match(matches)
+        elif hint and sure is not None and not inside(matches[0]):
+            fuller = [
+                m.street_id
+                for m in (settlement.matcher.fuller(matched) if _readable(matched) else ())
+                if m.street_id != sure and inside(m)
+            ]
+            if fuller:
+                return (sure, *fuller), False
+        return tuple(m.street_id for m in matches), sure is not None
+
+    @staticmethod
+    def _whole(
+        settlement: _Settlement, district: int | None, address: Address, text: str
+    ) -> Resolved:
+        """A village or a district hit as a whole when no house is named; a village partially
+        with a house; else a line (step 6 of the module docstring)."""
+        houses = address.houses
+        if district is None and settlement.kind is SettlementKind.CITY:
+            return _line(UnparsedReason.UNKNOWN_STREET, text)  # never a whole city (D-033)
+        if not houses.ranges and not houses.way:
+            if houses.unread:  # only text that names no house: no target (D-048)
+                return Resolved()
+            return Resolved(
+                ({**_whole_target(settlement.id, district), "partial": address.partial},)
+            )
+        if district is None:
+            return Resolved(({**_whole_target(settlement.id, None), "partial": True},))
+        return _line(UnparsedReason.UNKNOWN_STREET, text)
+
+
+def _house_word(word: str) -> bool:
+    """Whether `word` may stand in a house text shown to everyone (`_NAME_START`)."""
+    if type_word(word.strip(",.;:()")) is not None:
+        return True
+    return _NAME_START.search(word) is None and all(
+        not c.isalpha() or _THREE_SCRIPTS.match(c) for c in word
+    )
+
+
+def shown_houses(houses: Houses) -> tuple[Houses, bool]:
+    """`houses` with each house text cut before its first word that may name someone («12
+    Ա.Օրինակյանի», «12 «…» ԱՁ»: D-048 keeps what follows a number), and whether any was cut."""
+    cut = False
+    ranges: list[HouseRange] = []
+    for house in houses.ranges:
+        words = house.house_text.split()
+        kept = next((i for i, word in enumerate(words) if not _house_word(word)), len(words))
+        if kept < len(words):
+            cut = True
+            house = house._replace(house_text=" ".join(words[:kept]) or str(house.house_from))
+        ranges.append(house)
+    return (houses._replace(ranges=tuple(ranges)), True) if cut else (houses, False)
+
+
+def _targets(
+    settlement: _Settlement,
+    streets: list[tuple[int, bool]],
+    sure: bool,
+    address: Address,
+    text: str,
+) -> Resolved:
+    """The rows of `streets` (each with whether it is the way itself): `partial` unless sure,
+    and an `AMBIGUOUS_STREET` line then. House text cut by `shown_houses` makes the rows partial
+    and an `UNREADABLE_HOUSES` line."""
+    houses, cut = shown_houses(address.houses)
+    targets: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for street_id, way_found in streets:
+        for row in houses.target_columns(way_found=way_found):
+            target = {
+                "city_id": settlement.id,
+                "district_id": None,
+                "street_id": street_id,
+                **row,
+                "partial": row["partial"] or address.partial or not sure or cut,
+            }
+            targets.setdefault(tuple(target[key] for key in _TARGET_KEYS), target)
+    lines = [] if sure else [Line(UnparsedReason.AMBIGUOUS_STREET, text)]
+    if cut:
+        lines.append(Line(UnparsedReason.UNREADABLE_HOUSES, text))
+    return Resolved(tuple(targets.values()), tuple(lines))
+
+
+def _whole_target(city_id: int, district_id: int | None) -> dict[str, Any]:
+    return {
+        "city_id": city_id,
+        "district_id": district_id,
+        "street_id": None,
+        "house_from": None,
+        "house_to": None,
+        "house_text": None,
+    }

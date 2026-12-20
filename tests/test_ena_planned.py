@@ -12,6 +12,7 @@ from time import perf_counter
 
 import pytest
 
+from luyska.addresses.houses import Houses
 from luyska.languages import Language
 from luyska.models.outage import LINE_LENGTH
 from luyska.parsers.ena import ParseError, planned
@@ -55,8 +56,8 @@ DAYS = {
 SUBSCRIBERS = re.compile(r"բ\w{0,3}ժան")  # «բաժանորդներ» and ENA's misspellings of it
 # Lines ENA left without what they need: a time without a list (Kotayk, 2026-10-12).
 UNREAD = {"2026-10-11-hy.html": ("11:00\N{EN DASH}16:00",)}
-# Houses with a number that cannot be read: the street partly, the text for review.
-SLOT_UNREAD = {"2018-06-25-hy.html": ["53 շենքի 2-րդ փակ. 6-8 սեփական տները"]}
+# Houses with a number that cannot be read: the street partly, the text for review (`review`).
+REVIEW = {"2018-06-25-hy.html": ["53 շենքի 2-րդ փակ. 6-8 սեփական տները"]}
 NAME = re.compile(r"(?<!\w)[\u0531-\u0556][\u0561-\u0587]")  # a word opening with a capital
 STREET_AND_NUMBER = re.compile(r"(?:փողոց|պողոտա|փ\.|պող\.|նրբ\.|թաղ\.)\s*\d")
 PRIVATE = re.compile("[\ue000-\uf8ff]")
@@ -117,9 +118,8 @@ def test_every_announcement_of_the_fixtures_parses(name: str) -> None:
     announcement = fixture(name)
     assert announcement.unread == UNREAD.get(name, ())
     assert len(announcement.days) == DAYS.get(name, 1)
-    assert [u for d in announcement.days for s in d.slots for u in s.unread] == SLOT_UNREAD.get(
-        name, []
-    )
+    assert [u for d in announcement.days for s in d.slots for u in s.unread] == []
+    assert [p.review for _, p in all_places(announcement) if p.review] == REVIEW.get(name, [])
     for day in announcement.days:
         assert day.slots
         for found in day.slots:
@@ -500,6 +500,72 @@ def test_a_note_on_people_leaves_the_place_before_it(
     assert list(found.people) == people
 
 
+@pytest.mark.parametrize(
+    ("text", "streets", "people"),
+    [
+        # A name before the marker, after a house: the person's, not the street's houses.
+        ("Կորի փողոց 12 Արամ Օրինակյանի ընտանիք", [("Կորի փողոց", ["12"])],
+         ["Արամ Օրինակյանի ընտանիք"]),
+        ("Կորի փողոց 12 Ա. Օրինակյանի ընտանիք", [("Կորի փողոց", ["12"])],
+         ["Ա. Օրինակյանի ընտանիք"]),
+        # People among the exceptions of «բացառությամբ» are people too.
+        ("Կորի փողոց բացառությամբ 5 շենքի և «Ա. Օրինակյան» ԱՁ-ի", [("Կորի փողոց", [])],
+         ["«Ա. Օրինակյան» ԱՁ-ի"]),
+        # Initials glued to the name, as ENA writes them («Ա.Խաչատրյան»).
+        ("Կորի փողոց 12 Ա.Օրինակյանի ընտանիք", [("Կորի փողոց", ["12"])],
+         ["Ա.Օրինակյանի ընտանիք"]),
+    ],
+)  # fmt: skip
+def test_people_found_in_review_of_the_resolver(
+    text: str, streets: list[tuple[str, list[str]]], people: list[str]
+) -> None:
+    """LUY-027's security review: these names reached stored lines."""
+    found = slot(text)
+    assert [(p.street, [r.house_text for r in p.houses.ranges]) for p in found.places] == streets
+    assert list(found.people) == people
+    assert not any("Օրինակյան" in note for note in found.notes)
+    assert not any("Օրինակյան" in house for p in found.places for house in p.houses.unread)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Կորի փողոց Արամ Օրինակյանի ընտանիք",
+        "Կորի փողոց Օրինակյանների ընտանիք",
+        "Կորի փողոց Ա. Օրինակյանի տնատեր",
+        "Կորի փողոց Ա. Օրինակյանի առանձնատուն",
+        "Նոր Նորք 9-րդ զանգ. Ա. Օրինակյանի ընտանիք",
+    ],
+)
+def test_a_place_left_by_a_note_on_one_home_is_partial(text: str) -> None:
+    """LUY-027's second review: the note names one home, not the whole street or block."""
+    (place,) = slot(text).places
+    assert (place.houses.ranges, place.partial) == ((), True)
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("Կորի փողոց 12 և «Ա. Օրինակյան» ԱՁ", "Կորի փողոց 12 և […]"),  # a note the parser found
+        ("«Ա. Օրինակյան» ԱՁ և Կորի փողոց ա ա ա", "[…] և Կորի փողոց ա ա ա"),  # one it could not
+        ("Կորի փողոց 12 (սեփականատեր՝ «Ա. Օրինակյան»)", "Կորի փողոց 12 […]"),  # a remark
+        # LUY-027's second security review.
+        ("Կորի փողոց 12, Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ", "Կորի փողոց 12, […], […]"),
+        ("Կորի փողոց 12 (սեփականատեր՝ Ա. Օրինակյան, Բ. Օրինակյան) ա ա", "Կորի փողոց 12 […] ա ա"),
+        ("Կորի փողոց 12 «Ա. Օրինակյան» և «Բ. Օրինակյան» ԱՁ-ներ", "Կորի փողոց 12 […] և […]"),
+        ("Կորի փողոց 12 «Ա. Օրինակյան» խանութ", "Կորի փողոց 12 […] խանութ"),
+        ("Կորի փողոց 12, «Ա. Օրինակյան», «Բ. Օրինակյան» ԱՁ", "Կորի փողոց 12, […], […]"),
+        ("Կորի փողոց 12 Ա.Օրինակյանի ընտանիք", "[…]"),
+        ("Կորի փողոց 12, «Արարատ» ՍՊԸ", "Կորի փողոց 12, «Արարատ» ՍՊԸ"),  # a company stays
+        ("Կորի փողոց 12, Գրողների փողոց 1", "Կորի փողոց 12, Գրողների փողոց 1"),
+    ],
+)
+def test_people_mask_replaces_notes_and_pieces_naming_people(text: str, masked: str) -> None:
+    mask = planned.people_mask(["«Ա. Օրինակյան» ԱՁ", ""])
+    assert mask(text) == masked
+    assert mask(text) is mask(text)  # each text once
+
+
 # --- Old formats --------------------------------------------------------------------------------
 def test_words_conditional_comments_are_skipped() -> None:
     """2020-02-26: 845 KB, 99 % Word's conditional comments."""
@@ -779,6 +845,12 @@ FOUND_IN_REVIEW: list[tuple[str, str, list[Place]]] = [
     # Houses with a number that cannot be read: the street partly (and the text for review).
     (DISTRICT, "Տիգրան Մեծի պող. 53 շենքի 2-րդ փակ. 6-8 սեփական տները",
      [((), "Տիգրան Մեծի պող.", [], True)]),
+    # LUY-027's review: a street and its house before a quoted company, a comma left out.
+    (DISTRICT, "Կորի փողոց 12 «Յուքոմ» ՓԲԸ", [((), "Կորի փողոց", ["12"], False)]),
+    (DISTRICT, "Կորի փողոց 12 «Ա. Օրինակյան» խանութ", [((), "Կորի փողոց", ["12"], False)]),
+    # «եւ» in one name of two people stays as written.
+    (DISTRICT, "Գրիգոր եւ Սարգիս Գուրզադյանների փողոց 5",
+     [((), "Գրիգոր եւ Սարգիս Գուրզադյանների փողոց", ["5"], False)]),
 ]  # fmt: skip
 
 
@@ -788,8 +860,13 @@ def test_found_in_review(region: str, text: str, expected: list[Place]) -> None:
 
 
 def test_unreadable_houses_with_a_number_are_kept_for_review() -> None:
+    """With the place they belong to, which stays: the whole street, partially (LUY-027 files
+    the text as `UNREADABLE_HOUSES`)."""
     found = slot("Տիգրան Մեծի պող. 53 շենքի 2-րդ փակ. 6-8 սեփական տները")
-    assert found.unread == ("53 շենքի 2-րդ փակ. 6-8 սեփական տները",)
+    assert found.unread == ()
+    (place,) = found.places
+    assert (place.street, place.houses, place.partial) == ("Տիգրան Մեծի պող.", Houses(), True)
+    assert place.review == "53 շենքի 2-րդ փակ. 6-8 սեփական տները"
 
 
 def test_a_note_after_subscribers_in_a_fixture_keeps_its_street() -> None:

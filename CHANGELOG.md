@@ -3,6 +3,55 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.6] - 2026-12-20
+
+### Added
+- Resolver (LUY-027, D-055), `luyska.addresses.resolve`: an address as a source names it →
+  `OutageTarget` columns and `UnparsedLine`s with a reason. One `Resolver` per run reads each
+  settlement's districts, street matcher and street districts once. A sure street gets its
+  houses; several matches, or one below sure, are each "possibly your address" (`partial`) with
+  an `AMBIGUOUS_STREET` line. A lane or dead end («ԱՃԱՌՅԱՆ փող. 2 փակ. 6») is matched before the
+  street, and sure only when it is a way of the street the name surely means (or the name alone
+  finds nothing and the way is found by its own name). A district's name
+  without a house («ԴԱՎԹԱՇԵՆ թաղ.») is a district-level target, compared by `street_key()`
+  («Նորք Մարաշ» = «Նորք-Մարաշ»), never a station or road of that name. The announced district
+  or an area narrows several matches, keeps a surer one elsewhere and never drops the only one; a
+  sure bare surname outside it is only possible when a fuller name lies inside (Վարդանյան,
+  Գևորգ Վարդանյան). Unknown settlements (all villages for now, and any named with a region),
+  unknown streets and unreadable houses become lines; a whole village may be hit, a whole city
+  never.
+- ENA's adapters, `luyska.parsers.ena.resolve`: `resolve_row()` for an emergency row,
+  `resolve_slot()` for a planned slot (in Yerevan, in the heading's district; a marz's places are
+  `UNKNOWN_SETTLEMENT` lines until «Regions»; a place's line is the place as read). On the
+  fixtures, 279 of the 284 Yerevan outages of the 2026-12-20 log and 1 052 of the 1 210 planned
+  places in Yerevan reach a target; the rest are directory gaps (LUY-123, LUY-130).
+- `StreetMatcher.fuller()` (the streets a name may mean with first words before it) and
+  `StreetMatcher.is_way_of()` (whether a lane belongs to a street, by its names).
+- `people_mask()` in the planned parser: what storage puts every text of a slot through.
+
+### Changed
+- `PlannedPlace.review` holds house text with a number the planned parser could not read; it
+  was in the slot's `unread`, which now holds only items that could not be read at all.
+
+### Fixed
+- Planned announcement: a street and its house before a quoted company with no comma between
+  («Կորի փողոց 12 «…» ՓԲԸ») were a note, so the street had no outage; a name right before
+  «ընտանիք» («Արամ …ի ընտանիք», glued initials too) stayed in the houses; initialled names
+  listed before a note on people were places; people among the exceptions of «բացառությամբ»
+  were plain notes; «եւ» inside one name of two people became «և». A place left after a note
+  on one family's home is partial, not the whole street.
+
+### Security
+- A target's house text, shown to everyone, never holds a name: it stops before any word that
+  may name someone («12 Ա.Օրինակյանի», «12 «…» ԱՁ»: D-048 keeps what follows a number), and the
+  cut text goes to review instead (D-055).
+- Stored lines leave people out (D-052): lines of planned places are the place as read, and every
+  line passes `people_mask()` (notes the parser found, quoted names with an initial, remarks,
+  pieces with a marker of people and the names beside them), in time linear in the text.
+- The resolver never normalises a name longer than any in the directory or made of characters
+  none holds (NFKC is quadratic on some runs, D-040), and looks each text up once per run: a page
+  of 1 000 places under areas of U+FDFA took 51 s, now under 0.2 s.
+
 ## [0.3.5] - 2026-12-20
 
 ### Added
