@@ -1083,3 +1083,72 @@ Format: `D-NNN · date · decision` — why; alternatives.
   rows are refused, years run from 2010 to 2099, names keep to the three scripts. Alternatives
   for the page: a `SoupStrainer` over the whole page (html.parser still reads every tag);
   a regular-expression row reader (fragile with markup).
+- **D-054 · 2026-12-20 · ENA's planned announcement (LUY-026): `luyska.parsers.ena.planned`
+  reads the Armenian announcement into days (the year nearest to the fetch, a written year wins;
+  days of the «նախնական տեղեկատվություն» section flagged `preliminary`), regions (Yerevan, one of
+  its districts, a marz), time slots (an end at or before the start, `24:00` included, on the
+  next day; several ranges in one slot) and per slot places, notes and, apart, notes naming
+  people. A place is a street, block or settlement, the areas named before it (with an Armenian
+  comma, a settlement in the genitive, a settlement itself, a block before a street; a smaller
+  settlement inside a larger), `parse_houses()` of the rest and `partial`; lists of streets are
+  read one street each, with the name before them; an item opening with a number goes on the
+  one before only when it holds houses or a way of that street. Notes are subscribers and what
+  lies nearby, institutions and companies, lowercase words; people are never streets. ENA's
+  planned abbreviations «փ.», «զանգ.», «անց.», «միկրո.» join `_TYPE_WORDS` (a leading «Փ.» stays
+  an initial); `type_word(strict=True)` wants an abbreviation's period, and without it two
+  letters; house words take the Armenian article and the kind of house («սեփական տները»). After
+  a street, text that `parse_houses()` cannot read makes the whole street `partial` (with a
+  number in it, the text also goes to the slot's `unread` for review), as do a kind of house
+  without numbers, a dropped bracketed remark and a bare name.
+  Lines come from a streaming `HTMLParser` that ends where HTML ends the span. A lead without a
+  readable day, a clock that is no slot and a slot without a list are unread, never filed
+  elsewhere. Limits: 2 MB of markup, 300 000 characters of text, 60 streets an item, 5 000
+  places a page.** Why: the fixtures hold 35 announcements of 2017 to 2026 with 70 days (28
+  preliminary), 722 slots, 3 153 places (1 211 in Yerevan) and 841 notes; every line lands in a
+  slot, a heading or a footer but one (a Kotayk time without a list, 2026-10-12), and 1 place
+  has unreadable houses («53 շենքի 2-րդ փակ. 6-8», 2018: the avenue partly, and the text for
+  review). ENA writes
+  «փ.» 419 times, «զանգ.» 48 times; without them «Ա.Խաչատրյան փ.» had two initials and no type,
+  so the matcher could not tell a street from its passage («Աթոյան փ.» / «Աթոյան անց.»);
+  `street_key()` is never stored, and the build's review list stayed the same. «Սարի Թաղ» is a
+  name, so the parser asks for the period as `street_key()` does. «16 շենքի 7-13 մուտքերը» was
+  read as houses 7 to 13 (an article on «մուտքեր»); a regression test holds it. A digitless
+  leftover after a street names a part of it («սեփական տներ», a misspelt «առաձնատներ»,
+  «ամառանոցները»), and so does text with a number the house parser cannot read: D-048 makes no
+  target of unread text, which here would miss the outage; "possibly your address" for the
+  street costs less, and the review line stays. The slot's district (since 2026) and the
+  place's area let the resolver choose between same-named streets (LUY-027); marz places are
+  parsed (their slots are the same text) but wait for «Regions» after 1.0. People go to a field
+  of their own so that storage can drop or mask them (data minimisation). BeautifulSoup's
+  `insert_before`/`insert_after` look the tag up among its siblings: 10 000 `<p>`s took 7 s,
+  20 000 took 46 s; a streaming parser builds no tree and joins Word's runs (`get_text("\n")`
+  split «1», «0», «:00» of one time into lines). Review: the reviewer agent ran the fixtures and
+  made-up lists and found addresses lost or misplaced: pieces opening with a number glued to the
+  street before («Գայի, 26 Կոմիսարների», «Կորի փողոց 12, 15-րդ թաղամաս 3», «թիվ 204 և 206
+  տնակային ավաններ» restricting four streets to two houses), a note deciding a whole item («…
+  բաժանորդներ Պռոշյան փ. 20/23», «Կորի փողոց 12 և “…” ՍՊԸ»), «Կենտրոն 1 2» as an institution,
+  «47» and an Armenian comma making the street an area, a street inside a block, undated leads
+  and odd time lines filed into the previous slot, «բացառությամբ» (except) read as the streets
+  cut, lowercase words as streets, and a regression of the shared change: non-strict
+  `type_word("Փ")` turned the log's «ԱՂԱՅԱՆ Փող.» into two words. The security-auditor agent
+  showed that one short item fanned out into thousands of `parse_houses` calls (a 300 KB page
+  ran for minutes to hours and needed GBs), that a long area was read again for every item, a
+  quadratic trailing-«և» pattern and a list pattern in `houses.py` now fed 2 000 characters,
+  that a span end found by pattern could be faked by a script or an attribute, that stand-ins
+  leaked into areas and that unread lines had no length cap. A second pass of both found the
+  2018 avenue without a target, a quadratic loop in the comma repair, names inside house texts
+  made places, «Գրիգոր և Սարգիս Գուրզադյանների փողոց» split at «և», and «-ն» after a time kept
+  in the street; and an area ranked again for every item (84 s for 51 KB: NFKC makes 18
+  characters of one U+FDFA), long pieces read word by word, a lookahead backtracking over
+  digits and a recursion per note or comma (400 frames from one item): the area is read once,
+  `_type_of` refuses other characters before normalising and is cached, loops replace the
+  recursion. Left, in marzes only (they wait for «Regions»): numbers after a name without a
+  type word before a plural one («Կենտրոն 1 2 և Գործարանային թաղամասեր» gives Կենտրոն with
+  houses 1 and 2) and notes of a town's slot without the town. Each fix has a test
+  (`FOUND_IN_REVIEW`, `test_no_line_is_lost_or_misfiled`, the hostile-page timings, the span
+  tests). Alternatives: a grammar library (a dependency, and ENA's text breaks grammars: missing
+  commas, unbalanced quotes); reading only the 2026 format (formats change, the old ones test
+  robustness); asking a language model (cost, varying answers, hostile text as a prompt);
+  reading the Russian page too (D-037: it transliterates and reorders the Armenian); dropping
+  people's notes at once (the resolver's task decides what to store, D-052's rules stay in one
+  place).

@@ -195,6 +195,46 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   `CLOSE_FLOOR` (then only with `force=True`, after a person checked the page). Refusals log
   errors. The upsert reopens a row listed again (LUY-028).
 
+## ENA's planned announcement (D-054, `luyska/parsers/ena/planned.py`)
+- `parse_planned(html, Language.HY, now=fetch time)` → `PlannedAnnouncement`: `PlannedDay`s (day,
+  `preliminary`, lead) of `PlannedSlot`s (`Region` city / district / marz, `Span`s in UTC, places,
+  `notes`, `people`, `unread` items, the lines as written) of `PlannedPlace`s (`area` chain,
+  `street`, `houses` = `parse_houses()`, `partial`, the item as written); lines that fit nowhere
+  in `unread` (→ `UnparsedLine`, `MALFORMED`): an undated lead, a clock that is no slot, a slot
+  without a list. Armenian only; `ParseError` without one whole span or over a limit.
+- `people` holds notes naming persons (D-052's markers): personal data. Storage drops or masks
+  it, nothing logs it; `notes`, texts and leads may still carry names ENA printed.
+- Year: the one nearest to `now`; a written year («2019թ.») wins. Times: «:», «։», «.» for the
+  colon, «-ից», «ժամը»; an end at or before the start, `24:00` too, lies on the next day; «Ժամը
+  … -ն …» lines are slots. Footers (call centre, safety, «տեղեկացնում է նաև») end the reading
+  until the next lead or line of stars.
+- Hostile page: a streaming `HTMLParser` reads the span only, counting spans as HTML does (never
+  a regex over tags: scripts and attributes fooled it), at most `ANNOUNCEMENT_LENGTH` of markup
+  and `TEXT_LENGTH` of text; never BeautifulSoup tree edits (they search siblings, quadratic).
+  Per item `LINE_LENGTH` characters, `MAX_ITEM_STREETS` streets, `_MAX_AREAS` areas, settlement
+  nesting capped; per page `MAX_PLACES`; one houses text is read once per slot (memo); quotes
+  and brackets get separate stand-in ranges and never leave the module. New guards get a case
+  in `test_a_hostile_announcement_is_read_quickly`; keep every loop linear.
+- Items: commas split, but a piece goes on the item before when it holds houses («, 45,
+  47 շենքերը», a misspelt house word) or a way of its street («; 15փ. 1-34», «, 4 փողոց» after
+  «2 փողոց», a lane after a street, «, 2 փողոցները»); a name, a type word, a place noun or an
+  institution opens an item. «և» splits before a name, a quote, an institution. A place unless a
+  note: subscribers and what is nearby («հարակից», «կից», a note ending at «բաժանորդներ»),
+  people, institutions and legal forms (`_INSTITUTION`; legal forms in capitals and whole),
+  quoted names not followed by a street's type word, lowercase items. Type words come from
+  `type_word(strict=True)` with Armenian articles and plurals; settlements («գյուղ», «քաղաք»,
+  «համայնք», «բնակավայր», «տարածաշրջան») make the `area`, a smaller one inside a larger.
+- Lists of streets: a plural type word gives one street per number («Ավանեսովի 1, 2
+  փողոցները»), per name waiting before it («Ծերենցի, Միքայելյան, Ջիվանի փողոցներ»), or per way
+  of the street before it («Սիլիկյան թաղ. 1, 3 փողոցների»); a street opening with its number
+  takes the area's name («Ավան 3-րդ փողոց»); a way takes the street's name when it is its lane
+  or the street is numbered, else the area's; a block before a named street is its area.
+- `partial`: «մասնակի» and parts of a street; a kind of house without numbers («սեփական
+  տներ»), a dropped bracketed remark, text `parse_houses` cannot read (the whole street,
+  partially, unlike D-048's log; with a number the text also goes to `unread`), a bare name, «բացառությամբ» (the area
+  partly, the exceptions a note); what an item's end says holds for all of it. New real forms
+  join the lists in `tests/test_ena_planned.py` (`FOUND_IN_REVIEW` for review findings).
+
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original
   text + language + source URL, unique `content_hash`) and `OutageTarget` (city; optional

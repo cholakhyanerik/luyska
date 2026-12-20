@@ -162,11 +162,13 @@ class StreetKey(NamedTuple):
 
 # Type words as `normalize_name` leaves them. Abbreviations count only with their period
 # (ENA always writes it; «թաղ» alone is part of «Սարի Թաղ»); slash forms with or without.
-# Sources: OSM's names (last words of 1 315 hy, first and last of the ru and en names) and
-# ENA's emergency log (`docs/street-sources.md`). ENA's ru «проезд» and en «passage» stand for
-# «նրբ.» (a lane); they are kept as passages, as OSM uses them: only the hy page is matched.
+# Sources: OSM's names (last words of 1 315 hy, first and last of the ru and en names), ENA's
+# emergency log (`docs/street-sources.md`) and its planned announcements («փ.», «զանգ.», «անց.»,
+# «միկրո.»: 419, 48, 5 and 2 times in the fixtures, D-054). ENA's ru «проезд» and en «passage»
+# stand for «նրբ.» (a lane); they are kept as passages, as OSM uses them: only the hy page is
+# matched.
 _TYPE_WORDS: Final[dict[StreetType, str]] = {
-    StreetType.STREET: "փողոց փող. улица улицы ул. street str. st.",
+    StreetType.STREET: "փողոց փող. փ. улица улицы ул. street str. st.",
     StreetType.AVENUE: "պողոտա պողոտայի պող. проспект проспекта просп. пр. пр-т avenue ave. av.",
     StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet nrb.",
     StreetType.DEAD_END: (
@@ -180,10 +182,11 @@ _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.SQUARE: "հրապարակ հրապ. площадь площади пл. square sq.",
     StreetType.ALLEY: "ծառուղի ծառուղու аллея аллеи alley",
     StreetType.BRIDGE: "կամուրջ կամրջի мост моста bridge",
-    StreetType.PASSAGE: "անցուղի անցուղու անցում проезд проезда passage pass",
+    StreetType.PASSAGE: "անցուղի անցուղու անց. անցում проезд проезда passage pass",
     StreetType.ROW: "շարք շարքեր линия линии ряд line lines",
     StreetType.BLOCK: (
-        "թաղամաս թաղ. զանգված միկրոշրջան մ/շ մ/շ. մկշ. массив массива микрорайон микрорайона мкр."
+        "թաղամաս թաղ. զանգված զանգ. միկրոշրջան միկրո. մ/շ մ/շ. մկշ. массив массива микрорайон"
+        " микрорайона мкр."
         " квартал квартала кварт. block microdistrict district massive massif"
     ),
     StreetType.STATION: (
@@ -300,11 +303,14 @@ def _type_of(token: str) -> tuple[StreetType, bool] | None:
     return _LATIN_TYPE_OF.get(token)
 
 
-def type_word(word: str) -> StreetType | None:
+def type_word(word: str, *, strict: bool = False) -> StreetType | None:
     """The street type one word names, an abbreviation also without its period (ENA's «14ՓԱԿ»);
-    None for any other word. Inside names use `street_key`, where the period decides."""
+    None for any other word. `strict`: an abbreviation counts only with its period, as inside
+    names (`street_key`): «Սարի Թաղ» is a name. Without its period an abbreviation needs two
+    letters: a lone «Փ» is a letter, not «փ.» (ENA's capital «Փող.» must stay one word)."""
     token = normalize_name(word)
-    found = _type_of(token) or _type_of(f"{token.removesuffix('.')}.")
+    bare = token.removesuffix(".")
+    found = _type_of(token) or (None if strict or len(bare) < 2 else _type_of(f"{bare}."))
     return None if found is None else found[0]
 
 
@@ -388,7 +394,7 @@ def street_key(name: str) -> StreetKey:
     words: list[str] = []
     initials: list[str] = []
     for position, token in enumerate(_tokens(text)):
-        if (type_of := _type_of(token)) is not None:
+        if (type_of := _type_of(token)) is not None and (words or not _INITIAL.fullmatch(token)):
             found.append(_TypeWord(position, token, *type_of))
         elif _INITIAL.fullmatch(token) is not None:
             initials.append(token[0])

@@ -3,6 +3,43 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.5] - 2026-12-20
+
+### Added
+- Parser for ENA's planned announcement (LUY-026, D-054), `luyska.parsers.ena.planned`:
+  `parse_planned()` reads the Armenian text into days (the year nearest to the fetch; the
+  preliminary section's days flagged), regions (Yerevan, its districts since 2026, marzes), time
+  slots (an end past midnight or at `24:00` on the next day; several ranges in one slot) and per
+  slot places, notes and, apart, notes naming people. A place is a street, block or settlement
+  with its area (a block of Yerevan, a settlement, a block before a street) and `parse_houses()`
+  of the rest; lists of streets become one street each with the name before them («Ավանեսովի
+  1, 2 փողոցները», «Սիլիկյան թաղ. 1, 3 փողոցների», «Արեշ 4փ. …; 15փ. …»); «մասնակի», parts of
+  a street, kinds of house without numbers and «բացառությամբ» make places partial.
+- The old formats of the fixtures read too: «։» in times, digits split across Word's runs,
+  Word's conditional comments, one block for all of Yerevan, a year in the lead, private-use
+  quotes, an empty announcement. All 35 announcements parse: 70 days, 722 slots, 3 153 places
+  (1 211 in Yerevan), 841 notes; what fits nowhere is kept as unread, never dropped.
+- ENA's planned abbreviations «փ.», «զանգ.», «անց.», «միկրո.» are street type words for
+  matching; `type_word(strict=True)` wants an abbreviation's period.
+- House numbers read the planned announcement's forms: the article («շենքերը», «տները») and the
+  kind of house («սեփական», «բնակելի», «բազմաբնակարանային»), dormitories and barracks.
+
+### Fixed
+- «16 շենքի 7-13 մուտքերը» was read as houses 7 to 13; it is house 16 (an article on the word
+  for entrances).
+- A one-letter abbreviation without its period is no type word: the emergency log's capital
+  «ԱՂԱՅԱՆ Փող.» stays one word, and a leading «Փ.» stays an initial.
+
+### Security
+- The planned announcement is hostile input (reviewer and security-auditor agents, two passes
+  each): a streaming `HTMLParser` reads only the span and ends where HTML ends it (a script or
+  an attribute holding `<span>` fooled a pattern), within 2 MB of markup and 300 000 characters
+  of text; per item 2 000 characters and 60 streets, per page 5 000 places; a houses text is
+  read once per slot (one short item fanned out into thousands of reads: minutes and GBs on a
+  300 KB page); the area is read once, type words are checked before normalising (NFKC makes 18
+  characters of one U+FDFA), loops replace recursion, the lists of numbers in house texts are
+  bounded; people's names go to a field of their own (`people`) so that storage can drop them.
+
 ## [0.3.4] - 2026-12-20
 
 ### Added

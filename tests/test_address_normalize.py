@@ -171,6 +171,13 @@ KEYS = [
     ("1-й переулок Нор Ареш 5-я улица", "1 нор ареш 5", L),  # a lane outranks its street
     ("Սարի-թաղամաս", "սար", StreetType.BLOCK),  # a type word joined by a hyphen
     ("Գր. Լուսավորչի փող.", "գր լուսավորչ", S),  # longer abbreviations stay words
+    # ENA's planned announcement (LUY-026): its own abbreviations
+    ("Անդրանիկի փ.", "անդրանիկ", S),
+    ("Արեշ 4 փ.", "արեշ 4", S),
+    ("Աթոյան անց.", "աթոյան", StreetType.PASSAGE),
+    ("Նոր Նորքի 1-ին զանգ.", "նոր նորք 1", StreetType.BLOCK),
+    ("1-ին միկրո.", "1", StreetType.BLOCK),
+    ("Սիլիկյան թաղ. 3 փողոց", "սիլիկյան 3", S),  # a block's street: the street is the head
     # Edges
     ("Կամուրջ փողոց", "կամուրջ", S),  # type words only: all but the head name it
     ("Փողոց", "փողոց", None),  # a lone type word stays
@@ -306,6 +313,8 @@ def test_latin_type_words_leave_other_words_alone(name: str) -> None:
         ("Ա.Ս. Պուշկինի փող.", ("ա", "ս")),
         ("Ա.", ("ա",)),
         ("Բաղրամյան պող.", ()),
+        ("Ա.Խաչատրյան փ.", ("ա",)),  # «փ.» is a type word, no initial (LUY-026)
+        ("Փ.ԲՈՒԶԱՆԴԻ փող.", ("փ",)),  # but before a name it is an initial
     ],
 )
 def test_initials_are_returned_beside_the_key(name: str, initials: tuple[str, ...]) -> None:

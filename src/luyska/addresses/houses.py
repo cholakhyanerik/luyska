@@ -147,12 +147,16 @@ _WAY_NUMBER: Final = _pattern(rf"[0-9]+(?:/[0-9]+)?(?:{_ORDINAL_END})?\s*")
 _FIRST_STAND_IN: Final = 0xE000
 _PRIVATE: Final = re.compile("[\ue000-\uf8ff]")
 _QUOTED: Final = re.compile("«[^«»]*»")
+# Bounded: tried at each word, an unbounded list made a 2 000-character text quadratic (the
+# planned announcement's items are that long, LUY-026); no house has 30 entrances listed.
 _NUMBER_LIST: Final = (
     rf"\d+(?:{_ORDINAL_END}|{_LETTER}(?!\w))?(?:\s?(?:[,/]|{_DASH}|{_AND})\s?"
-    rf"\d+(?:{_ORDINAL_END}|{_LETTER}(?!\w))?)*"
+    rf"\d+(?:{_ORDINAL_END}|{_LETTER}(?!\w))?){{0,30}}"
 )
+_ARTICLE: Final = "(?:ը|ն)?"  # «շենքերը», «մուտքերը»: the planned announcement's forms
 _PART_WORD: Final = (
-    rf"(?<!{_LETTER})(?:մուտք(?:եր)?|հարկ(?:եր)?|մասնաշենք|подъезды?|этажи?|корп(?:ус)?|к|стр"
+    rf"(?<!{_LETTER})(?:մուտք(?:եր)?{_ARTICLE}|հարկ(?:եր)?{_ARTICLE}|մասնաշենք|подъезды?|этажи?"
+    rf"|корп(?:ус)?|к|стр"
     rf"|entrance|floor)(?!{_LETTER})\.?"
 )
 _PARTS: Final = (
@@ -179,9 +183,12 @@ _ANY_FLAT: Final = _pattern(_FLAT_WORD)
 # «12 кв. 5, 7»: another flat or another house?
 _FLAT_LIST: Final = _pattern(rf"{_FLAT.pattern}\s?,\s?\d+(?:$|\s?,)")
 # Words for a house: they say nothing the number does not. «հասցներ» is ENA's own misspelling;
-# «թիվ» (number) counts only beside such a word: «թիվ 11 դպրոց» is a school.
+# the planned announcement adds the article («շենքերը»), what kind of house («սեփական»,
+# «բնակելի», «բազմաբնակարանային»), dormitories and barracks. «թիվ» (number) counts only beside
+# such a word: «թիվ 11 դպրոց» is a school.
 _HOUSE_WORD: Final = _pattern(
-    rf"(?:(?<!{_LETTER})(?:շենք(?:եր)?|հասցե(?:ներ)?|հասցներ|առանձնատ(?:ուն|ներ)|տուն|տներ|дома?"
+    rf"(?:(?<!{_LETTER})(?:(?:շենք(?:եր)?|հասցե(?:ներ)?|հասցներ|առանձնատ(?:ուն|ներ)|տուն|տներ"
+    rf"|հանրակացարան(?:ներ)?|բարակ(?:ներ)?){_ARTICLE}|սեփական|բնակելի|բազմաբնակարանային|дома?"
     rf"|здани[ея]|строени[ея]|houses?|buildings?|shen[qk]|tun)(?!{_LETTER})"
     rf"|(?<!\w)(?:(?:շ|տ|bldg)\.|(?:շ|д|no|n|sh|с|from)\.?(?=\s*[0-9])"
     rf"|թիվ(?=\s*[0-9]+{_LETTER}?\s*(?:շենք|տուն|հասցե|առանձնատ)))"

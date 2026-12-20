@@ -53,6 +53,19 @@ PLANNED: list[tuple[str, list[Range]]] = [
     ("8-րդ և 9-րդ շենքեր", [(8, 8, "8"), (9, 9, "9")]),
     ("217–238, 241–242 շենքեր", [(217, 238, "217–238"), (241, 242, "241–242")]),
     ("47՝ «Յուքոմ» ՓԲԸ", [(47, 47, "47՝ «Յուքոմ» ՓԲԸ")]),  # one company there: not exact
+    # Older announcements (LUY-026): the article, the kind of house.
+    ("43, 45, 47 շենքերը", [(43, 43, "43"), (45, 45, "45"), (47, 47, "47")]),
+    ("38-85 սեփական տները", [(38, 85, "38-85")]),
+    ("13 շենքը և 25-43 սեփական տները", [(13, 13, "13"), (25, 43, "25-43")]),
+    ("36 սեփական տուն", [(36, 36, "36")]),
+    ("36 առանձնատուն", [(36, 36, "36")]),
+    ("6, 8 բնակելի շենքեր", [(6, 6, "6"), (8, 8, "8")]),
+    ("3-5 բազմաբնակարանային շենքեր", [(3, 5, "3-5")]),
+    ("1/1, 1/2 հանրակացարաններ", [(1, 1, "1/1"), (1, 1, "1/2")]),
+    ("4-6 բարակները", [(4, 6, "4-6")]),
+    ("22-59սեփական տներ", [(22, 59, "22-59")]),
+    # Entrances of one house, not houses 7 to 13 (a regression of LUY-026).
+    ("16 շենքի 7-13 մուտքերը", [(16, 16, "16 շենքի 7-13 մուտքերը")]),
 ]
 TYPED: list[tuple[str, list[Range]]] = [
     (" 12 ", [(12, 12, "12")]),
@@ -279,10 +292,21 @@ def test_the_columns_make_stored_targets(
 @pytest.mark.parametrize(
     ("word", "street_type"),
     [("փակ", StreetType.DEAD_END), ("ՓԱԿ.", StreetType.DEAD_END), ("նրբանցք", StreetType.LANE),
-     ("пер", StreetType.LANE), ("nrbantsq", StreetType.LANE), ("շենք", None), ("", None)],
+     ("пер", StreetType.LANE), ("nrbantsq", StreetType.LANE), ("շենք", None), ("", None),
+     ("Փ", None), ("փ.", StreetType.STREET)],  # one letter needs its period (LUY-026)
 )  # fmt: skip
 def test_type_word(word: str, street_type: StreetType | None) -> None:
     assert type_word(word) is street_type
+
+
+@pytest.mark.parametrize(
+    ("word", "street_type"),
+    [("թաղ", None), ("Թաղ.", StreetType.BLOCK), ("փակ", None), ("փ.", StreetType.STREET),
+     ("նրբանցք", StreetType.LANE)],
+)  # fmt: skip
+def test_a_strict_type_word_needs_its_period(word: str, street_type: StreetType | None) -> None:
+    """LUY-026: «Սարի Թաղ» is a name; abbreviations count with their period, as in `street_key`."""
+    assert type_word(word, strict=True) is street_type
 
 
 @pytest.mark.parametrize(
@@ -318,6 +342,16 @@ def test_hostile_text_is_read_fast(piece: str) -> None:
     parse_houses(text)
     parse_houses(text * 50)  # refused unread
     assert perf_counter() - started < 0.3  # ~5 ms measured
+
+
+def test_a_long_list_of_numbers_before_a_part_word_is_read_fast() -> None:
+    """Security audit of LUY-026: the planned announcement hands over 2 000 characters, and
+    an unbounded list of numbers before «մուտք» was tried at every word (94 ms each)."""
+    text = " ".join(f"{i} և" for i in range(1, 400))[:LINE_LENGTH]
+    started = perf_counter()
+    for _ in range(20):
+        parse_houses(text)
+    assert perf_counter() - started < 0.5
 
 
 def test_no_number_disappears() -> None:
