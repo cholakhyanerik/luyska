@@ -3,6 +3,51 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.7] - 2026-12-20
+
+### Added
+- Storing a run (LUY-028, D-056), `luyska.parsers.store`: `upsert_outages()` (one
+  `INSERT … ON CONFLICT (content_hash) DO UPDATE` of start, end, source URL, raw text and
+  language, only where one differs, `updated_at` set by it), `replace_targets()` (an outage's
+  targets rewritten only when the run's differ: an alias learned since, a better parser) and
+  `insert_lines()` (`ON CONFLICT DO NOTHING`); `Stored` counts for a run's summary. PostgreSQL
+  and SQLite.
+- ENA's runs, `luyska.parsers.ena.store`: `store_emergency()` (an emergency row listed again
+  reopens its outage, same id; `close_unlisted()` after the upsert, same transaction) and
+  `store_planned()` (a slot resolved once, its targets and lines on each span's outage; lines
+  that fit nowhere stored as `MALFORMED` lines of the page). Three runs on the same page store
+  nothing new.
+- Planned outages: `PlannedAnnouncement.by_outage()` and `planned.outage_values()`. An outage is
+  a slot's span, keyed by the day, the region and the slot's lines without their times, so a
+  time ENA moves updates the stored outage; a list repeated at the same time (a day both
+  announced and in the preliminary section) is one outage, at other times several. Its raw text
+  is the day's lead, the region's line and the slot's lines, so it can be read again (LUY-102).
+- `PlannedSlot.heading`: the region's line as written. `MAX_SPANS` (8 a slot) and
+  `MAX_OUTAGES` (1 000 a page) in the planned parser. `resolve.TARGET_KEYS` (public).
+- `test_outage_keys_stay`: a digest of every Armenian fixture's outage keys, so a change that
+  would store every listed outage again cannot pass unnoticed.
+
+### Changed
+- Stored texts of ENA's pages go through `people_mask()` (D-052): a planned outage's raw text
+  (the lead and the region's line on their own, the lines with the slot's people notes), the
+  emergency log's raw texts and malformed rows cell by cell; hashes stay those of ENA's text.
+- `people_mask()`: a line break ends a piece, and a note may span one.
+
+### Fixed
+- A module-level mask of the emergency log's addresses kept every address it ever masked (a
+  leak in a long-lived worker); each row gets its own.
+- A name before a lane (««…» ԱՁ 2 նրբ. 6» in the log) reached `OutageTarget.house_text`, which
+  everyone sees: the way is cut before such a word as house texts are (partial, with an
+  `UNREADABLE_HOUSES` line), where it is shown; a street's name in it stays («ԱԵՐԱՑԻԱ թաղ.
+  ՀԵՐՈՍԻ փող. 5»).
+
+### Security
+- One planned line of thousands of time ranges multiplied a slot's targets, lines and text into
+  gigabytes per run: at most 8 spans a slot (more: the line is unread) and 1 000 outages a page
+  (`ParseError`).
+- A malformed emergency row that masking made longer than `LINE_LENGTH` would have failed every
+  run while ENA listed it: masked texts are cut after masking.
+
 ## [0.3.6] - 2026-12-20
 
 ### Added

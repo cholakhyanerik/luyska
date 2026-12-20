@@ -92,6 +92,7 @@ from luyska.models.address import (
 from luyska.models.outage import LINE_LENGTH, UnparsedReason
 
 __all__ = [
+    "TARGET_KEYS",
     "Address",
     "Line",
     "Resolved",
@@ -112,6 +113,13 @@ _DISTRICT_TYPES: Final = frozenset({None, StreetType.BLOCK})
 # no quote, no letter of another script; type words («ՓԱԿ», «փակ.») and house letters («30Ա») stay.
 _NAME_START: Final = re.compile("[A-Z\u0410-\u042f\u0401\u0531-\u0556](?:[^\\W\\d_]|\\.)|[«»“”\"']")
 _THREE_SCRIPTS: Final = re.compile("[A-Za-z\u0400-\u04ff\u0531-\u0556\u0561-\u0587]")
+# A word of a street's name inside a way («ՀԵՐՈՍԻ» of «ՀԵՐՈՍԻ փող.»: ENA writes every name in
+# capitals): a capital, then letters, digits or hyphens of the three scripts; no initial, no
+# quote, three characters at least («ԱՁ» is a sole trader). At most `_WAY_NAME_WORDS` of them.
+_WAY_NAME: Final = re.compile(
+    "[A-Z\u0410-\u042f\u0401\u0531-\u0556][A-Za-z\u0400-\u04ff\u0531-\u0556\u0561-\u0587\\d-]{2,}"
+)
+_WAY_NAME_WORDS: Final = 3
 _LINE_SOURCE: Final = "resolved"  # opens every line hash: no parser's own line can share one
 _NOWHERE: Final[frozenset[int]] = frozenset()
 # What a directory name (the three scripts, digits, a few marks: D-041) and ENA's spellings of one
@@ -148,7 +156,8 @@ class Resolved(NamedTuple):
     lines: tuple[Line, ...] = ()
 
 
-_TARGET_KEYS: Final = (
+# What tells two targets of an outage apart: every `OutageTarget` column but the ids.
+TARGET_KEYS: Final = (
     "city_id", "district_id", "street_id", "house_from", "house_to", "house_text", "partial"
 )  # fmt: skip
 
@@ -159,7 +168,7 @@ def merge(*parts: Resolved) -> Resolved:
     lines: dict[Line, None] = {}
     for part in parts:
         for target in part.targets:
-            targets.setdefault(tuple(target[key] for key in _TARGET_KEYS), target)
+            targets.setdefault(tuple(target[key] for key in TARGET_KEYS), target)
         lines.update(dict.fromkeys(part.lines))
     return Resolved(tuple(targets.values()), tuple(lines))
 
@@ -505,19 +514,48 @@ def _house_word(word: str) -> bool:
     )
 
 
+def _shown(text: str) -> str:
+    """`text` up to its first word that may name someone."""
+    words = text.split()
+    kept = next((i for i, word in enumerate(words) if not _house_word(word)), len(words))
+    return text if kept == len(words) else " ".join(words[:kept])
+
+
+def _shown_way(way: str) -> str:
+    """`way` up to its first word that may name someone, as a house text, except a street's
+    name: up to `_WAY_NAME_WORDS` capital words that a type word follows directly stay
+    («ԱԵՐԱՑԻԱ թաղ. ՀԵՐՈՍԻ փող.», where the directory lacks the street inside the block)."""
+    words = way.split()
+    kept = 0
+    while kept < len(words):
+        if _house_word(words[kept]):
+            kept += 1
+            continue
+        end = kept
+        while end < len(words) and end - kept < _WAY_NAME_WORDS and _WAY_NAME.fullmatch(words[end]):
+            end += 1
+        if end == kept or end == len(words) or type_word(words[end], strict=True) is None:
+            break
+        kept = end + 1
+    return way if kept == len(words) else " ".join(words[:kept])
+
+
 def shown_houses(houses: Houses) -> tuple[Houses, bool]:
     """`houses` with each house text cut before its first word that may name someone («12
-    Ա.Օրինակյանի», «12 «…» ԱՁ»: D-048 keeps what follows a number), and whether any was cut."""
+    Ա.Օրինակյանի», «12 «…» ԱՁ»: D-048 keeps what follows a number), and the way too
+    (`_shown_way`: ««…» ԱՁ 2 նրբ.»), and whether a house text was cut (a cut way shows only
+    beside a street that is not the way: `_targets` decides)."""
     cut = False
     ranges: list[HouseRange] = []
     for house in houses.ranges:
-        words = house.house_text.split()
-        kept = next((i for i, word in enumerate(words) if not _house_word(word)), len(words))
-        if kept < len(words):
+        if (shown := _shown(house.house_text)) != house.house_text:
             cut = True
-            house = house._replace(house_text=" ".join(words[:kept]) or str(house.house_from))
+            house = house._replace(house_text=shown or str(house.house_from))
         ranges.append(house)
-    return (houses._replace(ranges=tuple(ranges)), True) if cut else (houses, False)
+    way = _shown_way(houses.way)
+    if not cut and way == houses.way:
+        return houses, False
+    return houses._replace(way=way, ranges=tuple(ranges)), cut
 
 
 def _targets(
@@ -529,10 +567,15 @@ def _targets(
 ) -> Resolved:
     """The rows of `streets` (each with whether it is the way itself): `partial` unless sure,
     and an `AMBIGUOUS_STREET` line then. House text cut by `shown_houses` makes the rows partial
-    and an `UNREADABLE_HOUSES` line."""
-    houses, cut = shown_houses(address.houses)
+    and an `UNREADABLE_HOUSES` line; so does a cut way, beside a street that is not the way
+    (the way's text is shown there)."""
+    houses, ranges_cut = shown_houses(address.houses)
+    way_cut = houses.way != address.houses.way
     targets: dict[tuple[Any, ...], dict[str, Any]] = {}
+    unreadable = False
     for street_id, way_found in streets:
+        cut = ranges_cut or (way_cut and not way_found)
+        unreadable |= cut
         for row in houses.target_columns(way_found=way_found):
             target = {
                 "city_id": settlement.id,
@@ -541,9 +584,9 @@ def _targets(
                 **row,
                 "partial": row["partial"] or address.partial or not sure or cut,
             }
-            targets.setdefault(tuple(target[key] for key in _TARGET_KEYS), target)
+            targets.setdefault(tuple(target[key] for key in TARGET_KEYS), target)
     lines = [] if sure else [Line(UnparsedReason.AMBIGUOUS_STREET, text)]
-    if cut:
+    if unreadable:
         lines.append(Line(UnparsedReason.UNREADABLE_HOUSES, text))
     return Resolved(tuple(targets.values()), tuple(lines))
 

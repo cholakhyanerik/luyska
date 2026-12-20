@@ -43,6 +43,9 @@ the address without case or spaces beside punctuation, `_key`): a fetch every 30
 the outage it stored, a respaced page changes no outage, and an address ENA lists twice at one start
 (other subscribers there: eight times on 2026-12-20) is one outage whose raw text holds both
 rows. The subscriber count stays in the raw text: no column until the map needs one (LUY-086).
+Stored texts (raw texts, malformed rows) go through `people_mask(())` cell by cell (D-052: the
+log names no one, but a row may; a name in the address must not take the start or the count),
+never the hashes: the key is the address as ENA wrote it.
 
 An outage is open while the log lists it (D-053): `close_unlisted()` ends, at the run's time,
 each open outage of the log that the page no longer lists. A broken page must not tell
@@ -50,7 +53,7 @@ everyone that power is back: it closes nothing when the page lists no row, when 
 `MAX_MALFORMED_SHARE` of its rows are malformed, or when more than `MAX_CLOSED_SHARE` of the
 open outages, and more than `CLOSE_FLOOR`, would end at once (a cut, paged or rewritten page)
 unless a person `force`s it; each refusal is logged as an error. A row listed again reopens its
-outage (the upsert, LUY-028).
+outage (`luyska.parsers.ena.store`: the upsert sets `ends_at` back to None, LUY-028).
 """
 
 import hashlib
@@ -58,6 +61,7 @@ import logging
 import re
 import sys
 import unicodedata
+from collections.abc import Callable
 from datetime import date, datetime, time
 from itertools import batched
 from typing import Any, Final, NamedTuple
@@ -73,6 +77,7 @@ from luyska.models.address import SettlementKind
 from luyska.models.outage import LINE_LENGTH, Outage, OutageKind, UnparsedReason, Utility
 from luyska.models.text import one_line
 from luyska.parsers.ena import ParseError
+from luyska.parsers.ena.planned import people_mask
 from luyska.times import yerevan_moment
 
 __all__ = [
@@ -104,6 +109,7 @@ MAX_CLOSED_SHARE: Final = 0.5
 CLOSE_FLOOR: Final = 200  # one incident of 2026-12-20 had 157 rows
 TABLE_LENGTH: Final = 1_500_000  # characters; 933 rows take 157 000, the most seen were 2 826
 _YEARS: Final = range(2010, 2100)  # the log keeps rows for months; ASP.NET's empty date is 0001
+_CELLS: Final = " | "  # between the cells of a row's text
 _SOURCE: Final = "ena-emergency"  # opens every hash: no other source's outage can share one
 _CLOSE_CHUNK: Final = 500  # ids per UPDATE: far below every database's limit of parameters
 # Per page: a page in another language than it is read as has no valid row, so it closes nothing.
@@ -269,7 +275,7 @@ def _place(text: str) -> tuple[str, str, str]:
 
 
 def _row(cells: list[str], language: Language) -> EmergencyRow | MalformedRow:
-    text = " | ".join(cells)
+    text = _CELLS.join(cells)
     line = text[:LINE_LENGTH]
     if len(cells) != 3:
         return MalformedRow(line, "cells")
@@ -368,9 +374,16 @@ def _armenian(log: EmergencyLog) -> None:
         raise ValueError("only ENA's Armenian page is stored (D-037)")
 
 
+def _masked(text: str, mask: Callable[[str], str]) -> str:
+    """A row's text (`EmergencyRow.text`, `MalformedRow.text`) with each cell through `mask`."""
+    return _CELLS.join(mask(cell) for cell in text.split(_CELLS))
+
+
 def outage_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
-    """The `Outage` columns of the log's outages, one per `content_hash` (for the upsert)."""
+    """The `Outage` columns of the log's outages, one per `content_hash` (for the upsert); the
+    raw text through `people_mask(())`, cell by cell."""
     _armenian(log)
+    mask = people_mask(())  # per call: its cache of texts must not outlive the run
     return [
         {
             "utility": Utility.POWER,
@@ -378,7 +391,7 @@ def outage_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
             "starts_at": rows[0].starts_at,
             "ends_at": None,
             "source_url": source_url,
-            "raw_text": "\n".join(row.text for row in rows),
+            "raw_text": "\n".join(_masked(row.text, mask) for row in rows),
             "language": log.language,
             "content_hash": digest,
         }
@@ -388,8 +401,11 @@ def outage_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
 
 def unparsed_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
     """The `UnparsedLine` columns of the log's malformed rows, one per distinct text: the hash
-    covers the page and the text, so the next fetch finds the line it stored."""
+    covers the page and the text as ENA wrote it, so the next fetch finds the line it stored;
+    the raw text goes through `people_mask(())`, cell by cell, and is cut after it (a mask may
+    lengthen a text: «ԱՁ» becomes «[…]»)."""
     _armenian(log)
+    mask = people_mask(())
     lines: dict[str, dict[str, Any]] = {}
     for row in log.malformed:
         digest = hashlib.sha256(f"{_SOURCE}\n{source_url}\n{row.text}".encode()).hexdigest()
@@ -399,7 +415,7 @@ def unparsed_values(log: EmergencyLog, source_url: str) -> list[dict[str, Any]]:
                 "outage_id": None,
                 "reason": UnparsedReason.MALFORMED,
                 "source_url": source_url,
-                "raw_text": row.text,
+                "raw_text": _masked(row.text, mask)[:LINE_LENGTH],
                 "language": log.language,
                 "content_hash": digest,
             },

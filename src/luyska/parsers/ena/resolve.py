@@ -27,15 +27,15 @@ from luyska.parsers.ena.planned import PlannedPlace, PlannedSlot, RegionKind, pe
 __all__ = ["resolve_row", "resolve_slot"]
 
 _YEREVAN: Final = "Երևան"  # where every slot of a city or district heading lies
-_NO_PEOPLE: Final = people_mask(())  # the markers alone: the log sets no notes apart
 
 
 def resolve_row(resolver: Resolver, row: EmergencyRow) -> Resolved:
-    """The targets and lines of one row of the emergency log."""
+    """The targets and lines of one row of the emergency log. Its mask is made per row: one kept
+    by the module would hold every address it ever saw (a leak in a long-lived worker)."""
     return resolver.resolve(
         Address(
             settlement=row.settlement.name,
-            text=_NO_PEOPLE(row.address),
+            text=people_mask(())(row.address),  # the markers alone: the log sets no notes apart
             kind=row.settlement.kind,
             region=row.settlement.region,
             areas=(row.area,) if row.area else (),
@@ -51,7 +51,8 @@ def _as_read(place: PlannedPlace) -> str:
     where = "՝ ".join(part for part in (*place.area, place.street) if part)
     houses, _ = shown_houses(place.houses)  # as the targets show them: no name after a number
     numbers = ", ".join((*(r.house_text for r in houses.ranges), *houses.unread))
-    return " ".join(part for part in (where, houses.way, numbers, place.review) if part)
+    # The way as read: it names the place (a line is masked and seen by admins only).
+    return " ".join(part for part in (where, place.houses.way, numbers, place.review) if part)
 
 
 def resolve_slot(resolver: Resolver, slot: PlannedSlot) -> Resolved:

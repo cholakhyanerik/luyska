@@ -15,14 +15,19 @@ import pytest
 from luyska.addresses.houses import Houses
 from luyska.languages import Language
 from luyska.models.outage import LINE_LENGTH
-from luyska.parsers.ena import ParseError, planned
+from luyska.parsers.ena import ParseError, page_url, planned
 from luyska.parsers.ena.planned import (
+    MAX_OUTAGES,
+    MAX_SPANS,
     SPAN_ID,
     PlannedAnnouncement,
+    PlannedDay,
     PlannedPlace,
     PlannedSlot,
     Region,
     RegionKind,
+    Span,
+    outage_values,
     parse_planned,
 )
 from luyska.times import to_yerevan
@@ -558,6 +563,10 @@ def test_a_place_left_by_a_note_on_one_home_is_partial(text: str) -> None:
         ("Կորի փողոց 12 Ա.Օրինակյանի ընտանիք", "[…]"),
         ("Կորի փողոց 12, «Արարատ» ՍՊԸ", "Կորի փողոց 12, «Արարատ» ՍՊԸ"),  # a company stays
         ("Կորի փողոց 12, Գրողների փողոց 1", "Կորի փողոց 12, Գրողների փողոց 1"),
+        # LUY-028's reviews: a slot's lines joined by line breaks (an outage's raw text).
+        ("10:00–13:00\nԱրամ Օրինակյան, Բ. Օրինակյանի ընտանիքներ", "10:00–13:00\n[…], […]"),
+        ("10:00–13:00\n«Ա. Օրինակյան»\nԱՁ, Կորի փողոց 12", "10:00–13:00\n[…], Կորի փողոց 12"),
+        ("Կորի փողոց 12, Արամ\nՕրինակյանի ընտանիք", "Կորի փողոց 12, […]\n[…]"),
     ],
 )
 def test_people_mask_replaces_notes_and_pieces_naming_people(text: str, masked: str) -> None:
@@ -902,3 +911,118 @@ def test_no_line_is_lost_or_misfiled(
     announcement = read(*lines)
     assert [p.street for d in announcement.days for s in d.slots for p in s.places] == streets
     assert announcement.unread == unread
+
+
+# --- Outages (LUY-028) --------------------------------------------------------------------------
+def hashes(announcement: PlannedAnnouncement) -> list[str]:
+    return list(announcement.by_outage())
+
+
+def test_a_slot_keeps_the_line_of_its_region() -> None:
+    """With the day's lead, enough to read the slot again (LUY-102: the district chooses)."""
+    assert slot("Կորի փողոց 12").heading == DISTRICT
+    assert slot("Կորի փողոց 12", "Երևան քաղաքում՝").heading == "Երևան քաղաքում՝"
+    in_yerevan = LEAD.replace("հետևյալ", "Երևանի հետևյալ")  # the old format: no heading
+    ((found,),) = (day.slots for day in read("10:00–13:00 Կորի փողոց 12", lead=in_yerevan).days)
+    assert (found.region, found.heading) == (Region(RegionKind.CITY, "Երևան"), "")
+
+
+def test_an_outage_is_known_by_its_list_without_the_times() -> None:
+    """A time ENA moves updates the stored outage; another day, district or list is another."""
+    first = read(
+        DISTRICT, "10:00–13:00 Կորի փողոց 12", "11:00–12:00 և 12:30–13:30 Գրողների փողոց 1"
+    )
+    spans = [(o.span.starts_at.hour, o.slot.places[0].street) for o in first.by_outage().values()]
+    assert spans == [(6, "Կորի փողոց"), (7, "Գրողների փողոց"), (8, "Գրողների փողոց")]
+    moved = read(
+        DISTRICT, "09:00-12:00 Կորի  փողոց 12,", "ժամը 11:00–12:30 և 13:00–14:00 Գրողների փողոց 1"
+    )
+    assert hashes(moved) == hashes(first)
+    others = [
+        read(DISTRICT, "10:00–13:00 Կորի փողոց 12", lead=LEAD.replace("21-ին", "22-ին")),
+        read("Երևանի Արաբկիր վարչական շրջան՝", "10:00–13:00 Կորի փողոց 12"),
+        read(DISTRICT, "10:00–13:00 Կորի փողոց 14"),
+    ]
+    assert len({hashes(found)[0] for found in (first, *others)}) == 4
+
+
+def test_a_list_repeated_at_the_same_time_is_one_outage_and_at_other_times_two() -> None:
+    found = read(
+        DISTRICT,
+        "10:00–13:00 Կորի փողոց 12",
+        "14:00–15:00 Կորի փողոց 12",
+        "10:00-13:00 Կորի փողոց 12:",
+    )
+    assert [o.span.starts_at.hour for o in found.by_outage().values()] == [6, 10]
+    # 2022-08-09: four slots repeated at their times in the preliminary section.
+    repeated = fixture("2022-08-09-hy.html")
+    spans = sum(len(s.spans) for day in repeated.days for s in day.slots)
+    assert len(repeated.by_outage()) == spans - 4
+    # 2026-10-12: one list of Gegharkunik at two times.
+    tsovinar = "Ծովինար գյուղ՝ 5-րդ թաղամաս մասնակի և հարակից ոչ բնակիչ-բաժանորդներ,"
+    twice = [o for o in fixture("2026-10-11-hy.html").by_outage().values()
+             if o.slot.text.endswith(tsovinar)]  # fmt: skip
+    assert [(o.span.starts_at.hour, o.span.starts_at.minute) for o in twice] == [(7, 0), (8, 30)]
+
+
+def test_the_outages_of_a_hostile_announcement_are_keyed_quickly() -> None:
+    """One list at 20 000 times, a list of 280 000 characters: linear, no NFKC."""
+    region = Region(RegionKind.CITY, "Երևան")
+    start = datetime(2026, 12, 21, 6, tzinfo=UTC)
+    many = tuple(
+        PlannedSlot(region, (Span(start + timedelta(minutes=i), start + timedelta(days=1)),),
+                    (), (), (), (), "10:00–13:00 Կորի փողոց 12")
+        for i in range(20_000)
+    )  # fmt: skip
+    long = PlannedSlot(region, many[0].spans, (), (), (), (), "1:00 " + "1:00 1 ,\ufdfa " * 28_000)
+    announcement = PlannedAnnouncement(
+        Language.HY, (PlannedDay(date(2026, 12, 21), False, LEAD, (*many, long)),), ()
+    )
+    started = perf_counter()
+    assert len(announcement.by_outage()) == 20_001
+    assert perf_counter() - started < 3
+
+
+def test_only_the_armenian_announcement_is_stored() -> None:
+    found = read(DISTRICT, "10:00–13:00 Կորի փողոց 12")
+    (values,) = outage_values(found, page_url(Language.HY))
+    assert values["raw_text"] == f"{LEAD}\n{DISTRICT}\n10:00–13:00 Կորի փողոց 12"
+    with pytest.raises(ValueError, match="Armenian"):
+        outage_values(found._replace(language=Language.RU), page_url(Language.RU))
+
+
+def test_a_slot_holds_a_few_spans_at_most() -> None:
+    """LUY-028's security review: each span is an outage holding all the slot's targets, lines
+    and text; one line of thousands of ranges multiplied them into gigabytes."""
+    ranges = [f"{hour:02}:00-{hour:02}:30" for hour in range(8, 8 + MAX_SPANS + 1)]
+    ((most,),) = (
+        day.slots for day in read(DISTRICT, f"{', '.join(ranges[:-1])} Կորի փողոց 12").days
+    )
+    assert len(most.spans) == MAX_SPANS
+    too_many = read(DISTRICT, f"{', '.join(ranges)} Կորի փողոց 12")
+    assert [day.slots for day in too_many.days] == [()]
+    assert too_many.unread == (f"{', '.join(ranges)} Կորի փողոց 12",)
+    # Ranges on lines of their own, joined by «և» lines.
+    lines = [line for pair in zip(ranges, ["և"] * len(ranges), strict=True) for line in pair]
+    one_by_one = read(DISTRICT, *lines[:-1], "Կորի փողոց 12")
+    assert [day.slots for day in one_by_one.days] == [()]
+    assert one_by_one.unread == (*ranges, "Կորի փողոց 12")  # nothing lost
+
+
+def test_a_page_of_too_many_outages_is_refused_quickly() -> None:
+    lines = [f"10:00–13:00 Կորի փողոց {i}" for i in range(MAX_OUTAGES + 1)]
+    started = perf_counter()
+    with pytest.raises(ParseError, match="too many time slots"):
+        read(DISTRICT, *lines)
+    assert perf_counter() - started < 3
+    assert len(read(DISTRICT, *lines[:-1]).by_outage()) == MAX_OUTAGES
+
+
+def test_the_raw_texts_of_many_slots_are_made_quickly() -> None:
+    """LUY-028's security review: the lead was masked again for every slot (17 s)."""
+    lead = LEAD + " ա," * 600  # a long lead, as many pieces as the mask may cut
+    lines = [f"10:00–13:00 «Բանկ {i}» ՓԲԸ" for i in range(MAX_OUTAGES)]
+    found = read(DISTRICT, *lines, lead=lead)
+    started = perf_counter()
+    assert len(outage_values(found, page_url(Language.HY))) == MAX_OUTAGES
+    assert perf_counter() - started < 3

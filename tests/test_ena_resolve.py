@@ -4,6 +4,7 @@ targets and unparsed lines. Names of people are made up (D-052)."""
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
@@ -27,6 +28,7 @@ from luyska.models import (
     Utility,
 )
 from luyska.parsers.ena import page_url
+from luyska.parsers.ena import resolve as ena_resolve
 from luyska.parsers.ena.emergency import EmergencyLog, outage_values, parse_emergency
 from luyska.parsers.ena.planned import (
     SPAN_ID,
@@ -368,3 +370,21 @@ def test_a_hostile_log_resolves_quickly(resolver: Resolver) -> None:
     for row in found.rows:
         assert resolve_row(resolver, row).lines
     assert perf_counter() - started < 1.0
+
+
+def test_a_rows_mask_lives_as_long_as_the_row(
+    resolver: Resolver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LUY-028: a mask kept by the module cached every address it ever masked (a leak in a
+    long-lived worker); each row now gets its own."""
+    made: list[tuple[str, ...]] = []
+    real = ena_resolve.people_mask
+
+    def counting(people: Iterable[str]) -> Callable[[str], str]:
+        made.append(tuple(people))
+        return real(made[-1])
+
+    monkeypatch.setattr(ena_resolve, "people_mask", counting)
+    for row in log("2026-12-20-hy.html").rows[:3]:
+        resolve_row(resolver, row)
+    assert made == [(), (), ()]

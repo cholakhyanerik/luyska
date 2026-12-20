@@ -189,11 +189,15 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   refuse another language. `content_hash` = source tag + start + `_key(address)` (no case, no
   space beside punctuation), nothing else (never the count: ENA lists an address twice with
   other counts, one outage holds both rows). Never change `_key`: stored hashes would not match.
+  Stored texts (raw texts, malformed rows) go through `people_mask(())` cell by cell (a name in
+  the address must not take the start or the count), cut after it (a mask lengthens: «ԱՁ» →
+  «[…]»); the hashes never.
 - Expiry: open while listed. `close_unlisted(session, log, url, now)` ends (at the fetch's time)
   the page's open emergency outages it no longer lists; never when the log has no row, more than
   `MAX_MALFORMED_SHARE` malformed, or would end over `MAX_CLOSED_SHARE` of the open ones and over
   `CLOSE_FLOOR` (then only with `force=True`, after a person checked the page). Refusals log
-  errors. The upsert reopens a row listed again (LUY-028).
+  errors. The upsert reopens a row listed again (same id, `ends_at` None); `store_emergency`
+  closes after it, in the same transaction.
 
 ## ENA's planned announcement (D-054, `luyska/parsers/ena/planned.py`)
 - `parse_planned(html, Language.HY, now=fetch time)` → `PlannedAnnouncement`: `PlannedDay`s (day,
@@ -202,6 +206,21 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   `street`, `houses` = `parse_houses()`, `partial`, the item as written, `review`); lines that
   fit nowhere in `unread` (→ `UnparsedLine`, `MALFORMED`): an undated lead, a clock that is no
   slot, a slot without a list. Armenian only; `ParseError` without one whole span or over a limit.
+  A slot keeps its region's line as written (`heading`; "" when the lead or the slot's own line
+  names Yerevan).
+- Outages (D-056): one per slot and span, `PlannedAnnouncement.by_outage()`. Key (`_list_key`,
+  never change it): source, day, region, the slot's lines with each time as «#» (`_KEY_TIMES`,
+  the key's own copy of `_TIMES`), casefolded, spaces folded, edge marks out (no NFKC); then the
+  span's order among the distinct spans of that key. A moved time updates the outage; a list
+  repeated at the same time is one outage (2022-08-09's preliminary section), at other times
+  several (2026-10-12). Never key parsed places: a better parser would make every listed outage
+  new. The parsed day and region and the slot's lines are still in the key: `test_outage_keys_stay`
+  pins every fixture's keys; a change that moves them is a decision (CHANGELOG, decisions: the
+  listed outages are stored again). `content_hash` stays internal: never in a URL, the API or a
+  page (it hashes unmasked text). `outage_values`: raw text = lead and `heading` through
+  `people_mask(())` once each, the lines through `people_mask(slot.people)`; the key is the
+  unmasked text's. `MAX_SPANS` a slot (a line of more ranges is unread), `MAX_OUTAGES` a page
+  (`ParseError`): each span is an outage holding all the slot's rows.
 - `people` holds notes naming persons (D-052's markers; a name right before «ընտանիք», glued
   initials included, and initialled names waiting before the note are theirs): personal data.
   A place left by such a note without houses is partial (one home). Storage drops `people` and
@@ -216,7 +235,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   a regex over tags: scripts and attributes fooled it), at most `ANNOUNCEMENT_LENGTH` of markup
   and `TEXT_LENGTH` of text; never BeautifulSoup tree edits (they search siblings, quadratic).
   Per item `LINE_LENGTH` characters, `MAX_ITEM_STREETS` streets, `_MAX_AREAS` areas, settlement
-  nesting capped; per page `MAX_PLACES`; one houses text is read once per slot (memo); quotes
+  nesting capped; per page `MAX_PLACES` and `MAX_OUTAGES`; per slot `MAX_SPANS`; one houses
+  text is read once per slot (memo); quotes
   and brackets get separate stand-in ranges and never leave the module. New guards get a case
   in `test_a_hostile_announcement_is_read_quickly`; keep every loop linear.
 - Items: commas split, but a piece goes on the item before when it holds houses («, 45,
@@ -269,18 +289,46 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   targets. Unknown street: a line, no target.
 - `house_text` is shown to everyone: `shown_houses()` keeps a house's words up to the first one
   that may name someone (a capital word, an initial, a quote, another script; type words and
-  house letters stay); a cut makes the target partial with an `UNREADABLE_HOUSES` line.
+  house letters stay); a cut makes the target partial with an `UNREADABLE_HOUSES` line. The
+  way is cut the same way where it is shown (beside a street that is not the way: a name before
+  «2 նրբ.» reached the house text), but a street's name stays (`_shown_way`: up to three plain
+  capital words a type word follows directly, «ՀԵՐՈՍԻ փող.»); a street found by its way is not
+  partial for it. Line texts keep the way as read.
 - Lines: the emergency row's address cell; a planned place as read (areas, street, way, shown
   houses), never its list item (notes may name people); slot `unread` items as `MALFORMED`.
   Every text goes through `people_mask()` (planned parser: the slot's people notes by first word,
   quoted names with an initial, bracketed remarks and comma/«և» pieces with a marker, with the
-  name words beside them → `PEOPLE`); LUY-028 masks stored raw texts the same way. At most
+  name words beside them → `PEOPLE`; a line break ends a piece and may stand for a space of a
+  note); `outage_values` masks raw texts the same way. At most
   `LINE_LENGTH`, never blank, no NUL; the hash covers outage hash (else page), reason, text.
   New name forms join `test_people_are_never_stored` and the `people_mask` table.
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 279 of 284 with a target,
   planned places 1 052 of 1 210; the rest are directory gaps (LUY-123, LUY-130).
+
+## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
+- Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,
+  source URL, raw text, language and `updated_at`, only where one differs: an unchanged page
+  writes nothing; ids of unchanged rows by a pre-select, and of rows a concurrent run stored
+  by a second; values one per hash), `replace_targets` (the run's multiset against the stored
+  one by `TARGET_KEYS`: only differing outages are rewritten, duplicates are repaired),
+  `insert_lines` (`ON CONFLICT DO NOTHING`: a stored line stays as the
+  admin left it). `_insert()` picks the dialect's INSERT. Nothing commits: the caller's
+  transaction is the run.
+- ENA: `store_emergency(session, resolver, log, url, now, force=)` (upsert, `resolve_row` per
+  `by_outage()` group, malformed rows, then `close_unlisted`); `store_planned(session, resolver,
+  announcement, url)` (`resolve_slot` once per slot, its targets and lines on every span's
+  outage; a slot of notes only keeps its outage; `unread` → `MALFORMED` page lines). Both return
+  `Stored` counts for the run's summary. One `Resolver` per run.
+- A new source: a hash that says what one outage is (times out where the source moves them,
+  raw text, not parsed fields), texts masked where they are made, then the three calls. A
+  repeated run of a fixture returns `Stored(n, 0, 0, 0, 0)` (`tests/test_ena_store.py`).
+- Left: a planned slot ENA withdraws or re-lists with other streets keeps its old outage, and
+  a repeated list that loses one of its times shifts the other's order (LUY-131); a page of new
+  keys every run adds up to `MAX_OUTAGES` rows each time (LUY-031 alerts); a relisted mass of
+  old emergency rows reopens with no cap (LUY-063 alerts no one on a flood); overlapping runs
+  (LUY-029 locks).
 
 ## Outages (D-033)
 - `luyska/models/outage.py`: `Outage` (utility, kind, `starts_at`, optional `ends_at`, original

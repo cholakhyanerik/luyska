@@ -57,6 +57,7 @@ stops where the span closes; its text may hold `TEXT_LENGTH`. A list item longer
 `ParseError` when the page lacks one whole span. Only the Armenian page is read (D-037).
 """
 
+import hashlib
 import re
 import sys
 from collections.abc import Callable, Iterable, Iterator
@@ -66,12 +67,12 @@ from enum import StrEnum
 from functools import lru_cache
 from html.parser import HTMLParser
 from itertools import pairwise
-from typing import Final, NamedTuple
+from typing import Any, Final, NamedTuple
 
 from luyska.addresses.houses import Houses, parse_houses
 from luyska.addresses.normalize import INVISIBLE, StreetType, normalize_name, type_word
 from luyska.languages import Language
-from luyska.models.outage import LINE_LENGTH
+from luyska.models.outage import LINE_LENGTH, OutageKind, Utility
 from luyska.models.text import one_line
 from luyska.parsers.ena import ParseError
 from luyska.times import ONE_DAY, yerevan_date, yerevan_moment
@@ -79,17 +80,21 @@ from luyska.times import ONE_DAY, yerevan_date, yerevan_moment
 __all__ = [
     "ANNOUNCEMENT_LENGTH",
     "MAX_ITEM_STREETS",
+    "MAX_OUTAGES",
     "MAX_PLACES",
+    "MAX_SPANS",
     "PEOPLE",
     "SPAN_ID",
     "TEXT_LENGTH",
     "PlannedAnnouncement",
     "PlannedDay",
+    "PlannedOutage",
     "PlannedPlace",
     "PlannedSlot",
     "Region",
     "RegionKind",
     "Span",
+    "outage_values",
     "parse_planned",
     "people_mask",
 ]
@@ -98,6 +103,10 @@ SPAN_ID: Final = "ctl00_ContentPlaceHolder1_attenbody"
 ANNOUNCEMENT_LENGTH: Final = 2_000_000  # characters of markup; 845 000 seen (2020, Word comments)
 TEXT_LENGTH: Final = 300_000  # characters of text in it; 19 000 seen (2025)
 MAX_PLACES: Final = 5_000  # on one page; 400 seen
+MAX_SPANS: Final = (
+    8  # time ranges of one slot; 2 seen: each is an outage holding all the slot's rows
+)
+MAX_OUTAGES: Final = 1_000  # slots times their spans on one page; 129 seen
 MAX_ITEM_STREETS: Final = 60  # streets one list item may name («Սարի Թաղ 13-28 փողոցներ»: 16)
 
 # --- The span ---------------------------------------------------------------------------------
@@ -250,7 +259,7 @@ _LANES: Final = frozenset(
 )  # ways of a street
 _MAX_WAITING: Final = 100  # names without a type word waiting for a plural one
 PEOPLE: Final = "[…]"  # what storage keeps of a note naming people
-_PEOPLE_PIECES: Final = re.compile(r"(,|;|\s(?:և|եւ)\s)")  # where `people_mask` cuts a text
+_PEOPLE_PIECES: Final = re.compile(r"(,|;|\n|\s(?:և|եւ)\s)")  # where `people_mask` cuts a text
 _MASK_WORDS: Final = re.compile(r"[\s,;]+")
 _MAX_MASKED_NOTES: Final = 1_000  # notes naming people `people_mask` looks for; a page has a few
 # A quoted text, bounded (linear: one scan of at most 120 characters per quote mark), and a
@@ -315,6 +324,9 @@ class PlannedSlot(NamedTuple):
     people: tuple[str, ...]  # notes that name people: personal data, never streets
     unread: tuple[str, ...]  # list items that could not be read (a place's houses: `review`)
     text: str  # the slot's lines as written
+    # The region's line as written («Երևանի Կենտրոն վարչական շրջան»); "" when the day's lead or
+    # the slot's own line names Yerevan. With the lead, the outage's raw text can be read again.
+    heading: str = ""
 
 
 class PlannedDay(NamedTuple):
@@ -324,10 +336,38 @@ class PlannedDay(NamedTuple):
     slots: tuple[PlannedSlot, ...]
 
 
+class PlannedOutage(NamedTuple):
+    """One outage of an announcement: one span of a slot (`PlannedAnnouncement.by_outage`)."""
+
+    day: PlannedDay
+    slot: PlannedSlot
+    span: Span
+    content_hash: str
+
+
 class PlannedAnnouncement(NamedTuple):
     language: Language
     days: tuple[PlannedDay, ...]
     unread: tuple[str, ...]  # lines inside an announcement that fit nowhere, each cut to a line
+
+    def by_outage(self) -> dict[str, PlannedOutage]:
+        """Each outage, by `content_hash`, in the announcement's order: one per slot and span.
+        A slot is known by its day, region and lines without their times (`_list_key`), so a
+        time ENA moves updates the stored outage; a list repeated at other times («11:00-12:15»,
+        «12:30-13:45», 2026-10-12) is told apart by the order of its spans, and one repeated at
+        the same time (a day both announced and in the preliminary section, 2022-08-09) is one
+        outage, the first."""
+        found: dict[str, PlannedOutage] = {}
+        orders: dict[str, dict[Span, int]] = {}
+        for day in self.days:
+            for slot in day.slots:
+                key = _list_key(day.day, slot)
+                order = orders.setdefault(key, {})
+                for span in slot.spans:
+                    nth = order.setdefault(span, len(order))
+                    digest = hashlib.sha256(f"{_SOURCE}\n{key}\n{nth}".encode()).hexdigest()
+                    found.setdefault(digest, PlannedOutage(day, slot, span, digest))
+        return found
 
 
 # --- The span's text --------------------------------------------------------------------------
@@ -443,6 +483,8 @@ def _spans(text: str, day: date) -> list[Span] | None:
     """The time ranges at the start of `text` on `day`; None when one is no time of day."""
     spans: list[Span] = []
     for found in _ONE_RANGE.finditer(text):
+        if len(spans) == MAX_SPANS:
+            return None
         start_hour, start_minute, end_hour, end_minute = map(int, found.groups())
         if start_hour > 23 or start_minute > 59 or end_minute > 59 or end_hour > 24:
             return None
@@ -930,7 +972,7 @@ def people_mask(people: Iterable[str]) -> Callable[[str], str]:
         for note in sorted(
             {n for word in words for n in notes.get(word, ())}, key=len, reverse=True
         ):
-            masked = masked.replace(note, PEOPLE)
+            masked = _replace_note(masked, note)
         masked = _QUOTE_SPAN.sub(
             lambda found: PEOPLE if _INITIAL_NAME.search(found[0]) else found[0], masked
         )
@@ -960,6 +1002,20 @@ def people_mask(people: Iterable[str]) -> Callable[[str], str]:
         return masked
 
     return mask
+
+
+def _replace_note(text: str, note: str) -> str:
+    """`text` with each `note` as `PEOPLE`, where a line break of `text` may stand for a space of
+    the note (the parser joins a slot's lines: a note may span two paragraphs of the page)."""
+    if "\n" not in text:
+        return text.replace(note, PEOPLE)
+    flat = text.replace("\n", " ")  # the same length: positions hold
+    pieces: list[str] = []
+    last = 0
+    while (found := flat.find(note, last)) >= 0:
+        pieces += (text[last:found], PEOPLE)
+        last = found + len(note)
+    return "".join((*pieces, text[last:]))
 
 
 def _name_word(word: str) -> bool:
@@ -1365,6 +1421,7 @@ class _Slot:
     region: Region
     spans: list[Span]
     lines: list[str]
+    heading: str = ""
     text: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -1385,10 +1442,12 @@ class _Reader:
         self.days: list[PlannedDay] = []
         self.unread: list[str] = []
         self.places = 0
+        self.outages = 0
         self.preliminary = False
         self.footer = False
         self.day: _Day | None = None
         self.region: Region | None = None
+        self.heading = ""  # the line of `region`
         self.slot: _Slot | None = None
         self.more_times = False
 
@@ -1403,12 +1462,15 @@ class _Reader:
         if not "".join(slot.text).strip(" ,;:։"):
             self.unread += (line[:LINE_LENGTH] for line in slot.lines)  # a time and no list
             return
+        self.outages += len(slot.spans)
+        if self.outages > MAX_OUTAGES:
+            raise ParseError("the planned announcement has too many time slots")
         reading = _read_list("".join(slot.text), slot.region, MAX_PLACES - self.places)
         self.places += len(reading.places)
         self.day.slots.append(
             PlannedSlot(slot.region, tuple(slot.spans), tuple(reading.places),
                         (*slot.notes, *reading.notes), tuple(reading.people),
-                        tuple(reading.unread), "\n".join(slot.lines))
+                        tuple(reading.unread), "\n".join(slot.lines), slot.heading)
         )  # fmt: skip
 
     def close_day(self) -> None:
@@ -1418,6 +1480,7 @@ class _Reader:
             self.days.append(PlannedDay(day.day, day.preliminary, day.lead, tuple(day.slots)))
         self.day = None
         self.region = None
+        self.heading = ""
 
     def open_slot(self, line: str, times: re.Match[str], region: Region | None) -> None:
         spans = None if self.day is None else _spans(times[0], self.day.day)
@@ -1426,11 +1489,15 @@ class _Reader:
             self.skip(line)
             return
         if self.more_times and self.slot is not None and not self.slot.text:
+            if len(self.slot.spans) + len(spans) > MAX_SPANS:
+                self.close_slot()  # its times and no list: unread
+                self.skip(line)
+                return
             self.slot.spans += spans
             self.slot.lines.append(line)
         else:
             self.close_slot()
-            self.slot = _Slot(region, spans, [line])
+            self.slot = _Slot(region, spans, [line], self.heading if region is self.region else "")
         self.more_times = False
         if rest := line[times.end() :].strip():
             self.slot.text.append(rest)
@@ -1499,6 +1566,7 @@ class _Reader:
         if (region := _region(line)) is not None:
             self.close_slot()
             self.region = region
+            self.heading = line[:LINE_LENGTH]
             return
         if times is not None:
             self.open_slot(line, times, self.default_region())
@@ -1523,3 +1591,66 @@ def parse_planned(html: str, language: Language, *, now: datetime) -> PlannedAnn
         reader.read(line)
     reader.close_day()
     return PlannedAnnouncement(language, tuple(reader.days), tuple(reader.unread))
+
+
+# --- Outages ----------------------------------------------------------------------------------
+_SOURCE: Final = "ena-planned"  # opens every key: no other source's outage can share one
+# The key's own copies of `_TIMES` and `_EDGE_MARKS` (2026-12-20): a change to the parser's must not
+# move stored keys. `test_outage_keys_stay` pins the keys of every fixture.
+_KEY_CLOCK: Final = r"\d{1,2}\s?[:։.]\s?\d{2}"
+_KEY_UNTIL: Final = (
+    r"(?:\s*[-–—‐‑−]\s*(?:ից\s+(?:մինչ(?:և|եւ)\s+)?)?|\s+ից\s+(?:մինչ(?:և|եւ)\s+)?|\s+)?"
+)
+_KEY_RANGE: Final = f"{_KEY_CLOCK}{_KEY_UNTIL}{_KEY_CLOCK}"
+_KEY_TIMES: Final = re.compile(
+    rf"(?:ժամը\s+)?{_KEY_RANGE}(?:\s*(?:և|եւ|,)\s*{_KEY_RANGE})*(?:\s?-\s?ն(?!\w))?",
+    re.IGNORECASE,
+)
+_KEY_EDGES: Final = " ՝`'.․:։,;"
+_KEY_SPACE: Final = re.compile(r" ?([^\w ]) ?")  # a space beside punctuation
+
+
+def _list_key(day: date, slot: PlannedSlot) -> str:
+    """What tells a slot's outages from others: the source, the day, the region and the slot's
+    lines with each time as «#», without case, line breaks, spaces beside punctuation or marks
+    at the ends (ENA ended a list repeated in the preliminary section with «:» for «,»). Never
+    change it: stored hashes would no longer match. The parsed day and region and the slot's
+    lines are part of it, so a parser change that moves a heading or a line between slots moves
+    keys too (`test_outage_keys_stay` fails: note it, the listed outages are stored again). No
+    NFKC: a list may be 300 000 characters, and NFKC is quadratic on some runs (D-040)."""
+    listing = " ".join(_KEY_TIMES.sub("#", slot.text).casefold().split())
+    listing = _KEY_SPACE.sub(r"\1", listing).strip(_KEY_EDGES)
+    region = f"{slot.region.kind}\n{slot.region.name.casefold()}"
+    key = f"{_SOURCE}\n{day.isoformat()}\n{region}\n{listing}"
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def outage_values(announcement: PlannedAnnouncement, source_url: str) -> list[dict[str, Any]]:
+    """The `Outage` columns of the announcement's outages, one per `content_hash` (for the
+    upsert). The raw text is the day's lead, the region's line and the slot's lines, enough to
+    read the slot again (LUY-102). The lines go through `people_mask(slot.people)` (D-052), the
+    lead and the heading through `people_mask(())` on their own, once each: a note masked in
+    the lines never takes them. The key is the unmasked text's: a change of the mask changes no
+    outage."""
+    if announcement.language is not Language.HY:
+        raise ValueError("only ENA's Armenian page is stored (D-037)")
+    plain = people_mask(())  # its cache holds each lead and heading once
+    texts: dict[int, str] = {}  # by slot: its spans share the text
+    values: list[dict[str, Any]] = []
+    for digest, (day, slot, span, _) in announcement.by_outage().items():
+        if (text := texts.get(id(slot))) is None:
+            parts = (plain(day.lead), plain(slot.heading), people_mask(slot.people)(slot.text))
+            text = texts[id(slot)] = "\n".join(part for part in parts if part)
+        values.append(
+            {
+                "utility": Utility.POWER,
+                "kind": OutageKind.PLANNED,
+                "starts_at": span.starts_at,
+                "ends_at": span.ends_at,
+                "source_url": source_url,
+                "raw_text": text,
+                "language": announcement.language,
+                "content_hash": digest,
+            }
+        )
+    return values

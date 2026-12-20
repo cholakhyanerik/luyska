@@ -1226,3 +1226,58 @@ Format: `D-NNN · date · decision` — why; alternatives.
   choice); no line for waiting places (nothing would find them when villages come); a district
   target with the house in `house_text` (CHECK refuses it); one line per slot (loses which place
   failed); the list item as line text with names masked (the parser cannot find every name).
+- **D-056 · 2026-12-20 · Storing a run (LUY-028): `luyska.parsers.store` upserts outages with one
+  `INSERT … ON CONFLICT (content_hash) DO UPDATE` of start, end, source URL, raw text, language
+  and `updated_at`, only where one of them differs; an outage's targets are replaced when the
+  run's multiset differs from the stored one; lines are inserted `ON CONFLICT DO NOTHING`.
+  `luyska.parsers.ena.store` runs ENA's pages: the log (then `close_unlisted`, same
+  transaction) and the planned announcement (a slot resolved once, its rows on each span's
+  outage). A planned outage is one span of a slot, keyed by the source, the day, the region and
+  the slot's lines with each time as «#» (casefolded, spaces folded, no end marks; the key's own
+  copy of the time pattern), then the span's order among the distinct spans of that key: a list
+  repeated at the same time is one outage. Its raw text is the day's lead and the region's line
+  as written (new `PlannedSlot.heading`), each through `people_mask(())`, and the slot's lines
+  through `people_mask(slot.people)`; emergency texts are masked cell by cell and cut after;
+  hashes keep ENA's unmasked text. A slot holds at most 8 spans, a page 1 000 outages.** Why: a
+  key without the times makes a moved slot update its outage (LUY-062 says "moved": its key
+  holds the announced start) instead of a second outage that alerts again beside the old one.
+  The fixtures show both repeats: 2022-08-09 and 2024-02-24 list slots of a day again in their
+  preliminary sections at the same times (one event: one outage), 2026-10-12 one Gegharkunik
+  list at 11:00–12:15 and 12:30–13:45 (two outages). The day and the region stay in the key: the
+  same list on another day or in another district is another outage. Keying ENA's lines, not
+  the parsed places, keeps the keys when the list parser improves (LUY-130 will); the parsed day
+  and region and the slot's lines still count, so `test_outage_keys_stay` pins a digest of every
+  fixture's keys and a change that moves them is a decision of its own. Folding absorbs
+  respacing and Word's paragraphs; NFKC is left out (quadratic on U+FDFA, D-040; lines are
+  cleaned). Updating only on a difference makes `updated_at` mean "last changed" and lets a page
+  fetched every 30 minutes write nothing (no dead tuples in PostgreSQL); RETURNING gives the
+  written rows, a pre-select the unchanged ones' ids, a second select any a concurrent run
+  stored. The lead and heading make the raw text readable again by `parse_planned` (LUY-102:
+  the district chooses between streets); changing what the raw text holds later costs nothing
+  (the next run updates it; the key ignores it). Hashes of ENA's own text stay when the mask is
+  tightened; they stay internal. Review: the reviewer agent found the lead, heading and lines
+  masked as one text, so a note spanning two paragraphs took everything from the lead's last
+  comma (day, district, time), one masked emergency text losing the second row's start and both
+  counts, targets compared as sets (duplicates of overlapping runs never repaired), and keys
+  depending on the parser's patterns with nothing pinning them. The security-auditor agent
+  found one line of thousands of time ranges multiplying a slot's rows into gigabytes (each span
+  an outage holding all of them), a masked malformed row longer than `LINE_LENGTH` failing the
+  whole run for as long as ENA listed it («ԱՁ» → «[…]»), the lead masked again for each of 15 000
+  slots (17 s), a first name kept across a line break, and a name before a lane (««…» ԱՁ 2 նրբ.
+  6») reaching `house_text`, shown to everyone (LUY-027's code: `shown_houses` now cuts the way
+  as it cuts houses, where the way is shown). A second pass of the reviewer agent found that cut
+  taking streets inside blocks too («ԱԵՐԱՑԻԱ թաղ. ՀԵՐՈՍԻ փող. 5» became house 5 of the block and
+  a false `UNREADABLE_HOUSES` line: ENA writes names in capitals), so up to three plain capital
+  words that a type word follows directly stay (a street's name, public); an initial, a quote,
+  another script or a word of two letters («ԱՁ») still cut it. One of the fixtures' 115 ways is
+  cut (a marz place); line texts keep the way as read (masked, for admins). Each has a test. Left: a repeated list that loses one of its times shifts the other's order (a false
+  "moved"; LUY-131 matches by start), a withdrawn slot keeps its outage (LUY-131), a page of new
+  keys every run adds up to 1 000 rows each time (LUY-031 alerts), a relisted mass of old
+  emergency rows reopens without a cap (LUY-063 alerts no one on a flood), overlapping runs
+  (LUY-029 takes an advisory lock), unread lines of a page share one hash across announcements
+  (rare: one in the fixtures; LUY-102 deletes resolved lines after 30 days). Alternatives: times
+  in the key (a moved slot is a second outage); the parsed places as key (keys move with the
+  parser); one outage per slot with its spans in a child table (a migration, and alerts are per
+  outage); ordering a list's spans by start (a withdrawn earlier time shifts it the same way);
+  updating every row each run (`updated_at` meaningless, 925 writes every 30 minutes);
+  select-then-insert (two overlapping runs collide on the unique index).

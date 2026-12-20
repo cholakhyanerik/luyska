@@ -4,8 +4,9 @@
   announcement's Yerevan wall time goes through `yerevan_moment()`), the original text with
   its language and source URL (`.claude/rules/python.md`: keep both for every outage), and a
   `content_hash` that is unique, so a repeated fetch finds the outage it already stored
-  (upsert rules: LUY-028). `ends_at` is None while no end is known (ENA's emergency log gives
-  only the start); otherwise it is after `starts_at`. An open-ended outage drops out of the
+  (`luyska.parsers.store.upsert_outages`; each source's hash says what one outage is).
+  `ends_at` is None while no end is known (ENA's emergency log gives only the start);
+  otherwise it is after `starts_at`. An open-ended outage drops out of the
   plain overlap test `ends_at > start`: queries add `or_(Outage.ends_at.is_(None), …)`; it stays
   open only while ENA lists it (`parsers.ena.emergency.close_unlisted`, D-053), and display
   shows "from 09:00" (`format_time_range` needs an end).
