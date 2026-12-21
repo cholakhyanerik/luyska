@@ -7,7 +7,9 @@ Armenian is stored, D-037) with `limit=PAGE_LIMIT`, notes the fetch's time, then
 - `ena-emergency`: `parse_emergency` → `store_emergency` at the fetch's time, which ends the
   outages the page no longer lists (`close_unlisted`; `force_close` lets a person who checked
   the page end that many at once beyond D-053's cap);
-- `ena-planned`: `parse_planned(now=` the fetch's time `)` → `store_planned`.
+- `ena-planned`: `parse_planned(now=` the fetch's time `)` → `store_planned` at the fetch's time,
+  which withdraws the coming outages of the page's days it no longer lists (`withdraw_unlisted`;
+  `force_withdraw` lets a person who checked the page withdraw that many beyond its guards).
 
 Each part is one transaction: it commits when stored and rolls back alone when it fails, and
 the next part still runs. On PostgreSQL it runs under `_PART_LIMITS` (statement, lock and idle
@@ -91,7 +93,8 @@ class Part(NamedTuple):
         s = self.stored
         return (
             f"{self.name}: {s.outages} outages, {s.new} new, {s.changed} changed,"
-            f" {s.retargeted} retargeted, {s.lines} new lines, {s.closed} closed"
+            f" {s.retargeted} retargeted, {s.lines} new lines, {s.closed} closed,"
+            f" {s.withdrawn} withdrawn"
         )
 
 
@@ -181,7 +184,11 @@ def _run_part(session: Session, name: str, store: Callable[[], Stored]) -> Part:
 
 
 def _run(
-    session: Session, fetcher: Fetcher, force_close: int, clock: Callable[[], datetime]
+    session: Session,
+    fetcher: Fetcher,
+    force_close: int,
+    force_withdraw: int,
+    clock: Callable[[], datetime],
 ) -> list[Part]:
     url = page_url(Language.HY)
     try:
@@ -216,7 +223,12 @@ def _run(
             session,
             "ena-planned",
             lambda: store_planned(
-                session, resolver(), parse_planned(html, Language.HY, now=fetched_at), url
+                session,
+                resolver(),
+                parse_planned(html, Language.HY, now=fetched_at),
+                url,
+                fetched_at,
+                force=force_withdraw,
             ),
         ),
     ]
@@ -227,10 +239,12 @@ def run_ena(
     fetcher: Fetcher,
     *,
     force_close: int = 0,
+    force_withdraw: int = 0,
     clock: Callable[[], datetime] = utc_now,
 ) -> list[Part]:
     """Fetch ENA's Armenian page and store its parts (the module docstring); `clock` gives the
-    fetch's time, `force_close` how many unlisted outages a person allows to end at once. The
+    fetch's time, `force_close` how many unlisted emergency outages a person allows to end at
+    once, `force_withdraw` how many unlisted planned ones to withdraw at once. The
     parts in `PARTS` order: all failed when the page or the lock's connection fails, all
     skipped when another run holds the lock."""
     try:
@@ -238,7 +252,7 @@ def run_ena(
             if not held:
                 logger.warning("ENA: skipped, another run holds the lock")
                 return [Part(name, skipped=True) for name in PARTS]
-            return _run(session, fetcher, force_close, clock)
+            return _run(session, fetcher, force_close, force_withdraw, clock)
     except SQLAlchemyError as error:  # the lock's connection; the parts catch their own
         message = _database_error(error)
         logger.error("ENA: %s", message)

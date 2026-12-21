@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.11] - 2026-12-21
+
+### Added
+- Withdrawn planned outages (LUY-131, D-060): `Outage.cancelled_at` (additive migration),
+  set at the fetch's time on each coming planned outage of a day the page still announces
+  that the run no longer lists; never deleted, and live again (same id) when listed again. A
+  day that left the page and an outage that began are never withdrawn. Each day is decided
+  alone: it keeps its outages when more than 5 % of the announcement is unread, a line holding
+  a time is unread in it, it lists no slot, or it would lose more than 2 and more than a
+  quarter of its coming outages (earlier withdrawals counted, edits not), unless `flask
+  parse-outages --force-withdraw COUNT` allows that many (the count the refusal logged; never
+  read from the environment). Refused days are logged as errors, withdrawals as warnings.
+- `PlannedAnnouncement.unread_days`: the day of each unread line holding a time.
+- New planned outages take the run's fetch time as `created_at`.
+- `Stored.withdrawn`; each part's summary line ends with ", N withdrawn".
+
+### Changed
+- A planned list's times are matched to its stored outages by start, then a moved time to a
+  live one left that has not begun, then a new outage (`match_spans`); outage keys of a first
+  run are unchanged (`test_outage_keys_stay`).
+- `tests/test_db.py` reads a CREATE TABLE's parts at the commas outside brackets: SQLite puts a
+  column `ADD COLUMN` adds after the last one. The migration uses plain ALTERs, not batch mode.
+- `store_planned` takes the fetch's time and `force` (both optional: old calls still work).
+
+### Fixed
+- A list repeated at two times that lost one gave the remaining time the lost one's outage (a
+  false "moved") and kept its own; a list that gained an earlier time moved its outage there.
+- A slot ENA re-listed with other streets kept its old outage beside the new one.
+- A list's moved time could take an outage that had already begun, rewriting what happened
+  (found in review).
+
 ## [0.3.10] - 2026-12-21
 
 ### Changed

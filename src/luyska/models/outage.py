@@ -10,6 +10,11 @@
   plain overlap test `ends_at > start`: queries add `or_(Outage.ends_at.is_(None), …)`; it stays
   open only while ENA lists it (`parsers.ena.emergency.close_unlisted`, D-053), and display
   shows "from 09:00" (`format_time_range` needs an end).
+  `cancelled_at` is set when the source withdrew a planned outage before it began: the page
+  still announces its day but no longer lists it (`parsers.ena.store.withdraw_unlisted`,
+  D-060). A withdrawn outage is not coming: queries of live outages add
+  `Outage.cancelled_at.is_(None)`; a cancellation notice (LUY-062) reads it. Listed again, the
+  outage is live once more, with the same id (the upsert clears it).
   `created_at` / `updated_at` are set by the ORM and Core UPDATEs; an upsert's `set_` must set
   `updated_at` itself, and changing only the targets leaves it alone.
 - `source_url` is rendered as a link, so it must be an `http(s)://` URL (the ORM refuses
@@ -164,6 +169,7 @@ class Outage(db.Model):
     content_hash: Mapped[str] = mapped_column(String(_HASH_LENGTH))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+    cancelled_at: Mapped[datetime | None]  # withdrawn by the source (LUY-131)
 
     targets: Mapped[list[OutageTarget]] = relationship(
         back_populates="outage", cascade="all, delete-orphan", passive_deletes=True

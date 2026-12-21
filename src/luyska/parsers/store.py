@@ -8,8 +8,9 @@ when the run's differ, unparsed lines inserted once. Source-neutral; ENA's runs:
   the times out) and an emergency row listed again reopens its outage (`ends_at` back to None,
   same id: D-053); `source_url` too, as closing scopes by it. The update runs only when one of
   them differs, so `updated_at` (set by the `set_`: ON CONFLICT runs no `onupdate`) says when
-  the outage last changed, and an unchanged page writes no row. Concurrent runs cannot insert
-  a hash twice.
+  the outage last changed, and an unchanged page writes no row. An outage the run lists is
+  live: a withdrawn one (`cancelled_at`, LUY-131) listed again is cleared, same id, and counts
+  as changed. Concurrent runs cannot insert a hash twice.
 - `replace_targets(session, resolved)`: per outage id, the run's `Resolved`; an outage whose
   stored targets differ from the run's (an alias learned since, a better parser) loses them and
   gets the run's. Unchanged outages are not written. Targets are compared as multisets: a
@@ -49,10 +50,11 @@ class Stored(NamedTuple):
 
     outages: int  # on the page
     new: int
-    changed: int  # times, raw text, source URL or a reopened end
+    changed: int  # times, raw text, source URL, a reopened end or a withdrawal undone
     retargeted: int  # outages whose targets were replaced (new outages with targets included)
     lines: int  # new unparsed lines
     closed: int = 0  # emergency outages the page no longer lists
+    withdrawn: int = 0  # planned outages of a day the page announces that it no longer lists
 
 
 def _insert(session: Session, table: sa.Table) -> postgresql.Insert | sqlite.Insert:
@@ -94,8 +96,15 @@ def upsert_outages(
     insert = _insert(session, _OUTAGE)
     upsert = insert.on_conflict_do_update(
         index_elements=[_OUTAGE.c.content_hash],
-        set_={**{name: insert.excluded[name] for name in _CHANGING}, "updated_at": utc_now()},
-        where=sa.or_(*(_OUTAGE.c[n].is_distinct_from(insert.excluded[n]) for n in _CHANGING)),
+        set_={
+            **{name: insert.excluded[name] for name in _CHANGING},
+            "cancelled_at": None,  # listed: live again
+            "updated_at": utc_now(),
+        },
+        where=sa.or_(
+            *(_OUTAGE.c[n].is_distinct_from(insert.excluded[n]) for n in _CHANGING),
+            _OUTAGE.c.cancelled_at.is_not(None),
+        ),
     ).returning(_OUTAGE.c.content_hash, _OUTAGE.c.id)
     written = dict(session.execute(upsert, values).all())
     ids = {**known, **written}

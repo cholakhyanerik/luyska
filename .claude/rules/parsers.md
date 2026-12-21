@@ -233,10 +233,12 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Outages (D-056): one per slot and span, `PlannedAnnouncement.by_outage()`. Key (`_list_key`,
   never change it): source, day, region, the slot's lines with each time as «#» (`_KEY_TIMES`,
   the key's own copy of `_TIMES`), casefolded, spaces folded, edge marks out (no NFKC); then the
-  span's order among the distinct spans of that key. A moved time updates the outage; a list
-  repeated at the same time is one outage (2022-08-09's preliminary section), at other times
-  several (2026-10-12). Never key parsed places: a better parser would make every listed outage
-  new. The parsed day and region and the slot's lines are still in the key: `test_outage_keys_stay`
+  span's order among the list's outages (`outage_hash`). `match_spans` gives the orders (D-060):
+  the stored outage of the span's start (live first), else a live one left that has not begun
+  (a moved time), else the lowest order free; nothing stored, the order the spans appear in. A moved time updates
+  the outage; a list repeated at the same time is one outage (2022-08-09's preliminary
+  section), at other times several (2026-10-12); one that loses a time keeps the other's.
+  Never key parsed places: a better parser would make every listed outage new. The parsed day and region and the slot's lines are still in the key: `test_outage_keys_stay`
   pins every fixture's keys; a change that moves them is a decision (CHANGELOG, decisions: the
   listed outages are stored again). `content_hash` stays internal: never in a URL, the API or a
   page (it hashes unmasked text). `outage_values`: raw text = lead and `heading` through
@@ -341,19 +343,34 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   transaction is the run.
 - ENA: `store_emergency(session, resolver, log, url, now, force=)` (upsert, `resolve_row` per
   `by_outage()` group, malformed rows, then `close_unlisted`); `store_planned(session, resolver,
-  announcement, url)` (`resolve_slot` once per slot, its targets and lines on every span's
-  outage; a slot of notes only keeps its outage; `unread` → `MALFORMED` page lines). Both return
-  `Stored` counts for the run's summary. One `Resolver` per run.
+  announcement, url, now, force=)` (`stored_lists` finds each list's stored outages by hash,
+  `by_outage(stored)` matches them; `resolve_slot` once per slot, its targets and lines on
+  every span's outage; a slot of notes only keeps its outage; `unread` → `MALFORMED` page
+  lines; then `withdraw_unlisted`). Both return `Stored` counts for the run's summary. One
+  `Resolver` per run.
+- Withdrawal (D-060, `withdraw_unlisted`): a live planned outage of the page that starts after
+  the fetch, on a day the announcement still announces, and that the run no longer lists gets
+  `cancelled_at` (the fetch's time); never deleted; the upsert clears it when it is listed
+  again (same id). A day that left the page keeps its outages (a new announcement), and so
+  does one that began. Each day is decided alone; it keeps its outages when more than
+  `MAX_UNREAD_SHARE` of the announcement is unread, an unread line holding a time lies in it or
+  outside any day (`PlannedAnnouncement.unread_days`), it lists no slot, or its losses pass
+  `WITHDRAW_FLOOR` and `MAX_WITHDRAWN_SHARE` of its outages stored by the run of the newest
+  loss (`created_at` is the run's fetch time for planned outages: a re-keyed page's new ones
+  never dilute the base). Losses: its unlisted coming outages, earlier withdrawals included
+  unless their run stored an outage of the day at an overlapping time (an edit). Refused days
+  go when `force` (`--force-withdraw`) covers all of them. Each refused day logs an error
+  (date and counts), every withdrawal a warning. `stored_lists` reads at most
+  `MAX_LIST_ORDERS` orders of a list (beyond: an error).
 - A new source: a hash that says what one outage is (times out where the source moves them,
   raw text, not parsed fields), texts masked where they are made, then the three calls. A
   repeated run of a fixture returns `Stored(n, 0, 0, 0, 0)` (`tests/test_ena_store.py`).
-- Left: a planned slot ENA withdraws or re-lists with other streets keeps its old outage, and
-  a repeated list that loses one of its times shifts the other's order (LUY-131); a page of new
-  keys every run adds up to `MAX_OUTAGES` rows each time (LUY-031 alerts); a relisted mass of
-  old emergency rows reopens with no cap (LUY-063 alerts no one on a flood).
+- Left: a page of new keys every run adds up to `MAX_OUTAGES` rows each time (LUY-031 alerts);
+  a relisted mass of old emergency rows reopens with no cap (LUY-063 alerts no one on a flood);
+  a whole day ENA cancels leaves the page and is not withdrawn (D-060).
 
 ## A run (D-057, `luyska/parsers/ena/job.py`, `flask parse-outages`)
-- `run_ena(session, fetcher, force_close=, clock=)`: the run's lock, one fetch of the Armenian
+- `run_ena(session, fetcher, force_close=, force_withdraw=, clock=)`: the run's lock, one fetch of the Armenian
   page (`limit=PAGE_LIMIT`, `MAX_BODY`: what both parsers may read), the fetch's time from
   `clock`, then the parts `ena-emergency` and `ena-planned` (`PARTS`), each one transaction:
   commit when stored, roll back alone when it fails (`_rollback` survives a broken
@@ -372,10 +389,10 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   object: it keeps the page and the frames, D-028), database errors by class names
   (`IntegrityError (UniqueViolation)`: their text holds the parameters in development),
   anything else by class, place and our innermost line (`_origin`).
-- The command: `flask --app luyska parse-outages [--force-close COUNT]`; one line per part on
-  stdout (`Part.summary()`), exit 1 when a part `failed`. `--force-close` is never read from the
-  environment (`allow_from_autoenv=False`: Flask reads `FLASK_<COMMAND>_<OPTION>`; set once, it
-  would lift the cap every run). The parsers are imported inside it (0.2 s each web worker would
+- The command: `flask --app luyska parse-outages [--force-close COUNT] [--force-withdraw
+  COUNT]`; one line per part on stdout (`Part.summary()`), exit 1 when a part `failed`. The
+  force options are never read from the environment (`allow_from_autoenv=False`: Flask reads
+  `FLASK_<COMMAND>_<OPTION>`; set once, it would lift the cap every run). The parsers are imported inside it (0.2 s each web worker would
   pay). The job commits per part, unlike other commands (D-057). Tests:
   `tests/test_parse_outages.py`, a page joined from two fixtures behind `httpx.MockTransport`.
 
@@ -387,6 +404,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - The resolver keeps a target's street and district inside its city; nothing else checks it.
 - An open emergency outage (`ends_at` None) is one ENA still lists (D-053); planned ones always
   have an end.
+- A withdrawn planned outage (`cancelled_at` set, D-060) is not coming: queries of live outages
+  add `Outage.cancelled_at.is_(None)`; LUY-062's cancellation notice reads it.
 
 ## Parsing rules
 - Store the raw text + source URL always. Never drop an unparsed line: save it with a reason

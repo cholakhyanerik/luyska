@@ -361,11 +361,21 @@ POSTGRES_SCHEMA = sa.text("""
 
 def sqlite_definition(sql: str | None) -> str | None:
     """A CREATE TABLE with its columns and constraints sorted: SQLite keeps the statement as
-    written, and Alembic writes the constraints in another order than `create_all()`."""
+    written, Alembic writes the constraints in another order than `create_all()`, and SQLite
+    puts a column `ALTER TABLE … ADD COLUMN` adds after the last one, joined by a bare ", "
+    (LUY-131's migration): the parts are split at the commas outside brackets."""
     if sql is None or not sql.startswith("CREATE TABLE "):
         return sql
-    head, _, body = sql.partition("(\n\t")
-    return head + "(" + ", ".join(sorted(body.removesuffix("\n)").split(", \n\t"))) + ")"
+    head, _, body = sql.partition("(")
+    parts, depth, start = [], 0, 0
+    body = body.strip().removesuffix(")")
+    for at, char in enumerate(body):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if char == "," and not depth:
+            parts.append(body[start:at].strip())
+            start = at + 1
+    parts.append(body[start:].strip())
+    return head.strip() + " (" + ", ".join(sorted(parts)) + ")"
 
 
 def schema(app: Flask, *, any_order: bool = False) -> set[tuple[str, str, str | None]]:

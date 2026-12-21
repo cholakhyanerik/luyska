@@ -24,8 +24,10 @@ from luyska.languages import Language
 from luyska.models import Outage, OutageKind
 from luyska.parsers import fetch
 from luyska.parsers.ena import emergency, job, page_url
+from luyska.parsers.ena import store as ena_store
 from luyska.parsers.ena.emergency import TABLE_ID, parse_emergency
 from luyska.parsers.ena.job import PAGE_LIMIT, Part, run_ena
+from luyska.parsers.ena.planned import SPAN_ID
 from luyska.parsers.fetch import Fetcher
 from luyska.parsers.store import Stored
 
@@ -37,12 +39,23 @@ LOG = (FOLDER / "2026-12-20-hy.html").read_bytes()
 PAGE = PLANNED + LOG
 ROWS = parse_emergency(LOG.decode("utf-8"), Language.HY).rows
 OUTAGES = len({row.content_hash for row in ROWS})  # 925
+LEAD = (
+    "«Հայաստանի էլեկտրական ցանցեր» ՓԲԸ-ն տեղեկացնում է, որ դեկտեմբերի 21-ին կդադարեցվի"
+    " հետևյալ հասցեների էլեկտրամատակարարումը`"
+)
+SLOTS = [f"{hour:02}:00–{hour:02}:30 Կորի փողոց {hour}" for hour in range(9, 17)]
 
 
 def table(rows: list[tuple[str, ...]]) -> bytes:
     """ENA's table of `rows` (cells as they are)."""
     body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in r) + "</tr>" for r in rows)
     return f'<table id="{TABLE_ID}"><tbody>{body}</tbody></table>'.encode()
+
+
+def announcement(*slots: str) -> bytes:
+    """A made-up planned announcement of the 21st of December (after `NOW`) in Kentron."""
+    lines = (LEAD, "Երևանի Կենտրոն վարչական շրջան՝", *slots)
+    return f'<span id="{SPAN_ID}">{"".join(f"<p>{line}</p>" for line in lines)}</span>'.encode()
 
 
 def log_of(keep: Callable[[int], bool]) -> bytes:
@@ -114,8 +127,10 @@ def test_the_command_stores_both_parts_and_a_second_run_adds_nothing(
     code, output = invoke(app)
     assert code == 0, output
     assert output.splitlines() == [
-        f"ena-emergency: {OUTAGES} outages, 0 new, 0 changed, 0 retargeted, 0 new lines, 0 closed",
-        f"ena-planned: {planned} outages, 0 new, 0 changed, 0 retargeted, 0 new lines, 0 closed",
+        f"ena-emergency: {OUTAGES} outages, 0 new, 0 changed, 0 retargeted, 0 new lines, 0 closed,"
+        " 0 withdrawn",
+        f"ena-planned: {planned} outages, 0 new, 0 changed, 0 retargeted, 0 new lines, 0 closed,"
+        " 0 withdrawn",
     ]
 
 
@@ -185,6 +200,36 @@ def test_force_close_ends_a_mass_of_unlisted_outages(
     code, output = invoke(app, "--force-close", str(closed))
     assert code == 0, output
     assert f", {closed} closed" in output.splitlines()[0]
+
+
+def test_force_withdraw_withdraws_a_mass_of_unlisted_planned_outages(
+    app: Flask,
+    seeded: SQLAlchemy,
+    command: list[Answer],
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LUY-131: a page that no longer lists most coming outages of its day withdraws none unless
+    a person allows that many (the count the refusal logged); never from the environment."""
+    real = job.run_ena  # the command runs on the clock: these outages must lie ahead of it
+    monkeypatch.setattr(
+        job, "run_ena", lambda *args, **options: real(*args, clock=lambda: NOW, **options)
+    )
+    command[:] = [announcement(*SLOTS) + LOG]
+    assert invoke(app)[0] == 0
+    command[:] = [announcement(SLOTS[0]) + LOG]
+    monkeypatch.setenv("FLASK_PARSE_OUTAGES_FORCE_WITHDRAW", "7")
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        code, output = invoke(app)
+    assert code == 0, output  # stored; the refusal is an error for the alert (LUY-031)
+    assert "planned announcement, 21.12.2026: 7 unlisted coming outage(s) not withdrawn; the day lost 7 of 8: a cut or changed page? (if the page is right, force 7)" in caplog.text  # fmt: skip  # noqa: E501
+    assert output.splitlines()[1].endswith(", 0 withdrawn")
+    assert invoke(app, "--force-withdraw", "6")[1].splitlines()[1].endswith(", 0 withdrawn")
+    code, output = invoke(app, "--force-withdraw", "7")
+    assert code == 0, output
+    assert output.splitlines()[1].endswith(", 7 withdrawn")
+    withdrawn = sa.select(sa.func.count()).where(Outage.cancelled_at.is_not(None))
+    assert seeded.session.scalar(withdrawn) == 7
 
 
 # --- Failures -----------------------------------------------------------------------------------

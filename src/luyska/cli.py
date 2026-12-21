@@ -43,8 +43,17 @@ def seed_addresses_command() -> None:
     help="After checking ENA's page: let up to COUNT emergency outages it no longer lists end at"
     " once (the count a refused close logged).",
 )
+@click.option(
+    "--force-withdraw",
+    type=click.IntRange(min=0),
+    default=0,
+    metavar="COUNT",
+    allow_from_autoenv=False,  # never FLASK_PARSE_OUTAGES_FORCE_WITHDRAW: set once, it stays
+    help="After checking ENA's page: let up to COUNT coming planned outages it no longer lists"
+    " be withdrawn at once (the count a refused withdrawal logged).",
+)
 @with_appcontext
-def parse_outages_command(force_close: int) -> None:
+def parse_outages_command(force_close: int, force_withdraw: int) -> None:
     """Fetch ENA's outage page and store its emergency log and planned announcement.
 
     Each part commits on its own; a part that fails is logged and the other still runs. Exits 1
@@ -55,7 +64,7 @@ def parse_outages_command(force_close: int) -> None:
     from luyska.parsers.fetch import Fetcher
 
     with Fetcher() as fetcher:
-        parts = run_ena(db.session, fetcher, force_close=force_close)
+        parts = run_ena(db.session, fetcher, force_close=force_close, force_withdraw=force_withdraw)
     for part in parts:
         click.echo(part.summary())
     if failed := [part.name for part in parts if part.failed]:

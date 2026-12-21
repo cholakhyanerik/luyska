@@ -1395,3 +1395,77 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (`type_word` already reads one without its period outside names); aliases per block with a
   search change (D-049 is the search's own decision); keeping LUY-130 whole (days of work in
   one task).
+- **D-060 · 2026-12-21 · Withdrawn planned outages (LUY-131): an additive `outage.cancelled_at`,
+  set at the fetch's time on each live planned outage of the page that starts after the fetch,
+  on a day the announcement still announces, whose hash the run no longer lists; never
+  deleted; listed again, the upsert clears it (same id). Each day is decided alone: it keeps
+  its outages when more than 5 % of the announcement is unread, a line holding a time is unread
+  in it (or outside any day), it lists no slot, or its losses are more than 2 and more than a
+  quarter of its outages stored by the run of the newest loss (`created_at` = that run's fetch
+  time); losses are its unlisted coming outages, those withdrawn before included unless the run
+  that withdrew one stored an outage of the day at an overlapping time (an edit). Refused days
+  go too when `--force-withdraw COUNT` allows that many (the count the refusal logged). Each
+  refused day is an error naming the date, every withdrawal a warning. A list's spans
+  take its stored outages by start (a live one first), then the live ones left that have not
+  begun, by start (a moved time), then the lowest order free (a new outage), instead of the
+  order they appear in; at most 1 000 orders of a list are looked up.** Why: deleting while no
+  alert went out still needs a mark once one did (LUY-062 must tell people), so one rule for
+  both; a kept row keeps its id when ENA lists the slot again, so its alert is not sent twice
+  (as D-053 reopens an emergency row), keeps the admin's lines (a deleted outage takes them
+  along) and the history. A day that left the page is a new announcement replacing the old
+  one, not a withdrawal; a whole day ENA cancels looks the same and is not caught (accepted).
+  Only outages that have not begun: ENA dropping a running or finished slot says nothing about
+  it happening, and a begun outage never "moves". A false "cancelled" is worse than a missed
+  one (people would not prepare), and a refusal costs only the state before this task plus an
+  error a person reads, so the guards are strict until LUY-139 measures how ENA edits a day:
+  ENA's usual edits (a slot re-listed with a street more, again and again) pass on any day,
+  since an edit leaves a successor at its time; a page cut short (a stray
+  `</span>` ends the span early: everything after it is lost, unread nowhere) loses a day's
+  last slots or leaves a day without slots, and is refused unless it lost two or fewer, or a
+  quarter (the fixtures: 1 to 52 slots a day). Losses withdrawn before count again, so runs
+  cannot take a day away a share at a time; the base is cut at the run that stored the newest
+  loss, so a re-keyed page's own new outages never dilute it, in its run or any later one (a
+  re-key's withdrawals, forced, have successors and stop counting). A slot whose time the
+  parser no longer reads is an unread line holding a time, which holds its day back whatever
+  the share (real pages: once, a bare «11:00–16:00» of 2026-10-11); the share is for lines
+  without a time. Days are decided alone because a cut or an unread line spoils its own day
+  (and the days after it leave the page), not the days before. Here `force` lifts every
+  guard of the refused days, all of them: a count per day would need a syntax of its own for
+  a rare case. Matching: D-056 ordered a list's
+  spans as they appear, so a list at 11:00 and 12:30 that lost 11:00 gave 12:30 the 11:00
+  outage (a false "moved") and the 12:30 one stayed; a list that gained an earlier time moved
+  its outage there. The hash stays the list key and the order (`outage_hash`;
+  `test_outage_keys_stay` unchanged: with nothing stored the orders are as before), so a list's
+  stored outages are found by their hashes, orders 0 to its spans and one more, then twice as
+  far while all are found: orders have no gap, since a new outage takes the lowest free one.
+  Measured cost: one query of about twice the page's outages (129 at most in the fixtures).
+  The migration uses plain ALTERs, not batch mode: a batch rebuild rewrote the table's CREATE
+  TABLE (quoted name, other order), which `test_every_migration_reverts_exactly_what_it_applied`
+  compares; SQLite 3.35+ adds and drops a column in place and restores the text exactly.
+  Review: the reviewer agent showed the share counted after the upsert, so a page whose every
+  list changed its words counted its own new outages and withdrew all the old ones silently,
+  and once refused, the next run let them go; it showed the moved step rewriting an outage
+  that had begun (09:00 and 14:00 listed at 15:00 alone at 10:00: the 09:00 one became 15:00,
+  the 14:00 one was withdrawn); and that ENA's usual edit (a street added to a slot) gives a
+  withdrawn outage beside a new one at the same time, so LUY-062 sends no cancellation notice
+  where a live outage of the same day still covers the place at an overlapping time. A first
+  fix cut the base by id, which follows a run's slot order: losing a day's first half counted
+  a smaller base than losing its last half; hence one `created_at` per run. The
+  security-auditor agent showed a stray `</span>` withdrawing a day's last slots, or every
+  outage of a day left with its lead only (the share was per page, half, with a floor of 3),
+  runs of 4, 2, 1 and 0 of 8 slots withdrawing all 8 in two hours without a log line, and a
+  page listing one list at new times piling up its withdrawn outages, all read every run:
+  hence the per-day, cumulative, logged guard and the lookup cap. A second pass of the reviewer
+  agent showed one slot of 24 whose time ENA bracketed withdrawn (4 % unread, under the share),
+  one cut day holding back another day's edit (the guard and `force` were per page), and the
+  cumulative count refusing a small day's third edit and every edit after a forced re-key:
+  hence unread time lines per day, days decided alone, and edits with a successor not counted.
+  Left: a cut losing two
+  slots or a quarter of a day passes; a scan of the page after the span for a lost time or
+  lead was left out (the full page's tail is unknown: the fixtures hold the span only;
+  LUY-139 looks). Alternatives: deletion while no alert went out (above); a `last_seen_at`
+  column (D-053's reasons); withdrawing on a day that left the page (each new announcement
+  would cancel yesterday's); a list-key column to find a list's outages (a migration and a
+  second key to keep stable); keying spans by start (moves every stored key, and a moved time
+  becomes a new outage); `force` for the cap only (above); withdrawing only after two runs
+  miss an outage (a stray tag stays on the page).

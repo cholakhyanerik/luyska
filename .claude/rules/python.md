@@ -93,7 +93,11 @@ paths:
   proposes dropping tables. `flask db check` (and its test, in a fresh process) catches drift.
 - Each model task ships its own migration (D-032): `flask db migrate -m "<what>"` against a
   throwaway SQLite file, then review and tidy the file (drop Alembic's "please adjust"
-  comments, give it a docstring with the task ID).
+  comments, give it a docstring with the task ID). A column added to or dropped from a table
+  is a plain `op.add_column` / `op.drop_column`, not the batch block autogenerate writes:
+  SQLite (3.35+) alters in place and a downgrade restores the CREATE TABLE text, which the
+  round-trip test compares; a batch rebuild rewrites it (D-060). Batch only for what SQLite
+  cannot alter (constraints, types).
   `test_every_migration_reverts_exactly_what_it_applied` walks every revision up and down;
   `test_migrations_build_the_schema_of_the_models` compares a migrated database with one from
   `create_all()`, definition by definition (CHECKs and partial-index WHERE included, which

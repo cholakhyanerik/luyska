@@ -1,9 +1,11 @@
 """ENA's runs stored (LUY-028): outages upserted by content hash, a row listed again reopened, a
 moved time updating its outage, targets replaced when the run's differ, lines stored once, no
-person's name in a stored text. Names are made up (D-052)."""
+person's name in a stored text; planned outages a later version of the page no longer lists
+withdrawn, a repeated list's times matched by start (LUY-131). Names are made up (D-052)."""
 
 import hashlib
 import json
+import logging
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -29,6 +31,7 @@ from luyska.models import (
 from luyska.models.outage import LINE_LENGTH
 from luyska.parsers import store
 from luyska.parsers.ena import page_url
+from luyska.parsers.ena import store as ena_store
 from luyska.parsers.ena.emergency import TABLE_ID, EmergencyLog, outage_values, parse_emergency
 from luyska.parsers.ena.planned import PEOPLE, SPAN_ID, PlannedAnnouncement, parse_planned
 from luyska.parsers.ena.store import store_emergency, store_planned
@@ -69,9 +72,10 @@ def row(house: int | str, street: str = "ԱԳԱՅԱՆ փող.") -> tuple[str, st
     return ("19.12.2026 10:00", f"ք.ԵՐԵՎԱՆ, {street} {house}", "1")
 
 
-def announcement(*lines: str) -> PlannedAnnouncement:
-    """An announcement of the 21st of December 2026 holding `lines`, one paragraph each."""
-    body = "".join(f"<p>{line}</p>" for line in (LEAD, *lines))
+def announcement(*lines: str, lead: str = LEAD) -> PlannedAnnouncement:
+    """An announcement of the 21st of December 2026 (`lead`'s day) holding `lines`, one
+    paragraph each."""
+    body = "".join(f"<p>{line}</p>" for line in (lead, *lines))
     html = f'<html><body><span id="{SPAN_ID}">{body}</span></body></html>'
     return parse_planned(html, Language.HY, now=NOW)
 
@@ -155,11 +159,13 @@ def test_every_span_of_a_slot_gets_the_slots_targets_and_lines(
 
 # --- Changes between runs -------------------------------------------------------------------
 def test_a_moved_time_updates_the_stored_outage(db: SQLAlchemy, resolver: Resolver) -> None:
-    store_planned(db.session, resolver, announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12"), URL)
+    store_planned(
+        db.session, resolver, announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12"), URL, NOW
+    )
     (before,) = outages(db)
     db.session.execute(sa.update(Outage).values(updated_at=LONG_AGO, created_at=LONG_AGO))
     moved = announcement(DISTRICT, "11:00–15:00 Կորի  փողոց 12,")  # respaced, a trailing comma
-    assert store_planned(db.session, resolver, moved, URL) == Stored(1, 0, 1, 0, 0)
+    assert store_planned(db.session, resolver, moved, URL, NOW) == Stored(1, 0, 1, 0, 0)
     (after,) = outages(db)
     assert after.id == before.id
     assert (after.starts_at, after.ends_at) == (
@@ -169,7 +175,7 @@ def test_a_moved_time_updates_the_stored_outage(db: SQLAlchemy, resolver: Resolv
     assert "11:00–15:00" in after.raw_text
     assert after.created_at == LONG_AGO < after.updated_at  # ON CONFLICT runs no `onupdate`
     db.session.execute(sa.update(Outage).values(updated_at=LONG_AGO))
-    assert store_planned(db.session, resolver, moved, URL) == Stored(1, 0, 0, 0, 0)
+    assert store_planned(db.session, resolver, moved, URL, NOW) == Stored(1, 0, 0, 0, 0)
     (same,) = outages(db)
     assert same.updated_at == LONG_AGO  # an unchanged page writes no outage
 
@@ -335,7 +341,7 @@ def test_a_note_across_lines_leaves_the_day_district_and_time(
         ("10:00–13:00 «Ա. Օրինակյան»", "ԱՁ, Կորի փողոց 14"),
         ("10:00–13:00", "Արամ Օրինակյան, Բ. Օրինակյանի ընտանիքներ, Կորի փողոց 16"),
     ):
-        store_planned(db.session, resolver, announcement(DISTRICT, *lines), URL)
+        store_planned(db.session, resolver, announcement(DISTRICT, *lines), URL, NOW)
     texts = [outage.raw_text for outage in outages(db)]
     assert len(texts) == 3
     for text, house in zip(texts, ("12", "14", "16"), strict=True):
@@ -399,6 +405,295 @@ def test_a_slot_of_notes_only_keeps_its_outage(db: SQLAlchemy, resolver: Resolve
     plan = announcement(DISTRICT, "10:00–13:00 «Օրինակ» բանկ")
     assert store_planned(db.session, resolver, plan, URL) == Stored(1, 1, 0, 0, 0)
     assert counts(db) == (1, 0, 0)
+
+
+# --- Withdrawn slots (LUY-131) ------------------------------------------------------------------
+SOON = NOW + timedelta(minutes=30)  # a later run, before the outages of the 21st begin
+SLOTS = [f"{hour:02}:00–{hour:02}:30 Կորի փողոց {hour}" for hour in range(9, 17)]
+
+
+def states(db: SQLAlchemy) -> list[tuple[int, datetime | None]]:
+    return [(outage.id, outage.cancelled_at) for outage in outages(db)]
+
+
+def test_a_slot_the_page_no_longer_lists_is_withdrawn_and_live_when_listed_again(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    both = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12", "14:00–16:00 Կորի փողոց 14")
+    store_planned(db.session, resolver, both, URL, NOW)
+    first, second = (outage.id for outage in outages(db))
+    one = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12")
+    assert store_planned(db.session, resolver, one, URL, SOON) == Stored(1, 0, 0, 0, 0, 0, 1)
+    assert states(db) == [(first, None), (second, SOON)]
+    assert store_planned(db.session, resolver, one, URL, SOON) == Stored(1, 0, 0, 0, 0)
+    # Listed again: the same outage, live (as D-053 reopens an emergency row).
+    assert store_planned(db.session, resolver, both, URL, SOON) == Stored(2, 0, 1, 0, 0)
+    assert states(db) == [(first, None), (second, None)]
+
+
+def test_a_slot_relisted_with_other_streets_is_one_live_outage(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    store_planned(db.session, resolver, announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12"), URL, NOW)  # fmt: skip  # noqa: E501
+    more = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12, 14")
+    stored = store_planned(db.session, resolver, more, URL, SOON)
+    assert (stored.new, stored.withdrawn) == (1, 1)
+    assert [cancelled_at for _, cancelled_at in states(db)] == [SOON, None]
+
+
+def test_a_day_the_page_no_longer_announces_keeps_its_outages(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """A new announcement replaced the page: its day is no withdrawal of the day before."""
+    store_planned(db.session, resolver, announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12"), URL, NOW)  # fmt: skip  # noqa: E501
+    next_day = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 14", lead=LEAD.replace("21-ին", "22-ին"))  # fmt: skip  # noqa: E501
+    assert store_planned(db.session, resolver, next_day, URL, SOON).withdrawn == 0
+    assert [cancelled_at for _, cancelled_at in states(db)] == [None, None]
+
+
+def test_an_outage_that_began_is_never_withdrawn(db: SQLAlchemy, resolver: Resolver) -> None:
+    both = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12", "14:00–16:00 Կորի փողոց 14")
+    store_planned(db.session, resolver, both, URL, NOW)
+    began = datetime(2026, 12, 21, 6, 30, tzinfo=UTC)  # 10:30 in Yerevan
+    later = announcement(DISTRICT, "14:00–16:00 Կորի փողոց 14")
+    assert store_planned(db.session, resolver, later, URL, began).withdrawn == 0
+    assert [cancelled_at for _, cancelled_at in states(db)] == [None, None]
+
+
+def test_an_announcement_partly_unread_withdraws_nothing_unless_forced(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A changed format loses slots to unread lines: they are not withdrawn."""
+    both = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12", "14:00–16:00 Կորի փողոց 14")
+    store_planned(db.session, resolver, both, URL, NOW)
+    changed = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 12", "(14:00–16:00) Կորի փողոց 14")
+    assert changed.unread_share == 0.5
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        assert store_planned(db.session, resolver, changed, URL, SOON).withdrawn == 0
+    assert "planned announcement, 21.12.2026: 1 unlisted coming outage(s) not withdrawn; 1 unread line(s): a changed format? (if the page is right, force 1)" in caplog.text  # fmt: skip  # noqa: E501
+    assert store_planned(db.session, resolver, changed, URL, SOON, force=1).withdrawn == 1
+
+
+@pytest.mark.parametrize(
+    ("stored", "kept", "withdrawn"),
+    [
+        (8, range(6), 2),  # a quarter: ENA's own edits
+        (8, range(2, 8), 2),  # the first ones as the last ones (LUY-131's review: ids)
+        (8, range(5), 0),  # more: a page cut short
+        (3, range(1), 2),  # most, but no more than `WITHDRAW_FLOOR`
+        (4, range(1), 0),
+    ],
+)
+def test_a_day_that_lost_more_than_a_few_slots_withdraws_none(
+    db: SQLAlchemy, resolver: Resolver, stored: int, kept: range, withdrawn: int
+) -> None:
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS[:stored]), URL, NOW)
+    cut = announcement(DISTRICT, *(SLOTS[i] for i in kept))
+    assert store_planned(db.session, resolver, cut, URL, SOON).withdrawn == withdrawn
+    assert sum(cancelled_at is not None for _, cancelled_at in states(db)) == withdrawn
+
+
+def test_a_day_cannot_be_taken_away_a_few_slots_a_run(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """LUY-131's security review: each run measured against the live outages only, so pages of
+    4, 2, 1 and 0 of 8 slots withdrew all of them in four runs, without a log line."""
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS), URL, NOW)
+    with caplog.at_level(logging.WARNING, logger=ena_store.__name__):
+        two = announcement(DISTRICT, *SLOTS[:6])
+        assert store_planned(db.session, resolver, two, URL, SOON).withdrawn == 2
+        assert "2 unlisted coming outage(s) withdrawn" in caplog.text  # every withdrawal
+        one_more = announcement(DISTRICT, *SLOTS[:5])
+        assert store_planned(db.session, resolver, one_more, URL, SOON).withdrawn == 0
+    assert "the day lost 3 of 8: a cut or changed page? (if the page is right, force 1)" in caplog.text  # fmt: skip  # noqa: E501
+
+
+def test_a_day_that_lists_no_slot_withdraws_none(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """LUY-131's security review: a stray `</span>` right after a day's lead ends the
+    announcement there; the day, announced without a slot, lost every outage."""
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS[:2]), URL, NOW)
+    other_day = LEAD.replace("21-ին", "22-ին")
+    lead_only = parse_planned(
+        f'<span id="{SPAN_ID}"><p>{other_day}</p><p>{DISTRICT}</p><p>{SLOTS[0]}</p>'
+        f"<p>{LEAD}</p></span>",
+        Language.HY,
+        now=NOW,
+    )
+    assert [len(day.slots) for day in lead_only.days] == [1, 0]
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        assert store_planned(db.session, resolver, lead_only, URL, SOON).withdrawn == 0
+    assert "the day lists no slot: a cut page?" in caplog.text
+
+
+def test_a_slot_lost_to_an_unread_time_is_never_withdrawn(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """LUY-131's second review: one slot of 24 whose time ENA wrote in brackets became an unread
+    line (4 % of the page, under the share) and its outage, still on the page, was withdrawn."""
+    times = [(8 + i // 2, 30 * (i % 2)) for i in range(24)]
+    slots = [
+        f"{h:02}:{m:02}–{h:02}:{m + 20:02} Կորի փողոց {i + 1}" for i, (h, m) in enumerate(times)
+    ]
+    store_planned(db.session, resolver, announcement(DISTRICT, *slots), URL, NOW)
+    slots[5] = f"({slots[5].replace(' Կորի', ') Կորի')}"
+    bracketed = announcement(DISTRICT, *slots)
+    assert bracketed.unread_share < ena_store.MAX_UNREAD_SHARE
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        assert store_planned(db.session, resolver, bracketed, URL, SOON).withdrawn == 0
+    assert "a time line is unread: a changed format?" in caplog.text
+
+
+def test_each_day_is_withdrawn_from_or_refused_alone(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """LUY-131's second review: a cut 21st held back the 22nd's ordinary edit, and the force
+    needed for it took the cut day's outages too."""
+    next_day = LEAD.replace("21-ին", "22-ին")
+    both = announcement(DISTRICT, *SLOTS, next_day, DISTRICT, *SLOTS)
+    store_planned(db.session, resolver, both, URL, NOW)
+    edited = announcement(DISTRICT, *SLOTS[:2], next_day, DISTRICT, *SLOTS[:7])
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        assert store_planned(db.session, resolver, edited, URL, SOON).withdrawn == 1
+    assert "planned announcement, 21.12.2026: 6 unlisted coming outage(s) not withdrawn; the day lost 6 of 8: a cut or changed page? (if the page is right, force 6)" in caplog.text  # fmt: skip  # noqa: E501
+    assert "22.12.2026" not in caplog.text
+    assert store_planned(db.session, resolver, edited, URL, SOON, force=6).withdrawn == 6
+
+
+def test_edits_of_a_day_are_no_losses(db: SQLAlchemy, resolver: Resolver) -> None:
+    """LUY-131's second review: withdrawals counted again refused a small day's third edit, and
+    after a forced re-key every later edit. A withdrawal whose run stored an outage of the day
+    at an overlapping time was an edit; losses without one still add up."""
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS), URL, NOW)
+    slots = list(SLOTS)
+    withdrawn = []
+    for run, slot in enumerate((0, 3, 5, 7), start=1):  # a house added to another slot each run
+        slots[slot] += f", {slot + 50}"
+        stored = store_planned(db.session, resolver, announcement(DISTRICT, *slots), URL, NOW + timedelta(minutes=30 * run))  # fmt: skip  # noqa: E501
+        withdrawn.append(stored.withdrawn)
+    assert withdrawn == [1, 1, 1, 1]
+    # Reworded throughout, forced, then one edit more: still an ordinary edit.
+    reworded = [slot.replace("փողոց", "փող.") for slot in slots]
+    later = NOW + timedelta(hours=3)
+    assert store_planned(db.session, resolver, announcement(DISTRICT, *reworded), URL, later, force=8).withdrawn == 8  # fmt: skip  # noqa: E501
+    reworded[1] += ", 60"
+    one_more = announcement(DISTRICT, *reworded)
+    assert store_planned(db.session, resolver, one_more, URL, later + timedelta(minutes=30)).withdrawn == 1  # fmt: skip  # noqa: E501
+
+
+def test_a_hostile_list_is_looked_up_so_far(
+    db: SQLAlchemy,
+    resolver: Resolver,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LUY-131's security review: a list's withdrawn outages pile up when a page lists it at
+    new times; every run read all of them."""
+    monkeypatch.setattr(ena_store, "MAX_LIST_ORDERS", 3)
+    four = "09:00-09:30, 10:00-10:30, 11:00-11:30, 12:00-12:30 Կորի փողոց 12"
+    store_planned(db.session, resolver, announcement(DISTRICT, four), URL, NOW)
+    one = announcement(DISTRICT, "12:00-12:30 Կորի փողոց 12")
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        found = ena_store.stored_lists(db.session, one.lists(), SOON)
+    assert [sorted(orders) for orders in found.values()] == [[0, 1, 2]]  # not the fourth
+    assert "1 list(s) stored 3 times or more; later ones unmatched" in caplog.text
+
+
+def test_a_withdrawal_a_person_allowed_goes_through(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """D-053's cap, for withdrawals: `force` is the count the refusal logged, never more."""
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS), URL, NOW)
+    cut = announcement(DISTRICT, SLOTS[0])
+    with caplog.at_level(logging.WARNING, logger=ena_store.__name__):
+        assert store_planned(db.session, resolver, cut, URL, SOON).withdrawn == 0
+        assert "planned announcement, 21.12.2026: 7 unlisted coming outage(s) not withdrawn; the day lost 7 of 8: a cut or changed page? (if the page is right, force 7)" in caplog.text  # fmt: skip  # noqa: E501
+        assert store_planned(db.session, resolver, cut, URL, SOON, force=6).withdrawn == 0
+        assert store_planned(db.session, resolver, cut, URL, SOON, force=7).withdrawn == 7
+    assert "7 unlisted coming outage(s) withdrawn, forced" in caplog.text
+
+
+def test_a_page_whose_every_list_changed_its_words_withdraws_none_unless_forced(
+    db: SQLAlchemy, resolver: Resolver, caplog: pytest.LogCaptureFixture
+) -> None:
+    """LUY-131's review: counted after the upsert, the page's own new outages halved the share
+    and all eight old ones went; refused once, the next run let them go. The share counts the
+    outages stored by the time the ones that would go were."""
+    store_planned(db.session, resolver, announcement(DISTRICT, *SLOTS), URL, NOW)
+    reworded = announcement(DISTRICT, *(slot.replace("փողոց", "փող.") for slot in SLOTS))
+    with caplog.at_level(logging.ERROR, logger=ena_store.__name__):
+        for _ in range(2):  # every run, not only the first
+            stored = store_planned(db.session, resolver, reworded, URL, SOON)
+            assert (stored.withdrawn, len(states(db))) == (0, 16)
+    assert caplog.text.count("the day lost 8 of 8: a cut or changed page?") == 2
+    assert store_planned(db.session, resolver, reworded, URL, SOON, force=8).withdrawn == 8
+
+
+def test_the_day_of_an_outage_is_its_day_in_yerevan(db: SQLAlchemy, resolver: Resolver) -> None:
+    """00:30 of the 22nd in Yerevan is the 21st in UTC: a page of the 21st keeps it."""
+    store_planned(db.session, resolver, announcement(DISTRICT, "00:30–02:00 Կորի փողոց 12"), URL, NOW)  # fmt: skip  # noqa: E501
+    next_day = LEAD.replace("21-ին", "22-ին")
+    store_planned(db.session, resolver, announcement(DISTRICT, "00:30–02:00 Կորի փողոց 14", lead=next_day), URL, NOW)  # fmt: skip  # noqa: E501
+    first, second = outages(db)
+    assert second.starts_at == datetime(2026, 12, 21, 20, 30, tzinfo=UTC)
+    other = announcement(DISTRICT, "10:00–13:00 Կորի փողոց 16")
+    assert store_planned(db.session, resolver, other, URL, SOON).withdrawn == 1
+    assert states(db)[:2] == [(first.id, SOON), (second.id, None)]
+
+
+def test_an_outage_that_began_is_never_moved(db: SQLAlchemy, resolver: Resolver) -> None:
+    """LUY-131's review: a list at 09:00 and 14:00 listed at 15:00 alone at 10:00 moved the 09:00
+    outage, which had happened, and withdrew the 14:00 one, which had moved."""
+    twice = announcement(DISTRICT, "09:00–09:30 և 14:00–14:30 Կորի փողոց 12")
+    store_planned(db.session, resolver, twice, URL, NOW)
+    began, moved = outages(db)
+    ten = datetime(2026, 12, 21, 6, tzinfo=UTC)  # 10:00 in Yerevan
+    later = announcement(DISTRICT, "15:00–15:30 Կորի փողոց 12")
+    assert store_planned(db.session, resolver, later, URL, ten) == Stored(1, 0, 1, 0, 0)
+    assert [(o.id, o.starts_at.hour, o.cancelled_at) for o in outages(db)] == [
+        (began.id, 5, None),
+        (moved.id, 11, None),
+    ]
+
+
+def test_a_repeated_list_that_loses_a_time_keeps_the_others_outage(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """D-056 ordered a list's spans as they appear: the remaining 12:30 took the 11:00 outage
+    (a false "moved") and the 12:30 one stayed. They are matched by start now."""
+    twice = announcement(DISTRICT, "11:00–12:15 և 12:30–13:45 Կորի փողոց 12")
+    store_planned(db.session, resolver, twice, URL, NOW)
+    early, late = (outage.id for outage in outages(db))
+    once = announcement(DISTRICT, "12:30–13:45 Կորի փողոց 12")  # changed: the raw text's lines
+    assert store_planned(db.session, resolver, once, URL, SOON) == Stored(1, 0, 1, 0, 0, 0, 1)
+    assert states(db) == [(early, SOON), (late, None)]
+    # Both times again: the withdrawn one is live again, the same outage.
+    assert store_planned(db.session, resolver, twice, URL, SOON) == Stored(2, 0, 2, 0, 0)
+    assert states(db) == [(early, None), (late, None)]
+
+
+def test_a_list_that_gains_an_earlier_time_keeps_its_outage(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    store_planned(db.session, resolver, announcement(DISTRICT, "12:30–13:45 Կորի փողոց 12"), URL, NOW)  # fmt: skip  # noqa: E501
+    (only,) = (outage.id for outage in outages(db))
+    twice = announcement(DISTRICT, "11:00–12:15 և 12:30–13:45 Կորի փողոց 12")
+    assert store_planned(db.session, resolver, twice, URL, SOON) == Stored(2, 1, 1, 1, 0)
+    kept, new = outages(db)  # PostgreSQL's upsert draws ids for conflicting rows too
+    assert (kept.id, kept.starts_at) == (only, datetime(2026, 12, 21, 8, 30, tzinfo=UTC))
+    assert new.starts_at == datetime(2026, 12, 21, 7, tzinfo=UTC)
+
+
+def test_every_stored_outage_of_a_long_list_is_found(db: SQLAlchemy, resolver: Resolver) -> None:
+    """A list's outages are looked up as far as its spans and one more, then further while
+    every one is found: four stored, the last two listed."""
+    four = "09:00-09:30, 10:00-10:30, 11:00-11:30, 12:00-12:30 Կորի փողոց 12"
+    store_planned(db.session, resolver, announcement(DISTRICT, four), URL, NOW)
+    ids = [outage.id for outage in outages(db)]
+    last = announcement(DISTRICT, "11:00-11:30, 12:00-12:30 Կորի փողոց 12")
+    assert store_planned(db.session, resolver, last, URL, SOON) == Stored(2, 0, 2, 0, 0, 0, 2)
+    assert states(db) == [*((i, SOON) for i in ids[:2]), *((i, None) for i in ids[2:])]
 
 
 # --- Stored keys --------------------------------------------------------------------------------

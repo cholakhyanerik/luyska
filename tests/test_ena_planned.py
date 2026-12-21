@@ -27,6 +27,8 @@ from luyska.parsers.ena.planned import (
     Region,
     RegionKind,
     Span,
+    StoredSpan,
+    match_spans,
     outage_values,
     parse_planned,
 )
@@ -963,6 +965,79 @@ def test_a_list_repeated_at_the_same_time_is_one_outage_and_at_other_times_two()
     twice = [o for o in fixture("2026-10-11-hy.html").by_outage().values()
              if o.slot.text.endswith(tsovinar)]  # fmt: skip
     assert [(o.span.starts_at.hour, o.span.starts_at.minute) for o in twice] == [(7, 0), (8, 30)]
+
+
+def at(hour: int) -> Span:
+    start = datetime(2026, 12, 21, hour, tzinfo=UTC)
+    return Span(start, start + timedelta(minutes=30))
+
+
+LIVE, WITHDRAWN, BEGUN = True, False, True
+
+
+@pytest.mark.parametrize(
+    ("spans", "stored", "orders"),
+    [
+        ([9, 11], {}, [0, 1]),  # nothing stored: as they appear (D-056's keys)
+        ([9, 11], {0: (9, LIVE), 1: (11, LIVE)}, [0, 1]),
+        ([11], {0: (9, LIVE), 1: (11, LIVE)}, [1]),  # lost a time: the other keeps its outage
+        ([9, 11], {0: (11, LIVE)}, [1, 0]),  # gained an earlier time
+        ([10], {0: (9, LIVE)}, [0]),  # moved
+        ([12, 10], {0: (9, LIVE), 1: (11, LIVE)}, [1, 0]),  # both moved: by start
+        ([9, 13], {0: (9, LIVE), 1: (11, LIVE)}, [0, 1]),  # one stays, one moved
+        ([9], {0: (9, WITHDRAWN)}, [0]),  # listed again: live again
+        ([10], {0: (9, WITHDRAWN)}, [1]),  # a withdrawn outage never moves
+        ([9], {0: (9, WITHDRAWN), 1: (9, LIVE)}, [1]),  # a live one first
+        ([8, 9, 10], {0: (9, LIVE), 2: (20, WITHDRAWN)}, [1, 0, 3]),  # new: the lowest free
+        ([15], {0: (9, LIVE, BEGUN), 1: (14, LIVE)}, [1]),  # a begun outage never moves
+        ([15], {0: (9, LIVE, BEGUN)}, [1]),
+        ([9], {0: (9, LIVE, BEGUN)}, [0]),  # but keeps its start
+    ],
+)
+def test_a_lists_spans_take_its_stored_outages_by_start(
+    spans: list[int],
+    stored: dict[int, tuple[int, bool] | tuple[int, bool, bool]],
+    orders: list[int],
+) -> None:
+    """LUY-131: by start, then the live ones left that have not begun, by start, then the
+    lowest orders free."""
+    found = {nth: StoredSpan(at(hour).starts_at, *flags) for nth, (hour, *flags) in stored.items()}
+    assert match_spans([at(hour) for hour in spans], found) == orders
+
+
+def test_a_stored_list_moves_no_key_of_an_unstored_one() -> None:
+    """`by_outage(stored)` gives a list's stored outages' hashes, the others' as before."""
+    first = read(DISTRICT, "11:00–12:00 և 12:30–13:30 Կորի փողոց 12", "10:00–13:00 Կորի փողոց 14")
+    kori, *_ = first.lists()
+    later = read(DISTRICT, "12:30–13:30 Կորի փողոց 12", "10:00–13:00 Կորի փողոց 14")
+    half_past = datetime(2026, 12, 21, 8, 30, tzinfo=UTC)  # 12:30 in Yerevan
+    stored = {kori: {0: StoredSpan(at(7).starts_at, LIVE), 1: StoredSpan(half_past, LIVE)}}
+    assert list(later.by_outage(stored)) == [hashes(first)[1], hashes(first)[2]]
+    assert later.by_outage({}) == later.by_outage()
+
+
+def test_the_day_of_every_unread_time_line_is_kept() -> None:
+    """LUY-131: a slot the parser may have lost there must not look withdrawn."""
+    day = date(2026, 12, 21)
+    assert read(DISTRICT, "(14:00-17:00) Կորի փողոց 3", "10:00–13:00 Կորի փողոց 12").unread_days == (day,)  # fmt: skip  # noqa: E501
+    no_list = read(DISTRICT, "11:00-12:00", "12:30-16:30", "Կորի փողոց 12,")
+    assert (no_list.unread, no_list.unread_days) == (("11:00-12:00",), (day,))
+    undated = read(DISTRICT, "10:00–13:00 Կորի փողոց 12", lead="Տեղեկացնում ենք, որ կդադարեցվի")
+    assert undated.unread_days == (None,)  # no day open: every day of the page
+    assert read(DISTRICT, "10:00–13:00 Կորի փողոց 12").unread_days == ()
+
+
+def test_a_long_list_is_matched_quickly() -> None:
+    """20 000 spans against 20 000 stored outages, half of them withdrawn: two sorts."""
+    start = datetime(2026, 12, 21, 6, tzinfo=UTC)
+    spans = [Span(start + timedelta(minutes=i), start + timedelta(days=1)) for i in range(20_000)]
+    stored = {
+        nth: StoredSpan(start + timedelta(minutes=nth * 2), nth % 2 == 0) for nth in range(20_000)
+    }
+    started = perf_counter()
+    orders = match_spans(spans, stored)
+    assert perf_counter() - started < 1
+    assert len(set(orders)) == len(spans)
 
 
 def test_the_outages_of_a_hostile_announcement_are_keyed_quickly() -> None:

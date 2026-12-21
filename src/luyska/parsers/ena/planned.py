@@ -60,13 +60,13 @@ stops where the span closes; its text may hold `TEXT_LENGTH`. A list item longer
 import hashlib
 import re
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from enum import StrEnum
 from functools import lru_cache
 from html.parser import HTMLParser
-from itertools import pairwise
+from itertools import count, pairwise
 from typing import Any, Final, NamedTuple
 
 from luyska.addresses.houses import Houses, parse_houses
@@ -94,6 +94,9 @@ __all__ = [
     "Region",
     "RegionKind",
     "Span",
+    "StoredSpan",
+    "match_spans",
+    "outage_hash",
     "outage_values",
     "parse_planned",
     "people_mask",
@@ -345,28 +348,66 @@ class PlannedOutage(NamedTuple):
     content_hash: str
 
 
+class StoredSpan(NamedTuple):
+    """A stored outage of a list, for `PlannedAnnouncement.by_outage(stored=)`."""
+
+    starts_at: datetime  # UTC
+    live: bool  # not withdrawn (`Outage.cancelled_at` None)
+    begun: bool = False  # at the fetch's time: it happened, it does not move
+
+
+type Keyed = list[tuple[PlannedDay, PlannedSlot, str]]
+
+
 class PlannedAnnouncement(NamedTuple):
     language: Language
     days: tuple[PlannedDay, ...]
     unread: tuple[str, ...]  # lines inside an announcement that fit nowhere, each cut to a line
+    # The day open (None: no day) when each unread line holding a time was read: a slot the
+    # parser may have lost there, which must not look withdrawn (LUY-131).
+    unread_days: tuple[date | None, ...] = ()
 
-    def by_outage(self) -> dict[str, PlannedOutage]:
+    @property
+    def unread_share(self) -> float:
+        """Unread lines among them and the slots: how much of the page could not be read (a
+        changed format loses slots, which must not look withdrawn, LUY-131)."""
+        total = len(self.unread) + sum(len(day.slots) for day in self.days)
+        return len(self.unread) / total if total else 0.0
+
+    def _keyed(self) -> tuple[Keyed, dict[str, tuple[Span, ...]]]:
+        """Each slot with its list key (`_list_key`), and the spans of each list: distinct, in
+        the order they appear."""
+        keyed = [(day, slot, _list_key(day.day, slot)) for day in self.days for slot in day.slots]
+        spans: dict[str, dict[Span, None]] = {}
+        for _, slot, key in keyed:
+            spans.setdefault(key, {}).update(dict.fromkeys(slot.spans))
+        return keyed, {key: tuple(found) for key, found in spans.items()}
+
+    def lists(self) -> dict[str, tuple[Span, ...]]:
+        """The spans of each list, by list key: what `by_outage` matches to stored outages."""
+        return self._keyed()[1]
+
+    def by_outage(
+        self, stored: Mapping[str, Mapping[int, StoredSpan]] | None = None
+    ) -> dict[str, PlannedOutage]:
         """Each outage, by `content_hash`, in the announcement's order: one per slot and span.
         A slot is known by its day, region and lines without their times (`_list_key`), so a
         time ENA moves updates the stored outage; a list repeated at other times («11:00-12:15»,
-        «12:30-13:45», 2026-10-12) is told apart by the order of its spans, and one repeated at
-        the same time (a day both announced and in the preliminary section, 2022-08-09) is one
-        outage, the first."""
+        «12:30-13:45», 2026-10-12) is told apart by its spans' order among the list's outages
+        (`outage_hash`), and one repeated at the same time (a day both announced and in the
+        preliminary section, 2022-08-09) is one outage, the first. `stored`: the stored outages
+        of each list key by order (`luyska.parsers.ena.store`), which `match_spans` gives the
+        spans by start; without them, a list's spans take the orders they appear in (D-056)."""
+        keyed, lists = self._keyed()
+        orders = {
+            key: dict(zip(spans, match_spans(spans, (stored or {}).get(key, {})), strict=True))
+            for key, spans in lists.items()
+        }
         found: dict[str, PlannedOutage] = {}
-        orders: dict[str, dict[Span, int]] = {}
-        for day in self.days:
-            for slot in day.slots:
-                key = _list_key(day.day, slot)
-                order = orders.setdefault(key, {})
-                for span in slot.spans:
-                    nth = order.setdefault(span, len(order))
-                    digest = hashlib.sha256(f"{_SOURCE}\n{key}\n{nth}".encode()).hexdigest()
-                    found.setdefault(digest, PlannedOutage(day, slot, span, digest))
+        for day, slot, key in keyed:
+            for span in slot.spans:
+                digest = outage_hash(key, orders[key][span])
+                found.setdefault(digest, PlannedOutage(day, slot, span, digest))
         return found
 
 
@@ -1441,6 +1482,7 @@ class _Reader:
         self.today = today
         self.days: list[PlannedDay] = []
         self.unread: list[str] = []
+        self.unread_days: list[date | None] = []  # of the unread lines holding a time
         self.places = 0
         self.outages = 0
         self.preliminary = False
@@ -1453,6 +1495,8 @@ class _Reader:
 
     def skip(self, line: str) -> None:
         self.unread.append(line[:LINE_LENGTH])
+        if _ONE_RANGE.search(line) is not None:
+            self.unread_days.append(None if self.day is None else self.day.day)
 
     def close_slot(self) -> None:
         slot, self.slot = self.slot, None
@@ -1461,6 +1505,7 @@ class _Reader:
             return
         if not "".join(slot.text).strip(" ,;:։"):
             self.unread += (line[:LINE_LENGTH] for line in slot.lines)  # a time and no list
+            self.unread_days.append(self.day.day)
             return
         self.outages += len(slot.spans)
         if self.outages > MAX_OUTAGES:
@@ -1590,7 +1635,9 @@ def parse_planned(html: str, language: Language, *, now: datetime) -> PlannedAnn
     for line in _lines(html):
         reader.read(line)
     reader.close_day()
-    return PlannedAnnouncement(language, tuple(reader.days), tuple(reader.unread))
+    return PlannedAnnouncement(
+        language, tuple(reader.days), tuple(reader.unread), tuple(reader.unread_days)
+    )
 
 
 # --- Outages ----------------------------------------------------------------------------------
@@ -1625,19 +1672,60 @@ def _list_key(day: date, slot: PlannedSlot) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def outage_values(announcement: PlannedAnnouncement, source_url: str) -> list[dict[str, Any]]:
+def outage_hash(list_key: str, nth: int) -> str:
+    """The `content_hash` of a list's outage of order `nth` (from 0) among the list's outages.
+    Never change it: stored hashes would no longer match."""
+    return hashlib.sha256(f"{_SOURCE}\n{list_key}\n{nth}".encode()).hexdigest()
+
+
+def match_spans(spans: Sequence[Span], stored: Mapping[int, StoredSpan]) -> list[int]:
+    """The order of each of a list's spans (given in the order they appear) among the list's
+    outages, `stored` by order (LUY-131): a span takes the stored outage that starts when it
+    starts, a live one first (a list that lost one of its times keeps the other's outage); the
+    spans left, by start, take the live outages left that have not begun, by start (ENA moved
+    the times: D-056's update; a begun one stays as it happened, LUY-131's review); the rest
+    take the lowest orders no stored outage holds (new outages). Nothing stored: the order the
+    spans appear in (D-056's keys stay). Linear but for two sorts."""
+    found: list[int | None] = [None] * len(spans)
+    starting: dict[datetime, list[int]] = {}  # the last of each list is taken first
+    for nth in sorted(stored, key=lambda nth: (stored[nth].live, -nth)):
+        starting.setdefault(stored[nth].starts_at, []).append(nth)
+    left = set(stored)
+    for i, span in enumerate(spans):
+        if same := starting.get(span.starts_at):
+            left.discard(nth := same.pop())
+            found[i] = nth
+    moved = sorted((i for i, nth in enumerate(found) if nth is None), key=lambda i: spans[i])
+    live = sorted(
+        (nth for nth in left if stored[nth].live and not stored[nth].begun),
+        key=lambda nth: (stored[nth].starts_at, nth),
+    )
+    for i, nth in zip(moved, live, strict=False):
+        found[i] = nth
+    fresh = (nth for nth in count() if nth not in stored)
+    return [next(fresh) if nth is None else nth for nth in found]
+
+
+def outage_values(
+    announcement: PlannedAnnouncement,
+    source_url: str,
+    outages: Mapping[str, PlannedOutage] | None = None,
+) -> list[dict[str, Any]]:
     """The `Outage` columns of the announcement's outages, one per `content_hash` (for the
-    upsert). The raw text is the day's lead, the region's line and the slot's lines, enough to
-    read the slot again (LUY-102). The lines go through `people_mask(slot.people)` (D-052), the
-    lead and the heading through `people_mask(())` on their own, once each: a note masked in
-    the lines never takes them. The key is the unmasked text's: a change of the mask changes no
-    outage."""
+    upsert): `outages`, its `by_outage()` matched to the stored ones (`luyska.parsers.ena.store`),
+    else `by_outage()` alone. The raw text is the day's lead, the region's line and the slot's
+    lines, enough to read the slot again (LUY-102). The lines go through
+    `people_mask(slot.people)` (D-052), the lead and the heading through `people_mask(())` on
+    their own, once each: a note masked in the lines never takes them. The key is the unmasked
+    text's: a change of the mask changes no outage."""
     if announcement.language is not Language.HY:
         raise ValueError("only ENA's Armenian page is stored (D-037)")
     plain = people_mask(())  # its cache holds each lead and heading once
     texts: dict[int, str] = {}  # by slot: its spans share the text
     values: list[dict[str, Any]] = []
-    for digest, (day, slot, span, _) in announcement.by_outage().items():
+    if outages is None:
+        outages = announcement.by_outage()
+    for digest, (day, slot, span, _) in outages.items():
         if (text := texts.get(id(slot))) is None:
             parts = (plain(day.lead), plain(slot.heading), people_mask(slot.people)(slot.text))
             text = texts[id(slot)] = "\n".join(part for part in parts if part)
