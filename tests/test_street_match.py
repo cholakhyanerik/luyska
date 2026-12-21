@@ -97,9 +97,10 @@ def test_at_least_98_percent_of_enas_spellings_match(directory: Directory) -> No
 
 
 def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
-    """Over ENA's spellings: the resolver alerts these without "possibly"."""
+    """Over ENA's spellings: the resolver alerts these without "possibly". The share counts the
+    names of a directory street (LUY-135: the unidentified names, labelled `[]`, are never sure)."""
     sure = {name: slug for name in ENA_NAMES if (slug := directory.sure(name))}
-    assert len(sure) > 0.85 * len(ENA_NAMES)
+    assert len(sure) > 0.95 * sum(1 for slugs in ENA_NAMES.values() if slugs)
     assert {name: [slug] for name, slug in sure.items()} == {name: ENA_NAMES[name] for name in sure}
 
 
@@ -212,6 +213,37 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
             [("daniel-varuzhan-street", How.NAME), ("varuzhan-block", How.ALIAS)],
         ),
         ("ՎԱՐՈՒԺԱՆԻ փող.", [("daniel-varuzhan-street", How.ALIAS)]),
+        # LUY-135: Nork Street is real (the register), so the bare «Նորք» fits it too; its lanes
+        # were renamed on 2026-11-17, the 1st (now Հ. Ադամյան) keeping its name as `former`;
+        # a third Adamyan street joins the bare surname; Nerkin Shengavit's renamed streets
+        # take a bare «ՇԵՆԳԱՎԻԹ N» for sure where Verin Shengavit has no such number.
+        ("ՆՈՐՔ", [("nork-block", How.NAME), ("nork-street", How.NAME)]),
+        ("ՆՈՐՔԻ փող.", [("nork-street", How.NAME)]),
+        ("ՆՈՐՔ թաղ.", [("nork-block", How.NAME)]),
+        (
+            "Նորքի 1-ին նրբանցք",
+            [("nork-street-1st-lane", How.NAME), ("h-adamyan-street", How.ALIAS)],
+        ),
+        ("Նորքի 2-րդ նրբանցք", [("nork-street-1st-lane", How.ALIAS)]),
+        (
+            "ԱԴԱՄՅԱՆ փող.",
+            [
+                ("h-adamyan-street", How.SHORTENED),
+                ("melik-adamyan-street", How.SHORTENED),
+                ("petros-adamyan-street", How.SHORTENED),
+            ],
+        ),
+        ("Պ. ԱԴԱՄՅԱՆ փող.", [("petros-adamyan-street", How.INITIALS)]),
+        ("Մ. ԱԴԱՄՅԱՆ փող.", [("melik-adamyan-street", How.INITIALS)]),
+        ("Հր. ԱԴԱՄՅԱՆ փող.", [("h-adamyan-street", How.NAME)]),
+        (
+            "ՇԵՆԳԱՎԻԹ 2 փող.",
+            [
+                ("norayr-karganyan-street", How.SHORTENED),
+                ("verin-shengavit-2nd-street", How.SHORTENED),
+            ],
+        ),
+        ("ՇԵՆԳԱՎԻԹ 3 փող.", [("benik-petrosyan-street", How.SHORTENED)]),
         (
             "ՄԵԼԻՔՅԱՆ փող.",  # not Loris-Melikov's: the register's «Լորիս-Մելիքյան» is no alias
             [("melik-melikyan-street", How.SHORTENED), ("romanos-melikyan-street", How.SHORTENED)],

@@ -3,6 +3,44 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.13] - 2026-12-21
+
+### Added
+- Street directory (LUY-135, D-062): the planned fixtures' numbered streets settled from
+  Yerevan's toponym register (official names, previous names, council decisions). Old names as
+  aliases: Nerkin Shengavit's 2nd, 3rd, 4th, 7th and 8th streets (Norayr Karganyan, Benik
+  Petrosyan, Levon Hayrapetyan, Koryun Hakobyan, Evgeny Bayburdyan), Avan's 7th street and its
+  lanes (Marshal Khudyakov), Aygestan's 6th (Shara Talyan), Arabkir's 35th (Svetlana
+  Grigoryan), Zeytun's 10th (Davit Anhaght), Nor Aresh's 26th (Sofia), Nor Aresh 41/1 (the 41st
+  street's lane), Sari Tagh's 5th and 6th rows, Noragavit 1st Street's numbered «նրբանցք» (its
+  1st to 5th dead ends). New entries: Vardashen 2nd Street, Nork Street, Nork Street 1st Lane, H. Adamyan
+  Street.
+- 19 more names under the overrides' `unidentified`, each with what was tried (Aygestan 12th,
+  the numbered Avanesov streets, Erebuni 11, Nar-Dos 2, Shahumyan 8, Nor Shengavit's and the
+  Nor Ugi collective farm's streets); 39 planned names labelled by hand.
+
+### Changed
+- LUY-134's entries the register disproves are gone: Tumanyan's 1st passage is Avag Petrosyan
+  Street and Baghramyan's 1st passage Silva Kaputikyan Street (aliases now); Nork's lanes take
+  the names of 2026-11-17 (H. Adamyan Street keeps its old name as `former`: ENA's «Նորքի 1-ին
+  նրբանցք» is possibly either). Slugs `tumanyan-1st-passage`,
+  `marshal-baghramyan-avenue-1st-lane`, `nork-1st-lane` and `nork-2nd-lane` are gone (a
+  database seeded before keeps their rows: delete them).
+- Lvovyan's lane is the register's name of OSM's dead end (an alias; it left `unidentified`);
+  Moskovyan's 1st lane also answers to its register name, the 1st dead end.
+- The planned fixtures' Yerevan places reaching a street: 1 101 → 1 125 of 1 210
+  (`test_most_places_in_yerevan_reach_a_street` asks 92 %); `test_a_sure_match_is_never_wrong`
+  counts the names of a directory street (unidentified names are never sure).
+- An untyped «Նորքի 122-152» now reaches the Nork block and Nork Street as candidates; a bare
+  «ԱԴԱՄՅԱՆ» has a third candidate (H. Adamyan Street); matcher cases pin these.
+- `test_a_sure_match_is_never_wrong` asks 95 % (was 85 %) of the names of a directory street.
+
+### Fixed
+- Marshal Baghramyan Avenue's 2nd Dead End lies in Arabkir only (it had Kentron too).
+- ENA's misspelt lane words «նրբանք» and «նրբանցի» were read as a house: «1-ին փողոցի 3-րդ
+  նրբանք» alerted house 3 of the street for sure; `street_key()` now knows them as lanes, and
+  the lane is reached (found in review).
+
 ## [0.3.12] - 2026-12-21
 
 ### Added

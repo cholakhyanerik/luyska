@@ -1526,3 +1526,56 @@ Format: `D-NNN · date · decision` — why; alternatives.
   the lane); a resolver rule for a block of another type inside the district (one name; `former`
   is the data's tool for a shared name); a group entry «Նուբարաշենի Բ» (it alerts no Բ-N
   follower); importing the register now (its terms come first: LUY-141).
+- **D-062 · 2026-12-21 · The planned fixtures' numbered streets that OSM lacks or renamed
+  (LUY-135): Yerevan's toponym register (gis.yerevan.am's ArcGIS street and area layers,
+  1 581 lines with official names, previous names and council decisions; read once, by hand,
+  as evidence) is asked first. A previous name the register gives becomes an alias of the OSM
+  entry at its place: Ներքին Շենգավիթի 2-րդ, 3-րդ, 4-րդ, 7-րդ, 8-րդ (Norayr Karganyan, Benik
+  Petrosyan, Levon Hayrapetyan, Koryun Hakobyan, Evgeny Bayburdyan; renamed in 2023),
+  Ավանի 7-րդ and its lanes (Marshal Khudyakov, 1984), Այգեստանի 6-րդ (Shara Talyan),
+  Արաբկիրի 35-րդ (Svetlana Grigoryan), Զեյթունի 10-րդ (Davit Anhaght), Նոր Արեշի 26-րդ
+  (Sofia). A form the register's ways explain is an alias too: Նոր Արեշի 41/1 (the 41st
+  street's lane: OSM's «Վարդաշենի 5/1-րդ փողոց» lies on the register's 5th street's lane),
+  Սարի Թաղի 5-րդ and 6-րդ շարք (rows of the pair OSM maps as one), Նորագավիթ 1-ին's «1, 2
+  նրբանցք» and its 3rd to 5th (its dead ends, D-061). `street_key()` reads ENA's misspelt lane
+  words «նրբանք» and «նրբանց(ի)», which made «1-ին փողոցի 3-րդ նրբանք» house 3 of the street. An entry where the register has a street OSM lacks
+  (Վարդաշենի 2-րդ). Unidentified where neither has it (Այգեստան 12-րդ, the numbered Ավանեսովի
+  streets, Էրեբունի 11, Նար-Դոսի 2, Նոր Շենգավիթ's and the Նոր Ուղի collective farm's
+  streets) or the form fits two (Շահումյան 8: the Shahumyan district's 8th, now Andranik
+  Manukyan, or the S. Shahumyan series). The register also corrects LUY-134 (D-061): Tumanyan's
+  1st passage is Avag Petrosyan Street (2004) and Baghramyan's 1st passage Silva Kaputikyan
+  Street (2007), not entries of their own (the register has no 1st lane of the avenue; ENA's
+  «1-ին նրբ.» is the passage's lane word); Baghramyan's 2nd dead end lies in Arabkir only;
+  Lvovyan's lane is the register's name of OSM's dead end, and Moskovyan's «1st lane» its 1st
+  dead end; Nork's lanes were renamed on 2026-11-17: the 1st became «Հ. Ադամյան փողոց», the 2nd
+  «Նորքի փողոց 1-ին նրբանցք», so entries take the official names, with «Նորքի փողոց» itself,
+  and Adamyan keeps its old name as `former`: ENA's «Նորքի 1-ին նրբանցք» is now possibly
+  either.** Why: the register is the city's own record of names and renamings, with the
+  decision behind each; ENA keeps old names for decades (Avan's 7th, renamed 1984, in 2022).
+  An alias needs the register's previous name and its line where OSM maps the street; an entry
+  needs the register's line; ENA's rows alone made LUY-134's two passages entries, and the
+  register showed them renamed streets: an entry without the register's word is the weaker
+  claim. Districts come from the register's line against the OSM elements nearest its vertices
+  (Adamyan crosses Nork-Marash and Nor Nork). Measured: the planned fixtures' Yerevan places
+  reaching a street 1 101 → 1 125 of 1 210; 38 fixture places moved, all intended: 24 now
+  reach a street, 3 moved from LUY-134's removed entries to the right street, 6 others moved
+  (4 of them, the Nork names, from a sure match to two candidates), and the misspelt lanes'
+  5 (two from a sure house 3 to the lane, partially; three siblings of their item partial, as
+  its closing «առանձնատներ» now holds for all of it); no log row; `test_a_sure_match_is_never_wrong` counts
+  the names of a directory street, as unidentified names are never sure. Left: Ենգիբարյան,
+  Արիստակեսյան, Սմբատյան and other renamings OSM lags, Svetlana Grigoryan's two old numbers
+  (the register says 35th, OSM's old name 33rd: both kept), OSM's «3rd lane» of Tigran Mets
+  that is the register's unnumbered lane, Verin Shengavit's 6th street (in the register, not
+  OSM: a bare «ՇԵՆԳԱՎԻԹ 6» reaches only Nerkin's), and the register as a source of its own
+  (LUY-141). The slugs `tumanyan-1st-passage`, `marshal-baghramyan-avenue-1st-lane`,
+  `nork-1st-lane` and `nork-2nd-lane` go: no page uses slugs yet; a database seeded before
+  keeps their rows (the seed lists them as left), which its matcher then offers beside the
+  right street: delete them there. After launch a renamed entry keeps its slug. Review: the
+  reviewer agent showed the misspelt lane words, the Noragavit dead ends left out, the new
+  collisions unpinned (matcher cases now) and `test_a_sure_match_is_never_wrong`'s loose
+  share (0.95 of the names of a directory street; 0.962 measured).
+  The untyped «Նորքի 122-152» (2020) was the Nork block for sure; with Nork Street real, it is
+  either. Alternatives: entries for every name ENA writes (duplicates of renamed streets); the
+  register's names as aliases where only the initial differs from OSM's (the hyphenated
+  Լորիս-Մելիքյան showed the risk, D-061); waiting for LUY-141 (the evidence is the same, and
+  each alias is a line that LUY-141 can replace).

@@ -193,6 +193,8 @@ KEYS = [
     ("Սիլիկյան թաղամաս 2-րդ փողոցի", "սիլիկյան 2", S),  # a street of the block, not the block
     ("Aygedzor poghots 1-in nrbantsqi", "aygedzor 1", L),  # Armenian in Latin letters too
     ("1-й тупик 2-го переулка Азатутяна", "1 2 азатутяна", StreetType.DEAD_END),  # not Russian
+    ("Նորագավիթ 1-ին փողոց 3-րդ նրբանք", "նորագավիթ 1 3", L),  # ENA's misspelling (LUY-135)
+    ("Նորագավիթ 12-րդ փողոց 3-րդ նրբանցի", "նորագավիթ 12 3", L),
     # Edges
     ("Կամուրջ փողոց", "կամուրջ", S),  # type words only: all but the head name it
     ("Փողոց", "փողոց", None),  # a lone type word stays

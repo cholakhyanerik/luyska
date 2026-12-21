@@ -313,7 +313,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
                 places += 1
                 hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
     assert places > 1_000
-    assert hit >= 0.9 * places  # 1 101 of 1 210 (LUY-134)
+    assert hit >= 0.92 * places  # 1 125 of 1 210 (LUY-135)
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:

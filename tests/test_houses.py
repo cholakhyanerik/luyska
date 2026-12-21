@@ -136,6 +136,9 @@ def test_houses(text: str, expected: list[Range]) -> None:
         ("12 նրբ.", "12 նրբ.", []),
         ("14ՓԱԿ", "14ՓԱԿ", []),  # no period
         ("ՊԵՏՐՈՎԻ փող.", "ՊԵՏՐՈՎԻ փող.", []),
+        # Review of LUY-135: ENA's misspelt lane words were house 3, the street hit for sure.
+        ("3-րդ նրբանք", "3-րդ նրբանք", []),
+        ("3-րդ նրբանցի", "3-րդ նրբանցի", []),
     ],
 )
 def test_a_way_before_the_house(text: str, way: str, houses: list[int]) -> None:

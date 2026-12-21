@@ -91,8 +91,10 @@ addresses resolved correctly on 30 real announcements (checked by a test).
     evidence proves real is an entry (`districts`, ru and en; why: the rows ENA lists at its
     start, an announcement's district, a published source), never a guess. The city's toponym
     register (gis.yerevan.am: official and previous names, council decisions) is evidence,
-    not yet a source (LUY-141). A street's only lane in OSM is ENA's lane with or without
-    «1-ին»; a lane OSM lacks, with houses ENA lists, an entry in the street's district (D-061).
+    not yet a source (LUY-141): ask it first; a previous name there is an alias of the street
+    at its place. A street's only lane in OSM is ENA's lane with or without «1-ին» (D-061); a
+    way OSM lacks is an entry only where the register has it (ENA's rows alone made two
+    passages entries that were renamed streets, D-062).
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the
@@ -335,8 +337,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 101 of 1 210; the rest are directory gaps,
-  parser misreads and names a person cannot settle yet (LUY-132, LUY-135 to LUY-137, LUY-140).
+  (one name unidentified, LUY-123), planned places 1 125 of 1 210; the rest are directory gaps,
+  parser misreads and names a person cannot settle yet (LUY-132, LUY-136, LUY-137, LUY-140).
 
 ## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
 - Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,

@@ -174,7 +174,9 @@ _TYPE_WORDS: Final[dict[StreetType, str]] = {
     StreetType.AVENUE: (
         "պողոտա պողոտայի պող. պող проспект проспекта просп. пр. пр-т avenue ave. av."
     ),
-    StreetType.LANE: "նրբանցք նրբ. переулок переулка пер. lane backstreet nrb.",
+    # «նրբանք», «նրբանց» (and its genitive «նրբանցի»): ENA's misspellings, read as a house before
+    # (review of LUY-135).
+    StreetType.LANE: "նրբանցք նրբ. նրբանք նրբանց переулок переулка пер. lane backstreet nrb.",
     StreetType.DEAD_END: (
         "փակուղի փակուղու փակ. тупик тупика туп. dead-end deadend deadlock deadstreet"
         " cul-de-sac pak."

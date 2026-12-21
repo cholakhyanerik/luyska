@@ -1639,7 +1639,11 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
     """Except those marked `former`: the matcher returns both streets for them (D-046), and the
     announced district chooses (ENA's name for Avan's Varuzhan block, D-061)."""
     former = {name for item in streets.read_overrides().streets for name in item.former}
-    assert former == {"Ամիրյան փողոց", "улица Амиряна", "Amiryan Street", "Դանիել Վարուժանի փողոց"}
+    assert former == {
+        *("Ամիրյան փողոց", "улица Амиряна", "Amiryan Street"),
+        "Դանիել Վարուժանի փողոց",  # D-061
+        "Նորքի փողոց 1-ին նրբանցք",  # Հ. Ադամյան was it until 2026-11-17 (D-062)
+    }
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():
         for key in ("name_hy", "name_ru", "name_en"):
