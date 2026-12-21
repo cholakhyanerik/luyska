@@ -1469,3 +1469,60 @@ Format: `D-NNN · date · decision` — why; alternatives.
   second key to keep stable); keying spans by start (moves every stored key, and a moved time
   becomes a new outage); `force` for the cap only (above); withdrawing only after two runs
   miss an outage (a stray tag stays on the page).
+- **D-061 · 2026-12-21 · The planned fixtures' names that are other forms of mapped streets, and
+  lanes OSM lacks (LUY-134): each is settled in `data/street_overrides.json` by D-058's rules. An
+  alias where the evidence ties ENA's form to one entry (Օրբելի for Orbeli Brothers, Սև Քարեցի
+  Սաքոյի, Նազարբեկյան փողոց for the block, Դանիել Վարուժան թաղամաս, Նեկրասովի for
+  Loris-Melikov, Անդրանիկ Մանուկյան and ENA's misspelt «Ա. Մաներկյան» for Malatia's Manukyan,
+  the official «Սուրբ Աբգար թագավորի», whose shortened form ENA writes). An entry where the city's
+  toponym register or the council's 2018 annex shows a street OSM lacks (Դուշանբեի, Գրողների,
+  Արհեստավորների 1-ին and 2-րդ; Ջահանգիր աղայի, Shahinyan's 4th lane renamed in 2016, OSM's lane
+  merged in, slug `jahangir-agha-street`), where ENA lists a lane or dead end with houses that
+  OSM lacks (Բաղրամյան's 1st lane and 2nd dead end, Թումանյան 1-ին անցուղի, Արամ Խաչատրյանի
+  2nd lane, Այգեձորի 1st dead end, Նորքի 1st and 2nd lanes, Քոչարյան նրբանցք), and for the old
+  Malatia, as LUY-123's Nork. A street's only lane in OSM is ENA's lane with or without «1-ին»
+  (Գլինկայի, Նանսենի, Կորյունի, Մոսկովյան), and Ներքին Շենգավիթ 11-րդ's 1st and 2nd dead ends
+  its «1, 2 նրբանցքներ» (the numbers match; the street has no lanes). Unidentified: a lane where
+  OSM has only a dead end (Լվովյան) or none (Սայաթ-Նովայի), an unnumbered name of numbered
+  streets or lanes (Կողբի, Արհեստավորների in three forms, Տիգրան Մեծի նրբանցք twice; LUY-140
+  makes them candidates), the group «Նուբարաշենի Բ թաղամաս» (LUY-140), a Kond lane in no register
+  (Թափառաշրջիկների), Parakar's «Մայրաքաղաքային փողոց» (Armavir marz: it waits for «Regions»)
+  and «Բաբաջանյան այգիներ». `former` also takes a source's name for a place that another entry
+  carries: ENA calls Avan's Varuzhan block «Դ. Վարուժանի փողոց», Malatia-Sebastia's street, so
+  the announced district chooses and without one both are candidates. `street_key()` reads a
+  last Armenian genitive type word as the name's own type («Այգեձոր փ. 1-ին նրբանցքի», declined
+  by ENA's sentence): a genitive modifies the type word after it, and there is none.** Why: the
+  forms are ENA's; the register (gis.yerevan.am, found by the research agent: official names,
+  previous names, council decisions) and the council's annex are the city's own lists, and each
+  why names the rows ENA lists beside the name. A street's only lane is called both «the lane»
+  and «the 1st lane»: OSM's Moskovyan lane is «1-ին» in Armenian and unnumbered in Russian; an
+  entry of its own would split the lane's followers in two, while the alias's risk, a second
+  lane OSM lacks, still reaches the street's own lane. The Varuzhan names reached Daniel Varuzhan
+  Street in Malatia-Sebastia for sure, under Avan's heading twice: a false alert there and none
+  in Avan; ENA's log names no district, so a «Դ.ՎԱՐՈՒԺԱՆԻ փող.» row is now possibly either, and
+  so is the full name (an own name keeps a `former` alias beside it); under Malatia-Sebastia's
+  heading the street alone, under Avan's the block for «Դ.» and both for the full name (the own
+  name outranks the alias; no announcement wrote it so). A narrower alias «Դ. Վարուժանի փողոց»
+  was tried: keyed as OSM's alt name «Վարուժանի փողոց», it pushed that alias off the street and
+  kept the block under Malatia-Sebastia's heading. «Ա.ՄԱՆՈՒԿՅԱՆ» was Alek Manukyan's for sure;
+  with Andranik's name on Malatia's Manukyan it is either, as the register shows two «Ա.»
+  Manukyans: Kentron's rows written with the initial alone are now "possibly".
+  Measured: the planned fixtures' Yerevan places reaching a street 1 067 → 1 101 of 1 210 (the
+  key alone moved five «… նրբանցքի / փակուղու» ways from their street to the lane itself,
+  Lemkin Street among them); all 4 349 fixture places diffed after each step, only the intended
+  43 moved, no log row; the build's review list unchanged. The slug of Shahinyan's 4th lane
+  goes: no page uses slugs yet; a database seeded before keeps the old row (the seed lists rows
+  that left the files), and its matcher then sees two streets for the lane's old forms: delete
+  it there. After launch a renamed entry keeps its slug. Probing: the register's «Մ. Լորիս-Մելիքյան
+  փողոց» as an alias read «Լորիս» as a first name, and a bare «Մելիքյան փ.» (2019) reached
+  Loris-Melikov Street: it is left out; another initial gives only a surname candidate, and a
+  2nd lane is never caught by a 1st lane's alias. ENA's «Մելիքյան փողոց 3, 5/1» under
+  Malatia-Sebastia may be Միքայելյան (a later list writes «Միքայելյան 5/1»): unproven, left to
+  the labels (LUY-030). Review: the reviewer agent showed the «Ա.» Manukyan collision (kept and
+  pinned by a matcher case), the untested Malatia-Sebastia heading and the full name under Avan
+  (both tested now), the old slug's row, and no test holding Russian genitives as modifiers
+  (added); Russian declines the title only («улица Джангир-аги», as «Осман-паши»). Alternatives: entries for the single lanes' numbered forms (two entries
+  for one lane); unidentified for every lane OSM lacks (a line per outage where ENA's row proves
+  the lane); a resolver rule for a block of another type inside the district (one name; `former`
+  is the data's tool for a shared name); a group entry «Նուբարաշենի Բ» (it alerts no Բ-N
+  follower); importing the register now (its terms come first: LUY-141).

@@ -194,6 +194,28 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("ԱՅԳԻ", []),
         ("ԱՅԳՈՒ փող.", []),
         ("ՃԱՌԱԳԱՅԹ", []),
+        # LUY-134: two streets of an «Ա.» Manukyan (the register's «Ան. Մանուկյան» of
+        # Malatia-Sebastia beside Kentron's Ալեք) are both candidates; ENA's name for Avan's
+        # Varuzhan block is Malatia-Sebastia's street, `former` on the block: both, the full
+        # name too (the announced district chooses); a compound surname is no first name.
+        (
+            "Ա.ՄԱՆՈՒԿՅԱՆ փող.",
+            [("alek-manukyan-street", How.INITIALS), ("manukyan-street", How.INITIALS)],
+        ),
+        ("ԱԼԵՔ ՄԱՆՈՒԿՅԱՆԻ փող.", [("alek-manukyan-street", How.NAME)]),
+        (
+            "Դ.ՎԱՐՈՒԺԱՆԻ փող.",
+            [("daniel-varuzhan-street", How.INITIALS), ("varuzhan-block", How.INITIALS)],
+        ),
+        (
+            "ԴԱՆԻԵԼ ՎԱՐՈՒԺԱՆԻ փող.",
+            [("daniel-varuzhan-street", How.NAME), ("varuzhan-block", How.ALIAS)],
+        ),
+        ("ՎԱՐՈՒԺԱՆԻ փող.", [("daniel-varuzhan-street", How.ALIAS)]),
+        (
+            "ՄԵԼԻՔՅԱՆ փող.",  # not Loris-Melikov's: the register's «Լորիս-Մելիքյան» is no alias
+            [("melik-melikyan-street", How.SHORTENED), ("romanos-melikyan-street", How.SHORTENED)],
+        ),
     ],
 )
 def test_the_cases_of_the_directory(

@@ -346,6 +346,11 @@ def starts_type_word(word: str) -> bool:
 def _head(found: list[_TypeWord]) -> int:
     """Which of the name's type words is the head (see `street_key`)."""
     modifier = [word.modifier for word in found]
+    # Armenian (in either script) puts a genitive before what it modifies, so a last one modifies
+    # nothing: it is the name's own type, declined by the sentence around it (ENA's «Այգեձոր փ.
+    # 1-ին նրբանցքի շենքեր», the lane's buildings; LUY-134). Russian puts it after.
+    if _script(found[-1].token[0]) != _CYRILLIC:
+        modifier[-1] = False
     for i, (first, second) in enumerate(pairwise(found)):
         if second.position == first.position + 1:  # side by side: one modifies the other
             if _script(first.token[0]) == _CYRILLIC:
@@ -384,14 +389,15 @@ def street_key(name: str) -> StreetKey:
     On top of `normalize_name`:
     - type words go (ул., пр., փող., պող., street, «մ/կայ.» …, at any position); the type is
       the head one. A genitive modifies («переулок проспекта Азатутян», «Գոգոլի փողոցի
-      նրբանցք»), and of two side by side the first does in Armenian and English («Ազատության
-      պողոտա նրբանցք», "Azatutyan Avenue lane"), the second in Russian («переулок шоссе
-      Тбилисян»). Of the rest, a lane, dead end, passage or row beats a street, avenue and the
-      like, which beat a block; then the last wins (OSM's Armenian word order «улица Тычина 1-й
-      тупик» is a dead end). Inner ones carry no meaning the head lacks: «Սիլիկյան թաղամաս
-      13-րդ փողոց» and ENA's «ՍԻԼԻԿՅԱՆ 13 փող.» get one key. A name of type words only keeps
-      all but the head in its key («Կամուրջ փողոց» → «կամուրջ», street); a lone type word
-      stays, without a type;
+      նրբանցք»), but for an Armenian one with no type word after it («Այգեձոր փ. 1-ին
+      նրբանցքի»: the sentence declines the name), and of two side by side the first does in
+      Armenian and English («Ազատության պողոտա նրբանցք», "Azatutyan Avenue lane"), the second
+      in Russian («переулок шоссе Тбилисян»). Of the rest, a lane, dead end, passage or row
+      beats a street, avenue and the like, which beat a block; then the last wins (OSM's Armenian
+      word order «улица Тычина 1-й тупик» is a dead end). Inner ones carry no meaning the head
+      lacks: «Սիլիկյան թաղամաս 13-րդ փողոց» and ENA's «ՍԻԼԻԿՅԱՆ 13 փող.» get one key. A name of
+      type words only keeps all but the head in its key («Կամուրջ փողոց» → «կամուրջ», street); a
+      lone type word stays, without a type;
       Armenian type words count in Latin letters too («Baghramyan poghota», «poxota»);
     - initials go to `initials`: a letter with a period, before or after the name
       («Գ.ՆԺԴԵՀԻ», "QOCHAR V."), or two Armenian letters with one («Հր.ՔՈՉԱՐԻ», never a type

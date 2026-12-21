@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.3.11 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
+> Status: **0.3.12 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
 > logging and migrations (SQLite, PostgreSQL 18) work. OSM street directory, matcher, house
 > parser, search, a strict fetcher, real ENA pages as fixtures; ENA's log and planned
 > announcement parse and resolve to streets and houses, and `flask parse-outages` stores a run

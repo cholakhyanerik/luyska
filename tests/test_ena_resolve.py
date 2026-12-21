@@ -313,7 +313,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
                 places += 1
                 hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
     assert places > 1_000
-    assert hit >= 0.88 * places  # 1 067 of 1 210 (LUY-130)
+    assert hit >= 0.9 * places  # 1 101 of 1 210 (LUY-134)
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
@@ -331,6 +331,46 @@ def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
     assert nor_nork.lines == ()
     assert len(kentron.targets) == 3
     assert [line.reason for line in kentron.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+
+
+def test_a_name_two_places_carry_reaches_the_announced_districts(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-134: ENA calls Avan's Varuzhan block «Դ. Վարուժանի փողոց», the name of
+    Malatia-Sebastia's street; it reached that street for sure. The district the announcement
+    names chooses, and without one both are candidates."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def reached(name: str, street: str) -> set[tuple[str, bool]]:
+        (found, place) = next((s, p) for s in slots(name) for p in s.places if p.street == street)
+        resolved = resolve_slot(resolver, found._replace(places=(place,), unread=()))
+        return {(slugs[t["street_id"]], t["partial"]) for t in resolved.targets}
+
+    assert reached("2026-12-08-hy.html", "Դ. Վարուժանի փողոց") == {("varuzhan-block", False)}
+    assert reached("2020-07-08-hy.html", "Դ.Վարուժան փ.") == {("varuzhan-block", False)}  # in Avan
+    resolved = resolver.resolve(
+        Address(settlement=YEREVAN, text="", kind=SettlementKind.CITY, street="Դ.ՎԱՐՈՒԺԱՆԻ փող.")
+    )
+    assert {(slugs[t["street_id"]], t["partial"]) for t in resolved.targets} == {
+        ("daniel-varuzhan-street", True),
+        ("varuzhan-block", True),
+    }
+    assert [line.reason for line in resolved.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+
+    def under(region: str, item: str) -> set[tuple[str, bool]]:
+        resolved = resolve_slot(resolver, one_slot(region, item))
+        return {(slugs[t["street_id"]], t["partial"]) for t in resolved.targets}
+
+    malatia, avan = "Երևանի Մալաթիա-Սեբաստիա վարչական շրջան՝", "Երևանի Ավան վարչական շրջան՝"
+    assert under(malatia, "Դ. Վարուժանի փողոց 5") == {("daniel-varuzhan-street", False)}
+    assert under(malatia, "Դանիել Վարուժանի փողոց 5") == {("daniel-varuzhan-street", False)}
+    assert under(avan, "Դ. Վարուժանի փողոց 5") == {("varuzhan-block", False)}
+    # Review of LUY-134: the full name is the street's own, which outranks the block's alias:
+    # under Avan both stay candidates (no announcement wrote it so).
+    assert under(avan, "Դանիել Վարուժանի փողոց 5") == {
+        ("daniel-varuzhan-street", True),
+        ("varuzhan-block", True),
+    }
 
 
 DISTRICT = "Երևանի Կենտրոն վարչական շրջան՝"

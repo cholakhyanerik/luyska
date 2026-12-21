@@ -186,6 +186,13 @@ KEYS = [
     ("ՀԱ Ա-1 թաղ.", "ա 1", StreetType.BLOCK),  # «ՀԱ»: the Southwest massif
     ("ՀԱ թաղ.", "հա", StreetType.BLOCK),  # a filler alone stays (review of LUY-130)
     ("թաղ.", "", None),  # a lone abbreviation names nothing
+    # LUY-134: a last genitive is the name's own type, declined by ENA's sentence
+    ("Այգեձոր փ. 1-ին նրբանցքի", "այգեձոր 1", L),
+    ("Պռոշյան փ. 1-ին նրբանցքի", "պռոշյան 1", L),
+    ("Բաղրամյան պող. 1-ին փակուղու", "բաղրամյան 1", StreetType.DEAD_END),
+    ("Սիլիկյան թաղամաս 2-րդ փողոցի", "սիլիկյան 2", S),  # a street of the block, not the block
+    ("Aygedzor poghots 1-in nrbantsqi", "aygedzor 1", L),  # Armenian in Latin letters too
+    ("1-й тупик 2-го переулка Азатутяна", "1 2 азатутяна", StreetType.DEAD_END),  # not Russian
     # Edges
     ("Կամուրջ փողոց", "կամուրջ", S),  # type words only: all but the head name it
     ("Փողոց", "փողոց", None),  # a lone type word stays

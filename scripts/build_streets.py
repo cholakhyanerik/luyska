@@ -47,9 +47,10 @@ Their fields:
 - a street, by its name with its type word, shown as written there: `name_ru`, `name_en` (null:
   none), in the directory's wording (a test checks), `slug`, `merge` (names in the snapshot that
   mean this entry: their elements join it, the spellings become aliases), `aliases`, `districts`
-  (slugs, added), `drop` (true: no entry), `former` (old names that another entry still has, as
-  on a leftover segment of a renamed street: aliases all the same, and the matcher returns both
-  streets, D-046). A name the snapshot does not have makes a new entry
+  (slugs, added), `drop` (true: no entry), `former` (names that another entry still has: old
+  ones on a leftover segment of a renamed street, or a source's name for this place, as ENA's
+  «Դ. Վարուժանի փողոց» for Avan's Varuzhan block; aliases all the same, and the matcher returns
+  both streets, D-046, D-061). A name the snapshot does not have makes a new entry
   if it has `districts`; naming an address-only value accepts it. An override that matches
   nothing is listed.
 

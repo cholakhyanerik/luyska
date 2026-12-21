@@ -3,6 +3,45 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.12] - 2026-12-21
+
+### Added
+- Street directory (LUY-134, D-061): entries OSM lacks, from the city's toponym register, the
+  council's 2018 annex or ENA's own rows with houses: Dushanbe Street (Avan), Groghner and
+  Arhestavorner 1st and 2nd Streets (Kentron), Jahangir Agha Street (Shahinyan Street's 4th
+  lane, renamed in 2016), Malatia Block, Marshal Baghramyan Avenue's 1st Lane and 2nd Dead End,
+  Tumanyan 1st Passage, Aram Khachatryan Street's 2nd Lane, Aygedzor Street's 1st Dead End, Nork
+  1st and 2nd Lanes, Kocharyan Lane.
+- Aliases for ENA's other forms of mapped streets: «Օրբելի» (Orbeli Brothers), «Սև Քարեցի
+  Սաքոյի», «Նազարբեկյան փողոց» (the block), «Դանիել Վարուժան թաղամաս», «Նեկրասովի» (Loris-Melikov
+  Street's old name), «Անդրանիկ Մանուկյան» and ENA's misspelt «Ա. Մաներկյան», «Սուրբ Աբգար
+  թագավորի»; a street's only lane with or without «1-ին» (Glinka, Nansen, Koryun, Moskovyan);
+  Nerkin Shengavit 11th Street's dead ends as its «1, 2 նրբանցք».
+- 12 more names under the overrides' `unidentified`, each with what was tried (unnumbered names
+  of numbered streets, Nubarashen's «Բ» group, a Kond lane, Parakar's street, the Babajanyan
+  gardens); 41 planned names labelled by hand in `yerevan-street-names.json`.
+- Tasks LUY-140 (a name without its number reaches each numbered street as a candidate) and
+  LUY-141 (the city's toponym register as a directory source).
+
+### Changed
+- `street_key()`: an Armenian genitive type word with no type word after it is the name's own
+  type, not a modifier: ENA's «Այգեձոր փ. 1-ին նրբանցքի» is a lane; five planned ways now reach
+  their lane instead of the street with «1-ին նրբանցքի» as house text.
+- `former` in the overrides also takes a source's name for a place another entry carries: the
+  announced district chooses between them.
+- The planned fixtures' Yerevan places reaching a street: 1 067 → 1 101 of 1 210
+  (`test_most_places_in_yerevan_reach_a_street` asks 90 %).
+- The slug `artashes-shahinyan-street-4th-lane` became `jahangir-agha-street` (no page uses
+  slugs yet; a database seeded before keeps the old row: delete it).
+- «Ա.ՄԱՆՈՒԿՅԱՆ» was Alek Manukyan Street for sure; with Andranik Manukyan's name on
+  Malatia-Sebastia's Manukyan Street it is either (found in review, kept: both exist).
+
+### Fixed
+- ENA's «Դ. Վարուժանի փողոց» under Avan (and «Ավան՝ Դ.Վարուժան փ.») reached Daniel Varuzhan
+  Street in Malatia-Sebastia for sure; it is Avan's Varuzhan block. Without a district both are
+  now candidates, the full «Դանիել Վարուժանի» too; Malatia-Sebastia's heading keeps the street
+  alone (tested in review).
+
 ## [0.3.11] - 2026-12-21
 
 ### Added

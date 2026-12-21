@@ -1636,9 +1636,10 @@ def test_every_link_joins_a_street_and_a_district_of_the_city(directory: dict[st
 
 
 def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]) -> None:
-    """Except those marked `former`: the matcher returns both streets for them (D-046)."""
+    """Except those marked `former`: the matcher returns both streets for them (D-046), and the
+    announced district chooses (ENA's name for Avan's Varuzhan block, D-061)."""
     former = {name for item in streets.read_overrides().streets for name in item.former}
-    assert former == {"Ամիրյան փողոց", "улица Амиряна", "Amiryan Street"}
+    assert former == {"Ամիրյան փողոց", "улица Амиряна", "Amiryan Street", "Դանիել Վարուժանի փողոց"}
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():
         for key in ("name_hy", "name_ru", "name_en"):

@@ -89,7 +89,10 @@ addresses resolved correctly on 30 real announcements (checked by a test).
     the overrides' `unidentified`, as written, with `seen` and `tried` (LUY-123): labelled `[]`,
     it must match nothing (a test), so a later entry or alias shows it stale. A name the
     evidence proves real is an entry (`districts`, ru and en; why: the rows ENA lists at its
-    start, an announcement's district, a published source), never a guess.
+    start, an announcement's district, a published source), never a guess. The city's toponym
+    register (gis.yerevan.am: official and previous names, council decisions) is evidence,
+    not yet a source (LUY-141). A street's only lane in OSM is ENA's lane with or without
+    «1-ին»; a lane OSM lacks, with houses ENA lists, an entry in the street's district (D-061).
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the
@@ -141,7 +144,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   ordinal suffixes and trailing «ի» out, the head type word returned as a `StreetType` and the
   initials apart (they tell same-surname streets apart). A new type word goes in `_TYPE_WORDS`
   in normal form (a test checks), an abbreviation with its period (only ENA's «պող» is listed
-  without, and gets no Latin spellings: `_NO_LATIN`); genitive forms also in `_MODIFIERS`.
+  without, and gets no Latin spellings: `_NO_LATIN`); genitive forms also in `_MODIFIERS`
+  (an Armenian one modifies the type word after it, so a last one is the name's own type:
+  ENA's «Այգեձոր փ. 1-ին նրբանցքի», D-061).
   Latin spellings of Armenian type words («poxota») are generated from `_LATIN_SPELLINGS`,
   never listed (D-047). Two Armenian letters and a period are initials («Հր.», «Գր.»; never a
   type word: «խճ.»); a lone «ի» after a hyphen is a genitive ending («ՀԷԿ-ի»); words that add
@@ -157,7 +162,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   other initials), are candidates: alert all as "possibly your address". Order: own name, alias,
   first names missing. A wrong or missing match is fixed in the data (an alias in the overrides)
   before the rules; an old name that another entry still has goes under `former`, after checking
-  that the whole street was renamed. New ENA spellings join
+  that the whole street was renamed, and so does ENA's name for a place that another entry
+  carries (the announced district chooses, D-061). New ENA spellings join
   `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output:
   every Yerevan name of a saved log must be there, and a name labelled with one street must be
   a sure match of it (tests; the file's `unsure` lists the exceptions, each with why). A
@@ -329,8 +335,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 067 of 1 210; the rest are directory gaps
-  and parser misreads (LUY-134 to LUY-137).
+  (one name unidentified, LUY-123), planned places 1 101 of 1 210; the rest are directory gaps,
+  parser misreads and names a person cannot settle yet (LUY-132, LUY-135 to LUY-137, LUY-140).
 
 ## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
 - Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,
