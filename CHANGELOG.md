@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.14] - 2026-12-22
+
+### Added
+- Street directory (LUY-136, D-063): Yerevan's own «Նոր Խարբերդ». Kharberd's block and its 1st to
+  28th streets answer to the city's official names («Նոր Խարբերդ այգեգործական տարածք» and its
+  numbered streets) and to ENA's forms («Նոր Խարբերդ 7 փողոց», «Նոր Խարբերդ այգեգործական 30
+  փողոց», «Ներքին Խարբերդ»); new entries: Kharberd 29th to 33rd Streets, which OSM lacks.
+- 27 planned names labelled by hand.
+
+### Changed
+- The planned fixtures' Yerevan places reaching a street: 1 125 → 1 154 of 1 210
+  (`test_most_places_in_yerevan_reach_a_street` asks 95 %, was 92 %).
+
+### Fixed
+- Planned outages of Yerevan's Nor Kharberd (its area, 2020-09-21; streets 7 to 31, 2022-08-09;
+  Nerkin Kharberd, 2025-04-02) reached no one. Only «Նոր Խարբերդ գյուղ» is the village of Ararat
+  marz, which still waits for «Regions».
+- Street matcher: common words alone («Այգեգործական 3-րդ փողոց», «Բնակելի թաղամաս») are no longer
+  taken for the end of a street's or block's name.
+- The house parser's speed test no longer fails at random on a busy computer: it times the best
+  of 20 readings, not their sum.
+
 ## [0.3.13] - 2026-12-21
 
 ### Added

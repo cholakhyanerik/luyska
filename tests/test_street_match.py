@@ -171,6 +171,17 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         # Մելքոնյան from the street of Nor Nork; the avenue stays a candidate by its type.
         ("Մ. ՄԵԼՔՈՆՅԱՆ փող.", [("melkonyan-street", How.SURNAME)]),
         ("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.NAME)]),
+        # LUY-136: Yerevan's own «Նոր Խարբերդ» (its horticultural area), as ENA and the city write
+        # it; OSM lacks the 29th to 33rd streets.
+        ("Նոր Խարբերդ այգեգործական 30 փողոց", [("kharberd-30th-street", How.ALIAS)]),
+        (
+            "Նոր Խարբերդ այգեգործական տարածքի 7-րդ փողոց",
+            [("kharberd-7th-street", How.ALIAS)],
+        ),
+        ("ՆՈՐ ԽԱՐԲԵՐԴ 2 փող.", [("kharberd-2nd-street", How.ALIAS)]),
+        ("ԽԱՐԲԵՐԴ 33 փող.", [("kharberd-33rd-street", How.NAME)]),
+        ("ՆՈՐ ԽԱՐԲԵՐԴ", [("kharberd-block", How.ALIAS)]),
+        ("Նոր Խարբերդ այգեգործական տարածք", [("kharberd-block", How.ALIAS)]),
         # LUY-130: ENA's two-letter initials, OSM's own, «ՀԷԿ-ի», «պող» without its period,
         # «անվան», and «ՀԱ» of the Southwest massif (its Բ blocks share names with Nubarashen's
         # microdistricts: «ՀԱ» is the only difference, and the key drops it).
@@ -397,6 +408,47 @@ def test_a_name_without_a_type_word_is_never_shortened() -> None:
     assert streets.match("ԱՅԳԻ") == streets.match("ԱՅԳԻ փող.") == ()
     assert streets.match("ՃԱՌԱԳԱՅԹ 2") == streets.match("Ա. ԱՅԳԻ") == ()
     assert ids(streets.match("ԶԱՐՅԱՆ փող.")) == [2]  # a typed name still is
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Այգեգործական 3-րդ փողոց",
+        "ԱՅԳԵԳՈՐԾԱԿԱՆ 3 փող.",
+        "Այգեգործական տարածքի 2-րդ փողոց",
+        "ԱՅԳԵԳՈՐԾԱԿԱՆ ՏԱՐԱԾՔ",
+        "Տարածք",
+        "տարածքը",  # one letter off
+        "5-րդ փողոցի տարածք",
+        "Բնակելի թաղամաս",
+        "ԲՆԱԿԵԼԻ",
+    ],
+)
+def test_common_words_alone_name_no_street(directory: Directory, name: str) -> None:
+    """Review of LUY-136: «Նոր Խարբերդ այգեգործական տարածք» shortened to its last words made any
+    "horticultural area" Kharberd for sure, and «Բնակելի թաղամաս» was three blocks at once."""
+    assert directory.match(name) == []
+    assert directory.matcher.fuller(name) == ()
+
+
+def test_kharberds_33_streets_answer_to_every_form_of_nor_kharberd(directory: Directory) -> None:
+    """LUY-136, D-063: each number is its own street, in the forms of ENA and the register."""
+    links = read_directory().links
+    for n in range(1, 34):
+        ending = "th" if n in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        slug = f"kharberd-{n}{ending}-street"
+        ordinal = f"{n}-{'ին' if n == 1 else 'րդ'}"
+        for name in (
+            f"Խարբերդի {ordinal} փողոց",
+            f"ՆՈՐ ԽԱՐԲԵՐԴ {n} փող.",
+            f"Նոր Խարբերդ այգեգործական {n} փողոց",
+            f"Նոր Խարբերդ այգեգործական տարածքի {ordinal} փողոց",
+            f"Խարբերդ այգեգործական {ordinal} փողոց",  # shortened, but not to common words
+        ):
+            assert directory.sure(name) == slug, name
+        if n > 28:  # ours, not OSM's: the register's lines and ENA's heading
+            both = {"nubarashen", "shengavit"} if n in (30, 31, 32) else {"shengavit"}
+            assert {district for _, district in links["yerevan", slug]} == both, slug
 
 
 def test_a_known_word_is_not_respelled() -> None:

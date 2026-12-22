@@ -1579,3 +1579,32 @@ Format: `D-NNN · date · decision` — why; alternatives.
   register's names as aliases where only the initial differs from OSM's (the hyphenated
   Լորիս-Մելիքյան showed the risk, D-061); waiting for LUY-141 (the evidence is the same, and
   each alias is a line that LUY-141 can replace).
+- **D-063 · 2026-12-22 · «Նոր Խարբերդ» in ENA's Yerevan slots is a part of Yerevan, not the
+  village (LUY-136, against the task's own wording): Kharberd's block and its 1st to 28th streets
+  take ENA's forms and the city's official names as aliases, the 29th to 33rd become entries.
+  «Ներքին Խարբերդ» is the block's lower part: an alias of the block. With «գյուղ», under Yerevan too (2022-05-26), the name stays Ararat marz's
+  village: `UNKNOWN_SETTLEMENT`.** Why: the task took both items for the village and asked for
+  lines; the evidence says otherwise. Yerevan's toponym register has «Նոր Խարբերդ այգեգործական
+  տարածք» (area 2973) with streets 1 to 33, and OSM's «Խարբերդի N-րդ փողոց» lie on its lines of
+  the same numbers (all 28 compared; one stray segment of the 21st). ENA's item of 2020-09-21 is
+  that name word for word, and «7-31 փողոցներ» fits its numbers. An announcement reprinted by
+  news.am (news/877218) lists «Նոր Խարբերդ 2, 7-14, 23, 24 փողոցների առանձնատներ» under Yerevan
+  and «Այնթափ, Նոր Խարբերդ գյուղեր» under Ararat marz; one of a November 28
+  (hetq.am/hy/article/178389) files «Նոր Խարբերդ այգեգործական 30, 31 փողոցներ» under Yerevan's
+  Nubarashen district. Lines would have hidden 25 streets' outages from their residents.
+  Nerkin Kharberd is in no register, map or page found: ENA lists it under Yerevan on three days
+  without a village's word, and Yerevan has one Kharberd. The three items say «առանձնատներ», so
+  they reach the block as "possibly"; the bare name would be sure. A wrong guess costs the block's
+  followers a needless alert, the other way costs a missed outage. Districts as D-062's: the register's
+  lines against the nearest OSM elements, and ENA's heading (30, 31 and 32 in Nubarashen and
+  Shengavit, 29 and 33 in Shengavit). Measured: 29 of the fixtures' places moved, all intended,
+  no log row; 1 125 → 1 154 of 1 210. No parser change: «7-31 փողոցներ» was read as 25 streets
+  rightly. The review found that the new aliases, shortened to their last words, made «Այգեգործական
+  3-րդ փողոց» of any district Kharberd's for sure: common words alone (`_COMMON` in `match.py`:
+  «այգեգործական», «տարածք», and «բնակելի», which was three blocks at once) now shorten no name;
+  no fixture place moved. Found on the way: «ՆՈՒՇ բջ 6 Նոր Խարբերդ (…)» loses the name after the number
+  (LUY-137), and a block's outage does not reach followers of the streets inside it (LUY-142).
+  Alternatives: the task's lines (a missed outage each time); «այգեգործական տարածք» as filler
+  words of the key (Nubarashen has horticultural areas of its own, which are not Nubarashen);
+  the official names as the entries' own (LUY-141 decides for the whole directory);
+  `unidentified` for Nerkin Kharberd (no alert at all).

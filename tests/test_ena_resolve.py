@@ -313,7 +313,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
                 places += 1
                 hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
     assert places > 1_000
-    assert hit >= 0.92 * places  # 1 125 of 1 210 (LUY-135)
+    assert hit >= 0.95 * places  # 1 154 of 1 210 (LUY-136)
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
@@ -331,6 +331,44 @@ def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
     assert nor_nork.lines == ()
     assert len(kentron.targets) == 3
     assert [line.reason for line in kentron.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+
+
+def test_nor_kharberd_is_yerevans_area_unless_enas_page_says_village(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-136, D-063: Yerevan has a «Նոր Խարբերդ» of its own, the horticultural area whose
+    streets OSM calls «Խարբերդի …»; its outages of 2020, 2022 and 2025 reached no one. The
+    village of that name in Ararat marz is written with «գյուղ» and waits for «Regions»."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def reached(name: str) -> tuple[list[tuple[str, bool]], set[UnparsedReason]]:
+        targets, reasons = [], set()
+        for found in slots(name):
+            for place in found.places:
+                if "Խարբերդ" in " ".join((*place.area, place.street)):
+                    resolved = resolve_slot(resolver, found._replace(places=(place,), unread=()))
+                    targets += [(slugs[t["street_id"]], t["partial"]) for t in resolved.targets]
+                    reasons |= {line.reason for line in resolved.lines}
+        return targets, reasons
+
+    streets, lines = reached("2022-08-09-hy.html")  # «Նոր Խարբերդ 7-31 փողոցներ»
+    numbers = [int("".join(filter(str.isdigit, slug))) for slug, _ in streets]
+    assert numbers == list(range(7, 32))
+    assert all(slug.startswith("kharberd-") and not partial for slug, partial in streets)
+    assert lines == set()
+    assert reached("2020-09-21-hy.html") == ([("kharberd-block", True)], set())
+    # «Ներքին Խարբերդի առանձնատներ», on three days: the area's lower part
+    assert reached("2025-04-02-hy.html") == ([("kharberd-block", True)] * 3, set())
+    village = ([], {UnparsedReason.UNKNOWN_SETTLEMENT})
+    assert reached("2022-05-26-hy.html") == village  # «Նոր Խարբերդ գյուղի», under Yerevan
+    for name in ("2021-01-23", "2022-07-21", "2024-12-13", "2026-10-11", "2026-12-08"):
+        assert reached(f"{name}-hy.html") == village  # under Ararat marz
+    # Review of LUY-136: another district's horticultural area reached Kharberd's 3rd street
+    other = resolve_slot(
+        resolver, one_slot("Երևանի Ավան վարչական շրջան՝", "Այգեգործական 3-րդ փողոց 5")
+    )
+    assert other.targets == ()
+    assert [line.reason for line in other.lines] == [UnparsedReason.UNKNOWN_STREET]
 
 
 def test_a_name_two_places_carry_reaches_the_announced_districts(

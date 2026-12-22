@@ -172,7 +172,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
-  word is found only whole, never shortened (it fits every type). Initials agree when one
+  word is found only whole, never shortened (it fits every type). An alias ending in a common
+  word («… այգեգործական տարածք») needs that word in `_COMMON` (`match.py`). Initials agree when one
   starts the other (ENA's «Գ.», OSM's «Գր. Հարությունյան»). An alias must stay findable by the
   search (`test_every_old_name_finds_its_street`): own names rank first there (D-049), so a
   prefix ENA adds («ՀԱ») is a `_FILLERS` word, not an alias (D-059).
@@ -337,8 +338,11 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 125 of 1 210; the rest are directory gaps,
-  parser misreads and names a person cannot settle yet (LUY-132, LUY-136, LUY-137, LUY-140).
+  (one name unidentified, LUY-123), planned places 1 154 of 1 210; the rest are directory gaps,
+  parser misreads and names a person cannot settle yet (LUY-132, LUY-137, LUY-140).
+- «Նոր Խարբերդ» in a Yerevan slot is the city's horticultural area (Kharberd's block and
+  streets); with «գյուղ» it is Ararat marz's village, a line (D-063). A name that looks like a
+  village's under Yerevan: ask the register before calling it one.
 
 ## Storing a run (D-056, `luyska/parsers/store.py`, `luyska/parsers/ena/store.py`)
 - Source-neutral: `upsert_outages` (one `ON CONFLICT (content_hash) DO UPDATE` of start, end,

@@ -17,7 +17,8 @@ that finds anything answers:
 3. `SHORTENED`: the name without its first words; ENA drops first names («ԶԱՐՅԱՆ» is Նաիրի
    Զարյան). Numbers never go missing: «ՆՈՐՔ» is not Նորքի 9-րդ. A name without a type word is
    never shortened: it fits every type, so its last word alone, often a common noun («ԱՅԳԻ» of
-   Օղակաձև այգի, «ՃԱՌԱԳԱՅԹ» of Հյուսիսային ճառագայթ), would catch any text.
+   Օղակաձև այգի, «ՃԱՌԱԳԱՅԹ» of Հյուսիսային ճառագայթ), would catch any text. Nor do common words
+   alone stand for a name (`_COMMON`): «Այգեգործական 3-րդ փողոց» is any horticultural area's.
 
 A longer text never means a shorter name («ՍՈՍ ՍԱՐԳՍՅԱՆ» is not Սարգսյան): another person's street
 would hide that this one is missing.
@@ -86,6 +87,9 @@ _WAY_TYPES: Final = frozenset(
 )
 # What ENA names without a type word.
 _TYPELESS: Final = frozenset({StreetType.BLOCK, StreetType.STATION})
+
+# Words of names that alone name nothing, as keys: "horticultural", "area", "residential".
+_COMMON: Final = frozenset({"այգեգործական", "տարածք", "բնակել"})
 
 type Words = tuple[str, ...]
 
@@ -255,16 +259,10 @@ class StreetMatcher:
         if len(name) > NAME_LENGTH:
             return ()
         key = street_key(name)
-        words, numbers = _split(key.key)
-        if not words:
-            return ()
         found = {
             e.street_id
-            for e in self._by_last.get(words[-1], ())
-            if len(e.words) > len(words)
-            and e.words[-len(words) :] == words
-            and e.numbers == numbers
-            and (key.type is None or e.type is None or e.type is key.type)
+            for e in self._longer(*_split(key.key))
+            if (key.type is None or e.type is None or e.type is key.type)
             and _starts_with(e.words, key.initials)
         }
         return tuple(Match(i, CONFIDENCE[How.SHORTENED], How.SHORTENED) for i in sorted(found))
@@ -306,6 +304,18 @@ class StreetMatcher:
             and _one_edit(known, word)
         )
 
+    def _longer(self, words: Words, numbers: Words) -> Iterator[_Entry]:
+        """The names that are `words` with first words before them; none for common words."""
+        if _COMMON.issuperset(words):  # no words at all, too
+            return
+        for e in self._by_last.get(words[-1], ()):
+            if (
+                len(e.words) > len(words)
+                and e.words[-len(words) :] == words
+                and e.numbers == numbers
+            ):
+                yield e
+
     def _find(
         self, words: Words, numbers: Words, key: StreetKey, fits: Callable[[_Entry], bool]
     ) -> list[tuple[_Entry, How]]:
@@ -327,11 +337,8 @@ class StreetMatcher:
             return exact
         longer = [
             e
-            for e in self._by_last.get(words[-1], ())
-            if len(e.words) > len(words)
-            and e.words[-len(words) :] == words
-            and e.numbers == numbers
-            and e.type is not None  # it fits every type: «ԱՅԳԻ» is no Օղակաձև այգի (LUY-123)
+            for e in self._longer(words, numbers)
+            if e.type is not None  # it fits every type: «ԱՅԳԻ» is no Օղակաձև այգի (LUY-123)
             and fits(e)
         ]
         if not initials:  # `same` with initials: the text gives the surname without them
