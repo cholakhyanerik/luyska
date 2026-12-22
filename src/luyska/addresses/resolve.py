@@ -34,6 +34,10 @@ Steps for one `Address`:
    `StreetMatcher.match()`; a name it does not find that joins two by a dash («Բագրևանդ-Մոլդովական
    փողոց») is both streets, possibly, when each is surely one (D-064); else `UNKNOWN_STREET`.
    `Address.series` is tried first then: the name of the numbered streets listed after this one.
+   A name without its number («Կողբի փողոց») is each of its numbered streets, possibly
+   (`How.NUMBERED`, D-065), but only when nothing else is meant: not the series, not a district,
+   and beside a way found by its name such streets do not count. None when all lie outside the
+   address's district, and as an area they choose no district.
 4. The district chooses (D-046): of several matches, those lying in the address's district are
    kept when any is, and one of them alone may be sure; a match elsewhere that is surer than all
    of them stays («ՎԱՐԴԱՆՅԱՆ» without a type word is Վարդանյան by name, Գևորգ Վարդանյան only
@@ -282,6 +286,12 @@ def _named(outer: str, part: str) -> str:
     return f"{_settlement_name(outer) or outer} {part}"
 
 
+def _by_number(matches: tuple[Match, ...]) -> bool:
+    """Whether `matches` are the numbered streets of a name without its number: the matcher's
+    last resort, so no street has the name itself."""
+    return bool(matches) and matches[0].how is How.NUMBERED
+
+
 class Resolver:
     """The directory of one run (see the module docstring)."""
 
@@ -360,7 +370,9 @@ class Resolver:
             return other
         if named is not None:
             return _UNKNOWN
-        return settlement.districts_of(self._match(settlement, area))
+        matches = self._match(settlement, area)
+        # A guess chooses no district: «Արարատյան թաղամասի Ա. Մանուկյան փ.» would be sure by it.
+        return _NOWHERE if _by_number(matches) else settlement.districts_of(matches)
 
     # --- One address --------------------------------------------------------------------------
     def resolve(self, address: Address) -> Resolved:
@@ -421,9 +433,15 @@ class Resolver:
                 return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
             return self._whole(other, None, address, text)
         matches = self._match(settlement, street)
-        if not matches and address.series:
-            street = address.series
-            matches = self._match(settlement, street)
+        # A name without its number means its numbered streets only when it is no series' or
+        # district's name, and only those of the address's district.
+        if not matches or _by_number(matches):
+            if hint and hint.isdisjoint(settlement.districts_of(matches)):
+                matches = ()
+            if address.series and (series := self._match(settlement, address.series)):
+                street, matches = address.series, series
+            elif district is not None:
+                matches = ()
         if not matches:
             if district is not None:  # a district's name with a house, and no street of it
                 return self._whole(settlement, district, address, text)
@@ -466,6 +484,8 @@ class Resolver:
         (step 3 of the module docstring)."""
         ways, way_sure = self._choose(settlement, on_way, hint, f"{street} {address.houses.way}")
         alone = self._match(settlement, street)
+        if _by_number(alone):  # «ԴԱՎԹԱՇԵՆ թաղ. 5 փող.» means none of the four numbered blocks
+            alone = ()
         streets: tuple[int, ...] = ()
         street_sure = False
         if alone:

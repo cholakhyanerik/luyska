@@ -98,9 +98,9 @@ def test_at_least_98_percent_of_enas_spellings_match(directory: Directory) -> No
 
 def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
     """Over ENA's spellings: the resolver alerts these without "possibly". The share counts the
-    names of a directory street (LUY-135: the unidentified names, labelled `[]`, are never sure)."""
+    names of one street: an unidentified one (`[]`, LUY-135) or one of several is never sure."""
     sure = {name: slug for name in ENA_NAMES if (slug := directory.sure(name))}
-    assert len(sure) > 0.95 * sum(1 for slugs in ENA_NAMES.values() if slugs)
+    assert len(sure) > 0.98 * sum(1 for slugs in ENA_NAMES.values() if len(slugs) == 1)
     assert {name: [slug] for name, slug in sure.items()} == {name: ENA_NAMES[name] for name in sure}
 
 
@@ -266,6 +266,50 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("2-րդ շրջադարձային", [("nor-nork-8th-block-2nd-shrjadardzayin-street", How.ALIAS)]),
         ("Դավիթաշեն 1-ին թաղամաս", [("davtashen-1st-block", How.NAME)]),
         ("Դավիթաշեն 2-րդ թաղամաս", [("davtashen-2nd-block", How.NAME)]),
+        # LUY-140: a name without its number is each numbered street of it, never surely.
+        (
+            "ԿՈՂԲԻ փող.",
+            [("koghb-1st-street", How.NUMBERED), ("koghb-2nd-street", How.NUMBERED)],
+        ),
+        (
+            "ԱՐՀԵՍՏԱՎՈՐՆԵՐԻ փող.",
+            [
+                ("arhestavorner-1st-street", How.NUMBERED),
+                ("arhestavorner-2nd-street", How.NUMBERED),
+            ],
+        ),
+        (
+            "ՏԻԳՐԱՆ ՄԵԾԻ նրբ.",
+            [
+                ("tigran-mets-avenue-1st-lane", How.NUMBERED),
+                ("tigran-mets-avenue-3rd-lane", How.NUMBERED),
+            ],
+        ),
+        ("ԱՐՏԱՇԱՏԻ խճ. նրբ.", [("artashat-highway-1st-lane", How.NUMBERED)]),
+        ("ԿՈՂԲԻ", [("koghb-block", How.NAME)]),  # without a type word: the block, as before
+        ("ՆՈՒԲԱՐԱՇԵՆԻ փող.", [("nubarashen-street", How.NAME)]),  # its own name, no number
+        ("ՀԱՂԹԱՆԱԿԻ փող.", []),  # 16 streets: the block's grid
+        ("Նոր Արեշ փ.", []),  # 43
+        # A district's name too: the resolver takes the district (`test_address_resolve`).
+        (
+            "ԴԱՎԹԱՇԵՆ թաղ.",
+            [(f"davtashen-{n}-block", How.NUMBERED) for n in ("1st", "2nd", "3rd", "4th")],
+        ),
+        # The group's name is an alias of Nubarashen's ten microdistricts. The city register's
+        # «Նուբարաշեն Բ-5 թաղամաս» is another place, 2 km away: never one of them (D-065). The
+        # letter alone, Malatia-Sebastia's too, names nothing; with its number it is a block.
+        (
+            "Նուբարաշեն Բ թաղամաս",
+            [(f"b-{n}-microdistrict", How.ALIAS) for n in (1, 10, 2, 3, 4, 5, 6, 7, 8, 9)],
+        ),
+        ("Նուբարաշեն Բ-5 թաղամաս", []),
+        ("Բ թաղամաս", []),
+        ("Գ-3 թաղ.", [("nazarbekyan-block", How.SHORTENED)]),
+        ("Վ. I փող.", [("vazgen-i-street", How.INITIALS)]),  # the letter rule is for blocks
+        # Review of LUY-140: the streets of Avan's blocks are no streets of these people.
+        ("Խաչատուր Աբովյանի փողոց", []),
+        ("Պետրոս Դուրյան փողոց", []),
+        ("Նոր Արեշի նրբ.", []),  # lanes of its 11th, 20th and 50th streets
     ],
 )
 def test_the_cases_of_the_directory(
@@ -362,8 +406,55 @@ def test_numbers_must_agree() -> None:
     streets = matcher("Նոր Նորքի 4-րդ զանգված", "Հաղթանակ 1-ին փողոց", "Նորքի 9-րդ փողոց")
     assert ids(streets.match("ՆՈՐՔԻ 4 մկշ.")) == [0]
     assert streets.match("ՆՈՐՔ թաղ.") == ()
-    assert streets.match("ՀԱՂԹԱՆԱԿԻ փող.") == ()
+    assert streets.match("ՀԱՂԹԱՆԱԿԻ 2 փող.") == ()
     assert streets.match("9 փող.") == ()  # a number alone shortens nothing
+
+
+def test_a_name_without_its_number_is_each_numbered_street_never_surely() -> None:
+    """LUY-140: ENA's «Կողբի փողոց» reached no one; only its 1st and 2nd streets exist."""
+    streets = matcher(
+        "Կողբի 1-ին փողոց",
+        "Կողբի 2-րդ փողոց",
+        "Կողբի 3-րդ նրբանցք",
+        "Կողբի 1-ին փողոց 4-րդ նրբանցք",  # a lane of the 1st street
+        "Պապ Թագավորի փողոց",
+        ("Կողբի 5-րդ փողոց", AliasSource.DIRECTORY),
+    )
+    numbered = tuple(Match(i, 0.4, How.NUMBERED) for i in (0, 1, 4))
+    assert streets.match("ԿՈՂԲԻ փող.") == streets.match("Կողբ փողոցի") == numbered
+    (lane,) = streets.match("ԿՈՂԲԻ նրբ.")  # the only one is no surer: a number is missing
+    assert (lane.street_id, lane.how) == (2, How.NUMBERED)
+    assert lane.confidence < SURE
+    # Another type, no type word, an initial, other words, one letter off: not its words and type.
+    for name in ("ԿՈՂԲԻ թաղ.", "ԿՈՂԲԻ", "Ե. ԿՈՂԲԻ փող.", "ՆՈՐ ԿՈՂԲԻ փող.", "ԿՈՂԲԱՑԻ փող."):
+        assert streets.match(name) == (), name
+
+
+def test_a_number_of_something_else_makes_no_series() -> None:
+    """Review of LUY-140: the number of a lane's street, and the streets of a block."""
+    streets = matcher("Նոր Արեշի 11-րդ փողոց նրբանցք", "Պետրոս Դուրյան թաղամաս 12-րդ փողոց")
+    assert streets.match("ՆՈՐ ԱՐԵՇԻ նրբ.") == streets.match("ՊԵՏՐՈՍ ԴՈՒՐՅԱՆ փող.") == ()
+    lanes = matcher("Տիգրան Մեծի պողոտա 1-ին նրբանցք", "Դավթաշենի 1-ին թաղամաս")
+    assert ids(lanes.match("ՏԻԳՐԱՆ ՄԵԾԻ նրբ.")) == [0]
+    assert ids(lanes.match("ԴԱՎԹԱՇԵՆԻ թաղ.")) == [1]
+
+
+def test_whatever_else_a_name_means_comes_before_its_numbered_streets() -> None:
+    numbered = ("Կողբի 1-ին փողոց", "Կողբի 2-րդ փողոց")
+    for other, how in (
+        ("Կողբի փողոց", How.NAME),
+        ("Եզնիկ Կողբի փողոց", How.SHORTENED),
+        ("Կողբի պողոտա", How.NAME),  # a related type
+    ):
+        (found,) = matcher(*numbered, other).match("ԿՈՂԲԻ փող.")
+        assert (found.street_id, found.how) == (2, how), other
+
+
+def test_a_long_series_is_an_area_not_a_street_without_its_number() -> None:
+    """ "Possibly" to all 16 numbered streets of a block would be false for nearly everyone."""
+    names = [f"Հաղթանակ {n}-րդ փողոց" for n in range(2, 9)]
+    assert ids(matcher(*names[:6]).match("ՀԱՂԹԱՆԱԿԻ փող.")) == [0, 1, 2, 3, 4, 5]
+    assert matcher(*names).match("ՀԱՂԹԱՆԱԿԻ փող.") == ()
 
 
 def test_only_the_first_words_may_be_missing() -> None:

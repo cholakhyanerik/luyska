@@ -1658,3 +1658,45 @@ Format: `D-NNN · date · decision` — why; alternatives.
   Արեշ փողոց» of the block (tried: 45 numbered streets hide it from the search, D-059); every Nor
   Aresh street as a candidate (45 streets for some 60 houses); a list of names with a dash of
   their own in the parser (it cannot know the stray ones).
+- **D-065 · 2026-12-22 · A name without its number is each of its numbered streets, possibly
+  (LUY-140). The matcher's last step (`How.NUMBERED`, 0.4, under `SURE`): a name with a type word,
+  without a number or an initial, that nothing else finds, is every street with a name of exactly
+  these words, this type and one number, old names included; one such street alone is no surer. None
+  when there are more than 6 (`_MAX_SERIES`), and no street whose number is another's (its lane's
+  street) or that stands in a block («Պետրոս Դուրյան թաղամաս 12-րդ փողոց»: `_in_series`). The
+  resolver takes the series' name, a district of that name and a way found by its own name before
+  such streets, drops them when all lie outside the address's district, and takes no district from
+  them as an area. «Նուբարաշենի Բ թաղամաս» is an alias of each of Nubarashen's ten Բ microdistricts,
+  not a case of the rule. A letter without its number is no shortened block.** Why: ENA's «Կողբի
+  փողոց», «Արհեստավորների փ.» and «Տիգրան Մեծի նրբ.» alerted no one, while each can only be one of
+  two streets; a needless "possibly" costs less than a missed outage. The limit: 43 Nor Aresh
+  streets for one item were refused in D-064, and the general rule would also have sent the log's
+  «ՀԱՂԹԱՆԱԿԻ փող. 1» (one subscriber) to 16 streets. In the directory no street has more than 6
+  numbered lanes, and nearly every longer series is an area's grid (Avan 8 to Nor Aresh 43): those
+  names stay lines (LUY-132, LUY-142). Last, because an area's or a series' own name says more: «Նոր
+  Արեշ փ. 1-62; 1փ. …» stays the block's, «ԴԱՎԹԱՇԵՆ թաղ. 41» a line (D-033), «ԴԱՎԹԱՇԵՆ թաղ. 5 փող.
+  3» surely Davtashen's 5th street (a first version made it a candidate beside the four numbered
+  blocks; an old test caught it). Nubarashen: the task took the register's «Նուբարաշեն Բ-1 թաղամաս»
+  to «Բ-14» for OSM's Բ-1 to Բ-10 microdistricts. The register's outlines (areas 3029 to 3042, read
+  once) lie about 2 km to the north-east: other places with the same letters and numbers. ENA means
+  the town's: it lists the block with School No. 175, which a school listing with OSM's coordinates
+  puts about 150 m from Բ-10. Aliases with numbers would have made an outage of the official Բ-5
+  block a sure alert for the wrong homes; the group's bare name cannot. The group has ten blocks and
+  each is meant, so the limit of 6 does not apply to it. With that alias «Բ թաղամաս» alone would
+  have been shortened to Nubarashen's ten, though Malatia-Sebastia has Բ blocks too: hence the
+  letter rule (a first version also dropped «Գ-3 թաղ.», Davtashen's Nazarbekyan block; the diff
+  caught it). Measured: all 4 440 fixture places and log rows diffed, 9 moved, no log row: the
+  task's 8, which reached no one (planned Yerevan places 1 166 → 1 174 of 1 205), and one the task
+  did not name: «Արտաշատի խճուղու նրբանցք» (2025-04-02) reached the highway only, possibly, and now
+  also its one lane. It is the same rule on the same kind of name, so it stays. Of 63 152 generated
+  names only ones that found nothing find something else. Review: the reviewer agent ran made-up
+  addresses through both versions and showed a guess choosing the district («Արարատյան թաղամասի Ա.
+  Մանուկյան փ. 5» under Kentron was surely Malatia-Sebastia's street), two full names of people
+  reaching only the streets of Avan's blocks named after them (Խաչատուր Աբովյան, Պետրոս Դուրյան),
+  the letter rule losing «Վ. I փող.», and Nor Aresh's lanes passing the limit: all fixed, each with
+  a test. Left: an unnumbered lane of a street with several («Շիրակի փողոց նրբանցք 5») alerts them
+  all, possibly; «Խաչատուր Աբովյանի փողոց» stays a line, as before (no fixture writes it).
+  Alternatives: aliases «Կողբի փողոց» on both streets (a hand-made line per name, and ENA writes new
+  ones); no limit (above); a limit per district (the log names none); the numbered streets of an
+  area's name through LUY-142's blocks (still open); an entry for the group (D-061: it alerts no Բ-N
+  follower).

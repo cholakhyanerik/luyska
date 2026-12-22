@@ -313,7 +313,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
                 places += 1
                 hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
     assert places > 1_000
-    assert hit >= 0.95 * places  # 1 166 of 1 205 (LUY-137)
+    assert hit >= 0.95 * places  # 1 174 of 1 205 (LUY-140)
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
@@ -480,6 +480,35 @@ def test_a_name_two_places_carry_reaches_the_announced_districts(
     assert under(avan, "Դանիել Վարուժանի փողոց 5") == {
         ("daniel-varuzhan-street", True),
         ("varuzhan-block", True),
+    }
+
+
+def test_names_without_their_number_reach_their_numbered_streets(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-140: each of these eight places of the fixtures reached no one."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def reached(name: str, street: str) -> set[str]:
+        (found, place) = next((s, p) for s in slots(name) for p in s.places if p.street == street)
+        resolved = resolve_slot(resolver, found._replace(places=(place,), unread=()))
+        assert all(t["partial"] for t in resolved.targets)
+        assert [line.reason for line in resolved.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+        return {slugs[t["street_id"]] for t in resolved.targets}
+
+    koghb = {"koghb-1st-street", "koghb-2nd-street"}
+    craftsmen = {"arhestavorner-1st-street", "arhestavorner-2nd-street"}
+    lanes = {"tigran-mets-avenue-1st-lane", "tigran-mets-avenue-3rd-lane"}
+    assert reached("2020-07-16-hy.html", "Կողբի փողոց") == koghb
+    assert reached("2017-12-02-hy.html", "Արհեստավորների փ.") == craftsmen
+    assert reached("2020-11-23-hy.html", "Արհեստավորների փողոցի") == craftsmen
+    assert reached("2022-01-22-hy.html", "Արհեստավորների փ.") == craftsmen
+    assert reached("2026-12-08-hy.html", "Արհեստավորների փողոց") == craftsmen
+    assert reached("2017-06-06-hy.html", "Տիգրան Մեծի նրբ.") == lanes
+    # Under Erebuni's heading: the 1st lane lies in Kentron.
+    assert reached("2026-12-08-hy.html", "Տիգրան Մեծի նրբանցքի") == {"tigran-mets-avenue-3rd-lane"}
+    assert reached("2021-10-24-hy.html", "Նուբարաշենի Բ թաղամաս") == {
+        f"b-{n}-microdistrict" for n in range(1, 11)
     }
 
 

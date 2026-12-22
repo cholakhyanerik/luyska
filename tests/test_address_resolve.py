@@ -194,6 +194,70 @@ def test_a_way_found_by_its_name_alone_is_sure(
     assert found(directory, yerevan(street, houses)) == ([("yerevan", None, slug, text, False)], [])
 
 
+def test_a_name_without_its_number_is_possibly_each_numbered_street(
+    directory: SQLAlchemy,
+) -> None:
+    """LUY-140: these reached no one. The announced district narrows them, but even one left is
+    no sure match: its number is missing."""
+    first, third = "tigran-mets-avenue-1st-lane", "tigran-mets-avenue-3rd-lane"
+    lane = yerevan("Տիգրան Մեծի նրբանցքի", "11")
+    assert found(directory, lane) == (
+        [("yerevan", None, first, "11", True), ("yerevan", None, third, "11", True)],
+        [AMBIGUOUS],
+    )
+    assert found(directory, lane._replace(district="Էրեբունի")) == (
+        [("yerevan", None, third, "11", True)],
+        [AMBIGUOUS],
+    )
+    # An unnumbered way of a sure street: its numbered lanes, beside the street as before.
+    assert found(directory, yerevan("Արտաշատի խճուղու", "նրբանցք 5")) == (
+        [
+            ("yerevan", None, "artashat-highway-1st-lane", "5", True),
+            ("yerevan", None, "artashat-highway", "նրբանցք 5", True),
+        ],
+        [AMBIGUOUS],
+    )
+    targets, lines = found(directory, yerevan("Շիրակի փողոց", "նրբանցք 5"))
+    assert len(targets) == 6  # five lanes and the street
+    assert {partial for *_, partial in targets} == {True}
+    assert lines == [AMBIGUOUS]
+
+
+def test_numbered_streets_outside_the_district_are_not_meant(directory: SQLAlchemy) -> None:
+    """Review of LUY-140: both streets lie in Shengavit. A real name elsewhere stays (D-046), a
+    guess does not."""
+    koghb = yerevan("ԿՈՂԲԻ փող.", "5")
+    assert found(directory, koghb._replace(district="Նուբարաշեն")) == ([], [UNKNOWN_STREET])
+    targets, _ = found(directory, koghb._replace(district="Շենգավիթ"))
+    assert [street for _, _, street, _, _ in targets] == ["koghb-1st-street", "koghb-2nd-street"]
+
+
+def test_an_area_without_its_number_chooses_no_district(directory: SQLAlchemy) -> None:
+    """Review of LUY-140: «Արարատյան թաղամաս» may be its 1st or 2nd block, both in
+    Malatia-Sebastia: that guess made Մանուկյան փողոց there sure, against the heading's Kentron."""
+    address = yerevan("Ա. ՄԱՆՈՒԿՅԱՆ փող.", "5", areas=("Արարատյան թաղամաս",))
+    assert found(directory, address._replace(district="Կենտրոն")) == (
+        [("yerevan", None, "alek-manukyan-street", "5", False)],
+        [],
+    )
+    targets, lines = found(directory, address)
+    assert {(street, partial) for _, _, street, _, partial in targets} == {
+        ("alek-manukyan-street", True),
+        ("manukyan-street", True),
+    }
+    assert lines == [AMBIGUOUS]
+
+
+def test_a_series_or_a_district_comes_before_numbered_streets(directory: SQLAlchemy) -> None:
+    """LUY-140: the numbered streets of a name are the last resort. The series listed after the
+    street and a district of that name say more (a house in a whole district is a line, D-033)."""
+    assert found(directory, yerevan("ԿՈՂԲԻ փող.", "5", series="Կողբ")) == (
+        [("yerevan", None, "koghb-block", "5", False)],
+        [],
+    )
+    assert found(directory, yerevan("ԴԱՎԹԱՇԵՆ թաղ.", "41")) == ([], [UNKNOWN_STREET])
+
+
 def test_a_way_that_is_no_street_stays_in_the_house_text(directory: SQLAlchemy) -> None:
     """«2 հատված» names no street: the street alone, its houses only possibly."""
     assert found(directory, yerevan("ԿՈՐԻ փող.", "2 հատված 33")) == (

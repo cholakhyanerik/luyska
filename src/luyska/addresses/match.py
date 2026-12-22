@@ -35,6 +35,12 @@ out for blocks and stations; when its exact hits are neither, shortened ones com
 is a street's old name and may be the 4th block of Նոր Նորք). When no step
 finds anything, the steps run again with a related type (a street for an avenue), then with one
 unknown word replaced by known words one letter away («ՉՈԼԱՔՅԱՆ» → Չոլագյան): neither is sure.
+
+`NUMBERED`, last of all: a typed name without a number that no street has is each numbered street
+of its words and type («Կողբի փողոց»: Կողբի 1-ին and 2-րդ), never surely, even where there is
+only one. Not where there are more than `_MAX_SERIES`: such a name is an area's («Հաղթանակի
+փողոց»: 16 streets), and "possibly" to all of them would be false for nearly everyone. Nor a
+block's streets («Պետրոս Դուրյան թաղամաս 12-րդ փողոց» is no «Պետրոս Դուրյան փողոց»; `_in_series`).
 """
 
 from collections import defaultdict
@@ -60,6 +66,7 @@ class How(StrEnum):
     INITIALS = "initials"
     SHORTENED = "shortened"
     SURNAME = "surname"
+    NUMBERED = "numbered"
 
 
 # Ranks, not measured probabilities: what matters is their order and the side of `SURE`.
@@ -69,6 +76,7 @@ CONFIDENCE: Final = {
     How.INITIALS: 0.9,
     How.SHORTENED: 0.85,
     How.SURNAME: 0.5,
+    How.NUMBERED: 0.4,
 }
 SURE: Final = 0.8
 _RELATED_TYPE: Final = 0.7  # factors
@@ -90,6 +98,10 @@ _TYPELESS: Final = frozenset({StreetType.BLOCK, StreetType.STATION})
 
 # Words of names that alone name nothing, as keys: "horticultural", "area", "residential".
 _COMMON: Final = frozenset({"այգեգործական", "տարածք", "բնակել"})
+# The most numbered streets a name without its number may mean: no street has more than 6
+# numbered lanes in the directory, and nearly every longer series is an area's grid (Հաղթանակ
+# 16, Նոր Արեշ 43).
+_MAX_SERIES: Final = 6
 
 type Words = tuple[str, ...]
 
@@ -183,12 +195,32 @@ def _parent_name(name: str) -> tuple[str, bool]:
     return (" ".join(before), False) if len(before) < len(words) - 1 else ("", False)
 
 
+def _lone_letter(words: Words, numbers: Words) -> bool:
+    """Whether a name is a letter without a number: no block's («Բ թաղամաս» is Malatia-Sebastia's
+    as well as Nubarashen's; «Գ-3 թաղ.» is one block)."""
+    return not numbers and all(len(word) == 1 for word in words)
+
+
+def _in_series(name: str) -> bool:
+    """Whether the number of `name` tells it from others of its words and type, so that ENA may
+    leave it out («Տիգրան Մեծի պողոտա 1-ին նրբանցք»). Not a street's in the name of its lane («Նոր
+    Արեշի 11-րդ փողոց նրբանցք»), nor one after a block: without it the words name the block."""
+    words = name_words(name)
+    number = next((i for i, (word, _) in enumerate(words) if any(map(str.isdigit, word))), None)
+    if number is None:
+        return False
+    after = [word_type for _, word_type in words[number + 1 :] if word_type is not None]
+    return len(after) <= 1 and all(t is not StreetType.BLOCK for _, t in words[:number])
+
+
 class StreetMatcher:
     """An index over one city's names; lookups cost the same however many streets it has."""
 
     def __init__(self, names: Iterable[StreetName]) -> None:
         self._exact: defaultdict[tuple[Words, Words], list[_Entry]] = defaultdict(list)
         self._by_last: defaultdict[str, list[_Entry]] = defaultdict(list)  # last word
+        # Streets with a name of one number, by its other words and type (`_in_series`).
+        self._series: defaultdict[tuple[Words, StreetType], set[int]] = defaultdict(set)
         self._near: defaultdict[str, set[str]] = defaultdict(set)  # deletion → words
         self._vocabulary: set[str] = set()
         self._names: defaultdict[int, list[str]] = defaultdict(list)  # own and other names
@@ -196,9 +228,9 @@ class StreetMatcher:
         names = list(names)
         for street_id, name, _ in names:
             self._names[street_id].append(name)
-        keys = [(street_id, source, street_key(name)) for street_id, name, source in names]
-        own_types = {street_id: key.type for street_id, source, key in keys if source is None}
-        for street_id, source, key in keys:
+        keys = [(street_id, source, name, street_key(name)) for street_id, name, source in names]
+        own_types = {street_id: key.type for street_id, source, _, key in keys if source is None}
+        for street_id, source, name, key in keys:
             if not key.key:
                 continue
             words, numbers = _split(key.key)
@@ -207,6 +239,8 @@ class StreetMatcher:
             self._exact[tuple(sorted(words)), numbers].append(entry)
             if words:
                 self._by_last[words[-1]].append(entry)
+                if len(numbers) == 1 and street_type is not None and _in_series(name):
+                    self._series[tuple(sorted(words)), street_type].add(street_id)
             self._vocabulary.update(words)
         for word in self._vocabulary:
             if len(word) <= _MAX_RESPELLED:
@@ -249,7 +283,12 @@ class StreetMatcher:
                         key=lambda found: (-found[0].confidence, not found[1], found[0].street_id),
                     )
                     return tuple(match for match, _ in ranked)
-        return ()
+        if numbers or key.initials or key.type is None or _lone_letter(words, numbers):
+            return ()
+        series = self._series.get((tuple(sorted(words)), key.type), set())
+        if len(series) > _MAX_SERIES:
+            return ()
+        return tuple(Match(i, CONFIDENCE[How.NUMBERED], How.NUMBERED) for i in sorted(series))
 
     def fuller(self, name: str) -> tuple[Match, ...]:
         """Streets whose name is `name` with first words before it, of its type and initials, as
@@ -305,14 +344,17 @@ class StreetMatcher:
         )
 
     def _longer(self, words: Words, numbers: Words) -> Iterator[_Entry]:
-        """The names that are `words` with first words before them; none for common words."""
+        """The names that are `words` with first words before them; none for common words, no
+        block for a letter alone."""
         if _COMMON.issuperset(words):  # no words at all, too
             return
+        lone_letter = _lone_letter(words, numbers)
         for e in self._by_last.get(words[-1], ()):
             if (
                 len(e.words) > len(words)
                 and e.words[-len(words) :] == words
                 and e.numbers == numbers
+                and not (lone_letter and e.type is StreetType.BLOCK)
             ):
                 yield e
 

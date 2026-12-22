@@ -3,6 +3,25 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.16] - 2026-12-22
+
+### Added
+- Street matcher (LUY-140, D-065): a name ENA writes without its number («Կողբի փողոց»,
+  «Արհեստավորների փ.», «Տիգրան Մեծի նրբ.») reaches each numbered street or lane of its words and
+  type as "possibly your address", never as a sure match, and only in the announced district. A
+  name with more than 6 numbered streets («ՀԱՂԹԱՆԱԿԻ փող.», 16) is an area's and stays a line for
+  review.
+- Street directory: «Նուբարաշենի Բ թաղամաս» is an alias of Nubarashen's ten Բ microdistricts.
+- 7 names labelled by hand; they leave the overrides' `unidentified`.
+- Task LUY-143 (the test suite in parallel).
+
+### Changed
+- The planned fixtures' Yerevan places reaching a street: 1 166 → 1 174 of 1 205.
+- A lane named without its number after its street («Արտաշատի խճուղու նրբանցք») also reaches the
+  street's numbered lanes, possibly; only the street's own followers were alerted.
+- `test_a_sure_match_is_never_wrong` asks 98 % of the names of one street (was 95 % of all names
+  with a street: a name of several is never sure).
+
 ## [0.3.15] - 2026-12-22
 
 ### Added
