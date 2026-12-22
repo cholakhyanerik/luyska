@@ -432,7 +432,7 @@ class Resolver:
             if other is None:
                 return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
             return self._whole(other, None, address, text)
-        matches = self._match(settlement, street)
+        matches = self._of_district(settlement, self._match(settlement, street), district)
         # A name without its number means its numbered streets only when it is no series' or
         # district's name, and only those of the address's district.
         if not matches or _by_number(matches):
@@ -483,7 +483,8 @@ class Resolver:
         these and the street's matches (the way in its house text) are all possibly meant
         (step 3 of the module docstring)."""
         ways, way_sure = self._choose(settlement, on_way, hint, f"{street} {address.houses.way}")
-        alone = self._match(settlement, street)
+        district = self._district(settlement, _settlement_name(street) or street)
+        alone = self._of_district(settlement, self._match(settlement, street), district)
         if _by_number(alone):  # «ԴԱՎԹԱՇԵՆ թաղ. 5 փող.» means none of the four numbered blocks
             alone = ()
         streets: tuple[int, ...] = ()
@@ -495,7 +496,6 @@ class Resolver:
             if street_sure and (way == streets[0] or settlement.matcher.is_way_of(way, streets[0])):
                 return _targets(settlement, [(way, True)], True, address, text)
             how = next(m.how for m in on_way if m.street_id == way)
-            district = self._district(settlement, _settlement_name(street) or street)
             if (
                 not alone
                 and how in (How.NAME, How.ALIAS)
@@ -504,6 +504,22 @@ class Resolver:
                 return _targets(settlement, [(way, True)], True, address, text)
         found = [(street_id, True) for street_id in ways] + [(s, False) for s in streets]
         return _targets(settlement, found, False, address, text)
+
+    @staticmethod
+    def _of_district(
+        settlement: _Settlement, matches: tuple[Match, ...], district: int | None
+    ) -> tuple[Match, ...]:
+        """`matches` of a name that is `district`'s (None: of no district): a longer name counts
+        only where it lies there. «ՇԵՆԳԱՎԻԹ թաղ. 12» may be Վերին or Ներքին Շենգավիթ, «ԱՎԱՆ թաղ.
+        12» is no Հույսի Ավան, a block of Davtashen (LUY-138)."""
+        if district is None:
+            return matches
+        return tuple(
+            m
+            for m in matches
+            if m.how is not How.SHORTENED
+            or district in settlement.lies_in.get(m.street_id, _NOWHERE)
+        )
 
     @staticmethod
     def _choose(

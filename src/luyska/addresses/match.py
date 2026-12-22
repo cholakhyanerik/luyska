@@ -32,9 +32,11 @@ never sure.
 The type word must be the street's («փող.» is not the lane of that name); an alias without one has
 its street's. A text without one («ԴԱՎԹԱՇԵՆ-4») takes every type, blocks first, as ENA leaves it
 out for blocks and stations; when its exact hits are neither, shortened ones come along («ՆՈՐՔԻ 4»
-is a street's old name and may be the 4th block of Նոր Նորք). When no step
-finds anything, the steps run again with a related type (a street for an avenue), then with one
-unknown word replaced by known words one letter away («ՉՈԼԱՔՅԱՆ» → Չոլագյան): neither is sure.
+is a street's old name and may be the 4th block of Նոր Նորք). An unnumbered lane of the street's
+very name does not: «Շարուրի. 12, 14» is Շարուրի փողոց, not Շարուրի նրբանցք (`_without_own_ways`).
+When no step finds anything, the steps run again with a related type (a street for an avenue),
+then with one unknown word replaced by known words one letter away («ՉՈԼԱՔՅԱՆ» → Չոլագյան):
+neither is sure.
 
 `NUMBERED`, last of all: a typed name without a number that no street has is each numbered street
 of its words and type («Կողբի փողոց»: Կողբի 1-ին and 2-րդ), never surely, even where there is
@@ -271,7 +273,10 @@ class StreetMatcher:
             for fits, type_factor in ((same_type, 1.0), (related_type, _RELATED_TYPE)):
                 best: dict[int, tuple[Match, bool]] = {}
                 for spelling in spellings:
-                    for entry, how in self._find(spelling, numbers, key, fits):
+                    found = self._find(spelling, numbers, key, fits)
+                    if key.type is None and not numbers:
+                        found = _without_own_ways(found)
+                    for entry, how in found:
                         confidence = round(CONFIDENCE[how] * spelling_factor * type_factor, 2)
                         match = Match(entry.street_id, confidence, how)
                         known = best.get(entry.street_id)
@@ -389,6 +394,17 @@ class StreetMatcher:
         if found := exact + [(e, How.INITIALS) for e in longer if _starts_with(e.words, initials)]:
             return found
         return [(e, How.SURNAME) for e in same if not e.initials]
+
+
+def _without_own_ways(found: list[tuple[_Entry, How]]) -> list[tuple[_Entry, How]]:
+    """`found` without the lanes, dead ends and the like of a name that a street found has too:
+    a text without a type word means the street («Շարուրի. 12», «Հ. ՀԱԿՈԲՅԱՆ 12»)."""
+    streets = {frozenset(entry.words) for entry, _ in found if entry.type in _WAYS}
+    return [
+        (entry, how)
+        for entry, how in found
+        if entry.type not in _WAY_TYPES or frozenset(entry.words) not in streets
+    ]
 
 
 def load_matcher(session: Session, city_id: int) -> StreetMatcher:

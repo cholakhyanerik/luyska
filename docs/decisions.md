@@ -1700,3 +1700,41 @@ Format: `D-NNN · date · decision` — why; alternatives.
   ones); no limit (above); a limit per district (the log names none); the numbered streets of an
   area's name through LUY-142's blocks (still open); an entry for the group (D-061: it alerts no Բ-N
   follower).
+- **D-066 · 2026-12-22 · Hand labels of the planned names of 2017–2021 (LUY-138): a label is every
+  directory street the name alone may mean, not the one a slot's area picks («Սաֆարյան փ.»: all
+  three Safaryans, though ENA lists it under Nor Nork). All 297 were written from the directory, the
+  neighbours in ENA's list and Yerevan's toponym register before the matcher was asked; none stays
+  unidentified. The differences were settled in the data: Տաշքենդի, Օդեսայի and Պարսեղովի corrected
+  after the register, OSM's spellings merged in (slug `tashkent-street`; `tashkend-street` and its
+  lane's go, as nothing uses slugs before launch: a database seeded before keeps their rows, delete
+  them there); an entry for «Վ. Սուրենյանց փողոց» (register street 1669, 168 m in Kentron between
+  Դեղատան and Պետրոս Ադամյանի, beside which ENA lists it); aliases for Artsakh («փողոց» in the
+  register), Gai (a street until 1982), Երկաթգծի, Կատովսկու, Իսրաել Օրու and the lane of Դ. Մալյան;
+  «Ներքին Շենգավիթի 9-րդ փողոց» is `former` on Շահամիրյանների (joined by council decision 400-Ն of
+  2021-06-22; OSM's 9th lies 22 m from the register's line). Arabkir's 33rd is Zhirayr Ananyan
+  alone: the register gives it there (street 2061, 12 m from OSM's point) and the 35th to Svetlana
+  Grigoryan (7 m), which corrects D-062 («the register lists nowhere» the 33rd: it writes «Արաբկիր»
+  without «ի»). In the matcher, a text without a type word and a number that finds a street no
+  longer takes the lane or dead end of the same name along («Շարուրի. 12, 14, 16», «Վաղարշյան 1-3»).
+  In the resolver, a district's name with a house reaches a longer name only inside that district.**
+  Why: labels copied from the matcher would only prove that it agrees with itself. Written first,
+  they moved 18 places with the data they asked for, one from a wrong street 3.5 km away, and 5 of
+  297 still differed after it. A shared surname keeps all its streets, because a missed outage costs
+  more and the area narrows it later. The lane rule: ENA writes a lane's type word, and the street
+  is what its followers expect; with a number the lane stays («Նորքի 1» may be the lane). Measured:
+  390 of the 391 places of these years without an area or a way reach exactly their labels (the
+  other, «Նալբանդյան 34-59» without a type word, also reaches Arpenik Nalbandyan's street:
+  `unsure`); 23 places moved, no log row; the lane rule alone moves 94 of 18 929 generated names,
+  each losing only a street's own way. Review: the reviewer agent showed «ԱՎԱՆ թաղ. 12» surely
+  Հույսի Ավան in Davtashen, older than this task and hidden by the test's new exemption for «Ավան»
+  (fixed, tested; «ՇԵՆԳԱՎԻԹ թաղ. 12» keeps Վերին and Ներքին), and the lane rule missing names with
+  initials (fixed). Its third point is declined: with a Surenyants Street in the directory, a
+  misspelt «Նազարեթ Սուրենյանց» finds nothing (a line for review), but an alias for it would make
+  the real «Սուրենյանց փ.» possibly Kanaker-Zeytun's again; ENA's log writes that street in full and
+  right, and the directory already keeps Մամիկոնյան and Մամիկոնյանց, Հակոբյան and Հակոբյանց apart.
+  Left: «Ալիխանյան փ.» is Isahak's by its neighbours (Բաղրամյան, Պռոշյան), as ENA writes the
+  brothers' street with «եղբայրների»; a page of 2020-06-18 that sets an area off with a comma
+  («Ավան, Իսահակյան թաղամաս, թիվ 3/1») alerts the whole district, possibly: one page, a form not
+  seen since. Alternatives: labels per slot (the same name in another list would need another);
+  merging the 9th street into Shahamiryanner (its houses may keep old numbers: D-046's leftover
+  segment); a build field to drop an OSM old name (giving it to its street by hand does the same).

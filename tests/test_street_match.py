@@ -18,6 +18,7 @@ from luyska.addresses.match import (
     load_matcher,
     sure_match,
 )
+from luyska.addresses.normalize import normalize_name
 from luyska.addresses.seed import read_directory, seed_addresses
 from luyska.languages import Language
 from luyska.models import AliasSource, City, Marz, SettlementKind, Street, StreetAlias
@@ -98,8 +99,14 @@ def test_at_least_98_percent_of_enas_spellings_match(directory: Directory) -> No
 
 def test_a_sure_match_is_never_wrong(directory: Directory) -> None:
     """Over ENA's spellings: the resolver alerts these without "possibly". The share counts the
-    names of one street: an unidentified one (`[]`, LUY-135) or one of several is never sure."""
-    sure = {name: slug for name in ENA_NAMES if (slug := directory.sure(name))}
+    names of one street: an unidentified one (`[]`, LUY-135) or one of several is never sure. A
+    district's bare name («Ավան», LUY-138) is the resolver's: the district, or with a house only
+    a street in it (`test_a_districts_name_with_a_house_is_no_longer_name_elsewhere`)."""
+    districts = {
+        normalize_name(columns["name_hy"]) for columns in read_directory().districts.values()
+    }
+    names = [name for name in ENA_NAMES if normalize_name(name) not in districts]
+    sure = {name: slug for name in names if (slug := directory.sure(name))}
     assert len(sure) > 0.98 * sum(1 for slugs in ENA_NAMES.values() if len(slugs) == 1)
     assert {name: [slug] for name, slug in sure.items()} == {name: ENA_NAMES[name] for name in sure}
 
@@ -310,6 +317,33 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("Խաչատուր Աբովյանի փողոց", []),
         ("Պետրոս Դուրյան փողոց", []),
         ("Նոր Արեշի նրբ.", []),  # lanes of its 11th, 20th and 50th streets
+        # LUY-138: without a type word or a number, a street's own unnumbered lane is not meant;
+        # typed it is, and a block or a square of the name still comes along.
+        ("Շարուրի.", [("sharur-street", How.NAME)]),
+        ("ՇԱՐՈՒՐԻ նրբ.", [("sharur-lane", How.NAME)]),
+        ("ՏԱՐՈՆՑԻ", [("taronts-street", How.NAME)]),
+        ("ԱԶԱՏՈՒԹՅԱՆ", [("azatutyan-avenue", How.NAME), ("freedom-square", How.NAME)]),
+        # So with first names left out or as initials (review of LUY-138).
+        ("ՎԱՂԱՐՇՅԱՆ", [("vagharsh-vagharshyan-street", How.SHORTENED)]),
+        ("Դ. ՄԱԼՅԱՆ", [("davit-malyan-street", How.INITIALS)]),
+        ("Հ. ՀԱԿՈԲՅԱՆ", [("hakob-hakobyan-street", How.INITIALS)]),
+        # Without a street of the name the lane stays.
+        ("Ղ. ՓԱՐՊԵՑԻ", [("ghazar-parpetsi-lane", How.INITIALS)]),
+        ("ՄԱԼՅԱՆ նրբ.", [("malyan-lane", How.NAME)]),
+        # Arabkir's 33rd is Ananyan's alone: OSM gives it to Grigoryan too, once the 35th.
+        ("ԱՐԱԲԿԻՐԻ 33 փող.", [("zhirayr-ananyan-street", How.ALIAS)]),
+        ("ԱՐԱԲԿԻՐԻ 35 փող.", [("svetlana-grigoryan-street", How.ALIAS)]),
+        # The 9th street joined Shahamiryanner in 2021, but OSM still maps it: `former`.
+        (
+            "ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9 փող.",
+            [("nerkin-shengavit-9th-street", How.NAME), ("shahamiryanner-street", How.ALIAS)],
+        ),
+        # Surenyants of Kentron is not Kanaker-Zeytun's Surenyan, one letter off.
+        ("ՍՈՒՐԵՆՅԱՆՑ փող.", [("v-surenyants-street", How.SHORTENED)]),
+        ("ՍՈՒՐԵՆՅԱՆ փող.", [("nazaret-surenyan-street", How.SHORTENED)]),
+        # OSM's misspelt names still find the corrected entries.
+        ("ՏԱՇԿԵՆԴԻ փող.", [("tashkent-street", How.ALIAS)]),
+        ("ՕԴԵՍՍԱՅԻ փող.", [("odessa-street", How.ALIAS)]),
     ],
 )
 def test_the_cases_of_the_directory(

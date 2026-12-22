@@ -302,6 +302,21 @@ def test_every_place_of_every_announcement_makes_a_target_or_a_line(
                 assert [line.reason for line in alone.lines] == [UnparsedReason.UNKNOWN_SETTLEMENT]
 
 
+def test_every_yerevan_name_of_the_announcements_to_2021_is_labelled() -> None:
+    """LUY-138: by hand, in `yerevan-street-names.json` (2022 on: LUY-030)."""
+    names = {
+        place.street
+        for name in ANNOUNCEMENTS
+        if name < "2022"
+        for found in slots(name)
+        if found.region.kind is not RegionKind.MARZ
+        for place in found.places
+        if place.street
+    }
+    assert len(names) > 300
+    assert names - NAMES.keys() == set()
+
+
 def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
     """The directory's gaps are LUY-123's and LUY-030's: this holds the resolver to them."""
     places = hit = 0

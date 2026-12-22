@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.17] - 2026-12-22
+
+### Added
+- Hand labels for the 297 Yerevan names of the planned fixtures of 2017–2021 that had none
+  (LUY-138, D-066): 578 names in `yerevan-street-names.json`, and a test that none is missing.
+  Of the 391 places of those years without an area or a lane, 390 reach exactly their streets.
+- Street directory: V. Surenyants Street (Kentron), which OSM lacks (the city's toponym
+  register); «Արցախի փողոց», «Գայի փողոց», «Երկաթգծի», «Կատովսկու», «Իսրաել Օրու» and «Դ. Մալյան
+  նրբանցք» as other names of their streets, now sure matches.
+
+### Changed
+- Tashkent, Odessa and Parseghov Streets carry their official Armenian names; OSM's misspelt ones
+  stay aliases. Tashkent Street's slug is `tashkent-street` (was `tashkend-street`, its lane too).
+- «Ներքին Շենգավիթ 9 փողոց» also reaches Shahamiryanner Street, possibly: the city joined the two
+  in 2021, OSM still maps both.
+- A name without a type word («Շարուրի. 12, 14», «Վաղարշյան 1-3», «Հ. ՀԱԿՈԲՅԱՆ 12») no longer means
+  the street's unnumbered lane too: the street alone is meant, for sure when nothing else has the
+  name.
+
+### Fixed
+- «Սուրենյանց փ. 1-30» of Kentron reached Nazaret Surenyan Street in Kanaker-Zeytun, possibly.
+- «ԱՎԱՆ թաղ. 12» was the Huysi Avan block of Davtashen for sure, and «ԱՎԱՆ թաղ. 4 փող. 12» only
+  possibly Avan's 4th street: a district's name with a house now reaches a longer name only
+  inside that district.
+- «Արաբկիր 33 փողոց» also reached Svetlana Grigoryan Street, once the 35th: OSM's old name of it
+  is wrong.
+
 ## [0.3.16] - 2026-12-22
 
 ### Added

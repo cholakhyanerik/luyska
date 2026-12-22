@@ -366,6 +366,23 @@ def test_a_districts_name_with_a_house_is_what_bears_that_name(directory: SQLAlc
     )
 
 
+@pytest.mark.parametrize("district", ["", "Ավան"])
+def test_a_districts_name_with_a_house_is_no_longer_name_elsewhere(
+    directory: SQLAlchemy, district: str
+) -> None:
+    """Review of LUY-138: «ԱՎԱՆ թաղ. 12» was Հույսի Ավան, a block of Davtashen, for sure, and
+    kept Avan's own 4th street from being sure. A longer name in the district still counts."""
+    for name in ("ԱՎԱՆ", "ԱՎԱՆ թաղ."):
+        assert found(directory, yerevan(name, "12", district=district)) == ([], [UNKNOWN_STREET])
+        assert found(directory, yerevan(name, "4 փող. 12", district=district)) == (
+            [("yerevan", None, "avan-4th-street", "12", False)],
+            [],
+        )
+    targets, _ = found(directory, yerevan("ՇԵՆԳԱՎԻԹ թաղ.", "12"))
+    assert {t[2] for t in targets} == {"nerkin-shengavit-block", "verin-shengavit-block"}
+    assert all(t[4] for t in targets)
+
+
 def test_a_house_in_a_district_without_a_street_is_a_line(directory: SQLAlchemy) -> None:
     """A house needs a street (D-033): thousands of homes for one house would be a false alarm."""
     assert found(directory, yerevan("ԴԱՎԹԱՇԵՆ թաղ.", "41")) == ([], [UNKNOWN_STREET])

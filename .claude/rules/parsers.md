@@ -174,12 +174,21 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   that the whole street was renamed, and so does ENA's name for a place that another entry
   carries (the announced district chooses, D-061). New ENA spellings join
   `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output:
-  every Yerevan name of a saved log must be there, and a name labelled with one street must be
-  a sure match of it (tests; the file's `unsure` lists the exceptions, each with why). A
+  every Yerevan name of a saved log and of the announcements to 2021 must be there, and a name
+  labelled with one street must be a sure match of it (tests; the file's `unsure` lists the
+  exceptions, each with why). A label is what the name alone may mean: all streets of a shared
+  surname (equal ones by slug; the area or district narrows them in the resolver), a district's
+  bare name `[]`. Write the labels before looking at the matcher, from the directory, the
+  neighbours in ENA's list and the register; a difference is a gap in the data, the rules or the
+  label (D-066). OSM's wrong old name of a street goes by giving it by hand (`aliases`) to the
+  street it belongs to: the build then refuses it elsewhere. A
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
-  word is found only whole, never shortened (it fits every type). An alias ending in a common
+  word is found only whole, never shortened (it fits every type). A text without a type word or
+  a number is a street, not its unnumbered lane of the same name («Շարուրի. 12»). A district's
+  name with a house reaches a longer name only inside the district («ԱՎԱՆ թաղ. 12» is no Հույսի
+  Ավան: `_of_district` in the resolver). An alias ending in a common
   word («… այգեգործական տարածք») needs that word in `_COMMON` (`match.py`). Initials agree when one
   starts the other (ENA's «Գ.», OSM's «Գր. Հարությունյան»). An alias must stay findable by the
   search (`test_every_old_name_finds_its_street`): own names rank first there (D-049), so a
