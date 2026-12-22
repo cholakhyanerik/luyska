@@ -1608,3 +1608,53 @@ Format: `D-NNN · date · decision` — why; alternatives.
   words of the key (Nubarashen has horticultural areas of its own, which are not Nubarashen);
   the official names as the entries' own (LUY-141 decides for the whole directory);
   `unidentified` for Nerkin Kharberd (no alert at all).
+- **D-064 · 2026-12-22 · Planned items the parser took for streets (LUY-137). Notes: an underpass
+  («ստորգետնյա անցում»: no type word after «ստորգետնյա»), a printing house («տպարան») and ENA's
+  feeders («ՆՈՒՇ բջ 14»: a substation's cell, «բջիջ»); what stands around a feeder is read. A
+  block's building by its order («2-րդ շենք») is the block's house. A street without a number
+  before numbered ways of its kind («Նոր Արեշ փ. 1-62; 1փ. 6-15») is partial, and when no street
+  has its name the resolver looks for the series' name without a type word (`series`). Numbers
+  between a street's type word and a plural of the same word («Շերամի փ. 1, 3, 5, 9, 15, 17
+  փողոցներ») are ways of the street: the resolver looks each up as a numbered street, else keeps
+  the street itself, possibly; behind a numbered street they are its houses and streets of its
+  series, all partially, unless a separator or a range comes first. A name joined by a dash that
+  the directory lacks is two streets, possibly, when each half surely is one: the resolver's rule,
+  not the parser's. A block that opens with its number after a bare name and a comma is that
+  name's when the name has blocks of these numbers (`_NUMBERED_BLOCKS`: «Դավիթաշեն, 2-րդ թաղամաս,
+  13»). «2-րդ շրջադարձային» is a street, against the task's wording.** Why: the task took «2-րդ
+  շրջադարձային 2 շենք» for a building at a bus turnaround; Yerevan's toponym register has «8-րդ
+  միկրոշրջան 2-րդ շրջադարձային փողոց» (street 2863, 321 m, off Vilnius Street beside Nor Nork's
+  8th block), which OSM lacks: an entry (D-062), found for sure. The register also gives Nor
+  Aresh's 1st street as Rostovyan's previous name (1977): all of the old street lies in the new
+  one, so an alias, although ENA lists «Ռոստովյան փ. 125-150» beside «1փ. 6-15». The other street
+  of that previous name lies there only in part: no alias. Sheram's numbers are most likely
+  houses: the register has no numbered Sheram street, and OSM has all six houses together at the
+  street's north end, by Tichina Street of the same slot. Read as ways they still warn the whole
+  street ("possibly", ENA's number in the text) and lose nothing where a name has both a street
+  and numbered ones (Բագրևանդ), which houses would. «Նոր Արեշ փ.» may be any of 45 streets: the
+  block's followers are warned, the streets' wait for LUY-142. «Դավիթաշեն»: an alias on the two
+  blocks seen was tried and lost the 1st and 3rd, since the matcher respells only words it does
+  not know; one spelling in `street_key()` (`_SPELLINGS`) serves every name of the district, and
+  the district itself, whose name alone had reached the bridge. Found on the way: a numbered
+  street before a list of its series lost itself and turned its houses into streets. Measured:
+  1 166 of the planned fixtures' 1 205 Yerevan places reach a target (1 154 of 1 210); every
+  place and log row diffed: the task's items and Davtashen's 4th block (now sure) moved, no log
+  row, no marz place, no outage key. Review: the reviewer agent ran made-up items through both
+  versions and showed the first one too eager: any bare name was glued onto a numbered block
+  («Խանջյան, 16 թաղամաս 23» alerted no one), a plural after «7 փողոց 1, 3, 5» made three sure
+  streets, «5-րդ սեփական տներ» became a building, a feeder's cells swallowed the streets after
+  them, an excepted address was alerted, dropping the type word gave 108 street names other
+  candidates, and splitting dashes in the parser cut 15 real names ENA might write with a stray
+  hyphen («Վերին-Անտառային»): hence the rules as they stand, each with a test.
+  The security-auditor agent showed a street's own numbers each carrying the item's whole tail
+  (a page of 14 to 25 s and 422 MB; HEAD 1.4 s) and putting a digit beside a family's name, which
+  so reached a stored line: the way is a field of its own now, the houses text shared and read
+  once. It also showed what was there before: thousands of numbers under one long name (12 s) and a
+  run of digits read again from every digit (8 s), a family's name at the end of a place's name, a
+  double surname («Օրինակյան-Գուրզադյան») left in the raw text; all fixed here. Left: through
+  feeders, as through «և», one item may name `MAX_ITEM_STREETS` streets per piece (4 200 places in
+  24 ms; `MAX_PLACES` holds the page).
+  Alternatives: Sheram's numbers as houses (above) or only a line (nobody warned); an alias «Նոր
+  Արեշ փողոց» of the block (tried: 45 numbered streets hide it from the search, D-059); every Nor
+  Aresh street as a candidate (45 streets for some 60 houses); a list of names with a dash of
+  their own in the parser (it cannot know the stray ones).

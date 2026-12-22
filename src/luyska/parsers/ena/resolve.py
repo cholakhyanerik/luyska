@@ -81,6 +81,7 @@ def resolve_slot(resolver: Resolver, slot: PlannedSlot) -> Resolved:
                     houses=place.houses,
                     partial=place.partial,
                     review=(place.review,) if place.review else (),
+                    series=place.series,
                 )
             )
             for place in slot.places

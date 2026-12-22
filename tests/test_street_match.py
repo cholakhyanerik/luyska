@@ -259,6 +259,13 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
             "ՄԵԼԻՔՅԱՆ փող.",  # not Loris-Melikov's: the register's «Լորիս-Մելիքյան» is no alias
             [("melik-melikyan-street", How.SHORTENED), ("romanos-melikyan-street", How.SHORTENED)],
         ),
+        # LUY-137: Nor Aresh's 1st street was renamed in 1977, the block keeps the bare name;
+        # ENA's «Դավիթաշեն» is Davtashen in every name of it.
+        ("Նոր Արեշ 1 փ.", [("rostovyan-street", How.ALIAS)]),
+        ("Նոր Արեշ", [("nor-aresh-block", How.NAME)]),
+        ("2-րդ շրջադարձային", [("nor-nork-8th-block-2nd-shrjadardzayin-street", How.ALIAS)]),
+        ("Դավիթաշեն 1-ին թաղամաս", [("davtashen-1st-block", How.NAME)]),
+        ("Դավիթաշեն 2-րդ թաղամաս", [("davtashen-2nd-block", How.NAME)]),
     ],
 )
 def test_the_cases_of_the_directory(

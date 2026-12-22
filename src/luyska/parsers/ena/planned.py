@@ -39,9 +39,14 @@ of house without numbers («Ղափանցյան փողոցի սեփական տն�
 an item's end says holds for all of it. «բացառությամբ …» (except) makes the area partial and
 the exceptions a note.
 
+A street joined to its series («Նոր Արեշ փ. 1-62; 1փ. 6-15»), a building named by its order («2-րդ
+շենք» after a block) and a block's number after a comma («Դավիթաշեն, 2-րդ թաղամաս, 13») are read
+where the names allow no other reading, else partially (LUY-137, D-064).
+
 Notes are what names no address: subscribers and what lies nearby («հարակից ոչ
 բնակիչ-բաժանորդներ», «կից նրբանցքների առանձնատներ»), companies («“…” ՍՊԸ»), institutions
-(«թիվ 112 դպրոց»). People are never streets and go to `people`, apart, so that storage can drop
+(«թիվ 112 դպրոց»), underpasses, ENA's own feeders («ՆՈՒՇ բջ 14»; the place after one is read).
+People are never streets and go to `people`, apart, so that storage can drop
 or mask them: sole traders («…» ԱՁ), owners («սեփականատերեր» before «Ա. …»), citizens («քաղ.
 “Ա. …”») and named subscribers («“Ա. …” բաժանորդը»); storage passes every text it keeps
 through `people_mask()`, a safety net for names the parser misses. An item is split at «և»
@@ -52,7 +57,8 @@ street).
 The page is hostile input. Only the span is read, at most `ANNOUNCEMENT_LENGTH` characters of
 markup, by a streaming `HTMLParser` that follows HTML for comments, scripts and attributes and
 stops where the span closes; its text may hold `TEXT_LENGTH`. A list item longer than
-`LINE_LENGTH` is unread, an item may name at most `MAX_ITEM_STREETS` streets and the page
+`LINE_LENGTH` is unread, a piece of one (between «և»s or ENA's feeders) may name at most
+`MAX_ITEM_STREETS` streets and the page
 `MAX_PLACES` places (more raise `ParseError`); the houses of one text are read once per slot.
 `ParseError` when the page lacks one whole span. Only the Armenian page is read (D-037).
 """
@@ -70,7 +76,13 @@ from itertools import count, pairwise
 from typing import Any, Final, NamedTuple
 
 from luyska.addresses.houses import Houses, parse_houses
-from luyska.addresses.normalize import INVISIBLE, StreetType, normalize_name, type_word
+from luyska.addresses.normalize import (
+    INVISIBLE,
+    StreetType,
+    normalize_name,
+    street_key,
+    type_word,
+)
 from luyska.languages import Language
 from luyska.models.outage import LINE_LENGTH, OutageKind, Utility
 from luyska.models.text import one_line
@@ -185,7 +197,15 @@ _NUMBER_WORD: Final = re.compile(r"(?<![\w-])թիվ\s?(?=\d)", re.IGNORECASE)
 _HOUSE_START: Final = re.compile(
     rf"(?<![\w/-])(?:\d+(?![\d/]|-?(?:րդ|ին)(?!\w))|(?:{_HOUSE_KINDS})(?![\w-]))", re.I
 )
-_LEADING_NUMBER: Final = re.compile(r"\d+\S*\s+(?=[^\W\d_])")  # «26 Կոմիսարների»: in the name
+# A building named by its order: «2-րդ շենք», «1-ին և 2-րդ շենքեր».
+_ORDINAL_HOUSES: Final = re.compile(
+    r"\d{1,4}-?(?:րդ|ին)(?:\s?(?:,|և|եւ)\s?\d{1,4}-?(?:րդ|ին)){0,30}"
+    r"\s+(?:(?:բազմաբնակարանային|բնակելի)\s+)?(?:շենք|հանրակացարան)\w*(?![\w-])",
+    re.IGNORECASE,
+)
+_NAME_START: Final = re.compile(r"(?<!\w)[\u0531-\u0556][\u0561-\u0587]")  # a capitalised word
+_OPEN_REMARK: Final = re.compile(r"\([^()\d]*$")  # «2-րդ շենք (մուտքի վերանորոգում/»: never closed
+_LEADING_NUMBER: Final = re.compile(r"\d++\S*+\s++(?=[^\W\d_])")  # «26 Կոմիսարների»: in the name
 _AREA_MARK: Final = re.compile(r"\s*[՝`]\s*\.?\s*")
 _MAX_AREAS: Final = 4  # in one item; 2 seen («Ավան Առինջ», «1-ին միկրո.»)
 _PARTIAL: Final = re.compile(
@@ -212,7 +232,8 @@ _AND_SUFFIXES: Final = (",", "ինչպես նաև", "և", "եւ", " ու")
 _PEOPLE: Final = re.compile(
     r"(?<!\w)(?:ԱՁ|Ա\s*[/.]\s*Ձ|Ֆ\s*/\s*Ա)(?!\w)|անհատ\s+ձեռնարկատեր|սեփականատեր|տնատեր"
     r"|տանտեր|ընտանիք|քաղաքացի(?!ական)|ֆիզիկական\s+անձ|(?<!\w)քաղ\s*\.\s*(?=[\ue000-\uefff«“\"])"
-    r"|(?<!\w)[\u0531-\u0556]\.\s?[\u0531-\u0556][\u0561-\u0587]+(?:ի|ու)\s+(?:սեփական\s+)?"
+    r"|(?<!\w)[\u0531-\u0556]\.\s?[\u0531-\u0556][\u0561-\u0587]+"
+    r"(?:-[\u0531-\u0556][\u0561-\u0587]+)?(?:ի|ու)\s+(?:սեփական\s+)?"
     r"(?:առանձնատուն|տուն)\w*(?!\w)"
     r"|(?<=[\ue000-\uefff»”\"])\s*(?:բաժանորդ|առանձնատ|սեփական\s+տ)",
     re.IGNORECASE,
@@ -226,11 +247,17 @@ _INSTITUTION_WORDS: Final = (
     r"|հյուրանոց|ռեստորան|սուպերմարկետ|շուկա|տոնավաճառ|ընկերությ|կոոպերատիվ|զորամաս|զին\W?մաս"
     r"|զինվորական|ոստիկանությ|գրասենյակ|շատրվան|համալիր|կենտրոն(?!ական)(?!\s*\d)|ինստիտուտ"
     r"|համալսարան|պալատ|գործարան|արտադրամաս|արտադրական|տեսչությ|զինկոմիսարիատ|\w*պետարան"
-    r"|առողջարան|վարժարան|հիմնադրամ|օպերատոր|ջրամբար|պոլիգոն|\w*կրպակ|հանգստյան|ստորգետնյա"
+    r"|առողջարան|վարժարան|հիմնադրամ|օպերատոր|տպարան|ջրամբար|պոլիգոն|\w*կրպակ|հանգստյան|ստորգետնյա"
     r"|\w*տնտեսությ|մաքսա\w+|ուղե?լ?կալ|(?:պոմպա|ենթա|\w*լցա|ավտո|անասնաբուժա|հեռուստա)?կայան"
     r"(?!ավան)|ավտոսերվիս|խանութ|օբյեկտ)"
 )
 _LEGAL_FORMS: Final = r"(?:ՍՊԸ|ՍՊ\s?Ը|ՓԲԸ|ՓԲ|ԲԲԸ|ՊՈԱԿ|ՀՈԱԿ|ՓՀԵԿ|Պ/Տ|ԱԻՆ|ԱԱԾ|ՊԱՏ)"
+# ENA's own feeders, by the cell («բջիջ») of a substation they leave: «ՆՈՒՇ բջ 14», «ՆՈՒՇ բջ 6, 14».
+_FEEDER: Final = re.compile(
+    r"(?:(?<!\w)[\u0531-\u0556]{2,10}\s+)?(?<!\w)բջ(?:իջ)?\.?\s?\d{1,3}(?![\w/-])"
+    r"(?:(?>(?:\s?(?:,|և|եւ)\s?\d{1,3}(?![\w/–—-])){1,30})(?![\d\s,/–—-]*+(?!և|եւ)[\u0561-\u0587]))?"
+)
+_UNDERGROUND: Final = "ստորգետնյա"  # «ստորգետնյա անցում», an underpass: no street called a passage
 _INSTITUTION: Final = re.compile(rf"(?i:(?<!\w){_INSTITUTION_WORDS})|(?<!\w){_LEGAL_FORMS}(?!\w)")
 # «և» splits an item before a name, before a quote (not between two quotes: «“Ա” և “Բ”
 # թաղամասերը»), before a numbered institution and before an institution.
@@ -257,6 +284,13 @@ _MAX_RANGE: Final = 30  # «Սարի Թաղ 13-28 փողոցներ»: a wider ra
 _NUMBERED_END: Final = re.compile(rf"\s*\d{{1,4}}{_ORDINAL}\s?([^\W\d_]+\.?)$")
 _GLUED: Final = re.compile(r"(?<=\d)(?=[^\W\d_]+\.)")  # «4փ.», «11փ.»: a number and a type word
 _NAMES: Final = re.compile(r"\s*(?:,|\s(?:և|եւ)\s)\s*")  # names before one plural type word
+# Names whose blocks have numbers, with their highest, as `street_key()` keys: the only ones a
+# block's number after a comma belongs to («Դավիթաշեն, 2-րդ թաղամաս»), for «Խանջյան, 16 թաղամաս»
+# is a street and the 16th block (a test compares them with the directory).
+_NUMBERED_BLOCKS: Final = {"ավան առինջ": 2, "արարատյան": 2, "դավթաշեն": 4, "նոր նորք": 9}
+_BLOCK_NAME_LENGTH: Final = 40  # letters; a longer name is not normalised to look there
+_NUMBER_RANGE: Final = re.compile(r"\d\s?[-–—]\s?\d")
+_SEPARATOR_MARK: Final = re.compile(r"[,;]|(?<![\w-])(?:և|եւ)(?![\w-])")
 _LANES: Final = frozenset(
     {StreetType.LANE, StreetType.DEAD_END, StreetType.PASSAGE, StreetType.ROW}
 )  # ways of a street
@@ -270,11 +304,16 @@ _MAX_MASKED_NOTES: Final = 1_000  # notes naming people `people_mask` looks for;
 _QUOTE_SPAN: Final = re.compile('[«“"][^«»“”"]{1,120}[»”"]')
 _BRACKET_SPAN: Final = re.compile(r"\([^()]{0,200}\)")  # a remark, bounded: linear
 _INITIAL_NAME: Final = re.compile(r"(?<!\w)[\u0531-\u0556]\.\s?[\u0531-\u0556]")
-# A word of a person's name: «Արամ», «Ա.», glued initials «Ա.Օրինակյանի», «Ա.Բ.».
+# A person's name with initials at the end of a text («Ա. Օրինակյանի», bounded: linear), and a word
+# of one: «Արամ», «Ա.», glued initials «Ա.Օրինակյանի», «Ա.Բ.», «Օրինակյան-Գուրզադյան».
 _INITIALED: Final = re.compile(
-    r"(?:[\u0531-\u0556]\.\s?)+[\u0531-\u0556][\u0561-\u0587]+"
-)  # «Ա. Օրինակյանի»
-_NAME_WORD: Final = re.compile(r"(?:[\u0531-\u0556]\.)*[\u0531-\u0556][\u0561-\u0587]*\.?")
+    r"(?<!\S)(?:[\u0531-\u0556]\.\s?){1,10}[\u0531-\u0556][\u0561-\u0587]+"
+    r"(?:-[\u0531-\u0556][\u0561-\u0587]+){0,2}$"
+)
+_NAME_WORD: Final = re.compile(
+    r"(?:[\u0531-\u0556]\.)*[\u0531-\u0556][\u0561-\u0587]*"
+    r"(?:-[\u0531-\u0556][\u0561-\u0587]+){0,2}\.?"
+)
 _LOWER_START: Final = re.compile(r"[\u0561-\u0587a-z]")
 _PLURAL_GENITIVE: Final = ("ների", "երի")
 _SEGMENT_TOKEN: Final = re.compile(r"(\d)|(?<=[\w)] )[\u0531-\u0556][\u0561-\u0587]")
@@ -315,6 +354,9 @@ class PlannedPlace(NamedTuple):
     # Houses with a number `parse_houses` could not read («53 շենքի 2-րդ փակ. 6-8»): the street
     # is `partial` instead, and this text is kept for review (`UNREADABLE_HOUSES`, LUY-027).
     review: str = ""
+    # The name of numbered streets, when this street stands before them without a number («Նոր Արեշ»
+    # of «Նոր Արեշ փ. 1-62; 1փ. 6-15»): what to look for when no street is called `street`.
+    series: str = ""
 
 
 class PlannedSlot(NamedTuple):
@@ -587,9 +629,11 @@ def _type_of(word: str) -> tuple[str, bool, bool, StreetType | None] | None:
 
 
 def _types(text: str) -> Iterator[_Type]:
+    before = ""
     for word in _WORD.finditer(text):
-        if (found := _type_of(word[0])) is not None:
+        if before.lower() != _UNDERGROUND and (found := _type_of(word[0])) is not None:
             yield _Type(word.start(), word.end(), *found)
+        before = word[0]
 
 
 def _first_type(text: str, *, settlement: bool) -> _Type | None:
@@ -615,14 +659,16 @@ def _name_of(area: str) -> str:
 
 # --- Streets of one item ------------------------------------------------------------------------
 def _numbers(text: str) -> tuple[str, list[str]] | None:
-    """A name and the street numbers after it («Ավանեսովի 1, 2», «3-րդ, 5-րդ», «13-28»); None
-    when `text` ends in no number."""
+    """A name and the street numbers after it («Ավանեսովի 1, 2», «3-րդ, 5-րդ», «13-28»), no more
+    than show that the item names too many; None when `text` ends in no number."""
     tokens = list(_NUMBER_LIST_TOKEN.finditer(text))
     first = len(tokens)
     while first > 0 and (tokens[first - 1][0][0].isdigit() or tokens[first - 1][0] in {",", *_AND}):
         first -= 1
     numbers: list[str] = []
     for token in tokens[first:]:
+        if len(numbers) > MAX_ITEM_STREETS:
+            break
         if not token[0][0].isdigit():
             continue
         found = _NUMBER.fullmatch(token[0])
@@ -690,19 +736,56 @@ def _split_ways(text: str) -> tuple[str, list[tuple[str, str]]]:
 def _way_base(street: str, found: _Type, numbered: bool, separator: str, way: str) -> str | None:
     """The name a way after `street` takes: the street for its lane («Ա.Խաչատրյան փ.; 2-րդ
     նրբ.»), the street's name for a way of its kind when the street has a number («Արեշ 4փ.;
-    15փ.») or a semicolon stands before it; None for another street («Կենտրոնական փողոց, 3-րդ
-    փողոց»: the area names it)."""
+    15փ.») or a semicolon stands before it («Նոր Արեշ փ. 1-62; 1փ. 6-15»: Նոր Արեշ 1 փ.); None
+    for another street («Կենտրոնական փողոց, 3-րդ փողոց»: the area names it)."""
     own = _first_type(way, settlement=False)
     if own is None:
         return None
     if own.kind in _LANES and found.kind not in _LANES:
         return street
     if own.kind == found.kind and (numbered or separator == ";"):
-        return _base(street)
+        return _base(street) if numbered else street.removesuffix(found.stem).rstrip()
     return None
 
 
-def _streets(prefix: str, text: str) -> list[tuple[str, str]]:
+class _Named(NamedTuple):
+    """A street of an item and the text of its houses."""
+
+    street: str
+    houses: str
+    partial: bool = False
+    series: str = ""  # `PlannedPlace.series`
+    # A way of the street, apart from `houses`: the streets of one list share their houses text,
+    # which is read once, and no number of ours stands beside a name in it (review texts).
+    way: str = ""
+
+
+def _streets_of_its_kind(
+    street: str, numbered: bool, after: str, following: _Type, numbers: list[str]
+) -> list[_Named]:
+    """A street and, after its type word, a list that a plural of the same word closes.
+
+    - Behind a numbered street, a separator or a range of houses first: the list goes on with
+      its series («Վարդաշեն 2 փողոց 11-35, 4, 5 փողոցները»: the 2nd street, the 4th and 5th).
+    - Behind one, numbers alone («Նոր Արեշ 7 փողոց 1, 3, 5 փողոցներ»): its houses and a slip of
+      the pen, or streets of the series: both, partially.
+    - Else numbered streets of the name, or houses and a slip («Շերամի փ. 1, 3, 5 փողոցներ»):
+      ways of the street, which the resolver looks up as streets first and else keeps on the
+      street itself, partially."""
+    if numbered and (cut := _SEPARATOR_MARK.search(after, 0, following.start)) is not None:
+        houses, base = after[: cut.start()], _base(street)
+        if not any(map(str.isdigit, houses)) or _NUMBER_RANGE.search(houses) is not None:
+            return [_Named(street, houses), *_streets(base, after[cut.end() :])]
+        either = [_Named(street, after[: following.start]), *_streets(base, after)]
+        return [named._replace(partial=True) for named in either]
+    houses, ways = _split_ways(after[following.end :])
+    result = [_Named(street, houses, way=_join(number, following.stem)) for number in numbers]
+    for _, way in ways:
+        result += _streets(_base(street), way)
+    return result
+
+
+def _streets(prefix: str, text: str) -> list[_Named]:
     """The streets an item names (after its area) and the text of each one's houses; `prefix`
     is the name a street that opens with its number takes («Ավան» for «3-րդ փողոց»)."""
     text = text.strip(" ,;")
@@ -711,7 +794,7 @@ def _streets(prefix: str, text: str) -> list[tuple[str, str]]:
         named = _LEADING_NUMBER.match(text)
         cut = _HOUSE_START.search(text, named.end() if named else 0)
         name, houses = (text[: cut.start()], text[cut.start() :]) if cut else (text, "")
-        return [(_join("" if named or name else prefix, name), houses)]
+        return [_Named(_join("" if named or name else prefix, name), houses)]
     before, after = text[: found.start].strip(" ,"), text[found.end :]
     if found.plural:
         listed = _numbers(before)
@@ -726,21 +809,27 @@ def _streets(prefix: str, text: str) -> list[tuple[str, str]]:
                 for part in _NAMES.split(name)
             ]
         houses, ways = _split_ways(after)
-        result = [(street, houses) for street in streets if street != found.stem]
+        result = [_Named(street, houses) for street in streets if street != found.stem]
         for _, way in ways:
             result += _streets(name, way)
         return result
     street = _join(prefix if _starts_with_number(before) or not before else "", before, found.stem)
+    numbered = _ENDS_IN_NUMBER.search(before) is not None
     following = _first_type(after, settlement=False)
     if following is not None and following.plural:
         listed = _numbers(after[: following.start])
-        if listed is not None and not listed[0]:  # «Սիլիկյան թաղ. 1, 3 փողոցների»
-            return _streets(street, after)
+        if listed is not None and not listed[0]:
+            if following.kind is found.kind:
+                return _streets_of_its_kind(street, numbered, after, following, listed[1])
+            return _streets(street, after)  # «Սիլիկյան թաղ. 1, 3 փողոցների»
     houses, ways = _split_ways(after)
-    result = [(street, houses)]
-    numbered = _ENDS_IN_NUMBER.search(before) is not None
+    result = [_Named(street, houses)]
     for separator, way in ways:
         base = _way_base(street, found, numbered, separator, way)
+        if base and base != street and not numbered:
+            # «Նոր Արեշ փ. 1-62; 1փ. 6-15»: the first one's number is left out, or the street
+            # only shares its name with numbered ones.
+            result[0] = _Named(street, houses, partial=True, series=base)
         result += _streets(prefix if base is None else base, way)
     return result
 
@@ -750,11 +839,15 @@ def _read_houses(text: str) -> tuple[Houses, bool, str]:
     A kind of house without numbers («սեփական տներ») is the street's houses of that kind (a way
     before it stays). Text `parse_houses` cannot read at all names a part of the street in an
     announcement: the whole street, partially, rather than no target (D-054); with a number in
-    it («53 շենքի 2-րդ փակ. 6-8») it is also kept for review, as D-048 wants."""
-    text = _NUMBER_WORD.sub("", text).strip(" ,;:։")
+    it («53 շենքի 2-րդ փակ. 6-8») it is also kept for review, as D-048 wants. A remark whose
+    bracket never closes goes, as a closed one does (`_List.place`): without houses, partially."""
+    text = _NUMBER_WORD.sub("", text)
+    whole, text = text, _OPEN_REMARK.sub("", text)
+    remark = text != whole
+    text = text.strip(" ,;:։")
     houses = parse_houses(text)
     if houses.ranges or not houses.unread:
-        return houses, False, ""
+        return houses, remark and not houses.ranges, ""
     again = parse_houses(_HOUSE_KIND.sub(" ", text))
     if not again.ranges and not again.unread:
         return again, True, ""
@@ -1131,6 +1224,15 @@ class _Bare:
     text: str
     inner: bool  # its area is a settlement named in its own item («Դիլիջան քաղաքի Ներքին Գոշ»)
 
+    def has_blocks(self, numbers: list[str]) -> bool:
+        """Whether blocks of these numbers are this name's (`_NUMBERED_BLOCKS`), and it is no place
+        of its own («Դավիթաշեն մասնակի»)."""
+        if self.partial or len(self.name) > _BLOCK_NAME_LENGTH:
+            return False
+        highest = _NUMBERED_BLOCKS.get(street_key(self.name).key, 0)
+        read = [found for number in numbers if (found := _NUMBER.fullmatch(number)) is not None]
+        return len(read) == len(numbers) and all(int(found[1]) <= highest for found in read)
+
 
 @dataclass(slots=True)
 class _List:
@@ -1177,14 +1279,24 @@ class _List:
         return found
 
     def place(
-        self, area: tuple[str, ...], street: str, houses: str, partial: bool, text: str
+        self,
+        area: tuple[str, ...],
+        street: str,
+        houses: str,
+        partial: bool,
+        text: str,
+        series: str = "",
+        way: str = "",
     ) -> None:
         if len(self.places) >= self.budget:
             raise ParseError("the planned announcement names too many places")
         read, kind_only, review = self.read_houses(self.aside.houses(houses))
         remark = any(self.aside.bracket(found[0]) for found in _PRIVATE.finditer(houses))
         partial = partial or kind_only or (remark and not read.ranges)  # «(13-15 բն.)»: flats
-        self.places.append(PlannedPlace(area, self.aside.name(street), read, partial, text, review))
+        if way:
+            read = read._replace(way=_join(way, read.way))
+        name, series = self.aside.name(street), self.aside.name(series)
+        self.places.append(PlannedPlace(area, name, read, partial, text, review, series))
 
     def flush(self) -> None:
         """Names that no plural type word followed: places without a type or houses, which
@@ -1223,13 +1335,13 @@ class _List:
             for bare in self.bare[waiting:]:
                 bare.partial = True
 
-    def area_place(self, area: tuple[str, ...]) -> None:
-        """The area itself, partially: a settlement, or a block of Yerevan («Նոր Նորք 3-րդ
-        զանգված»)."""
+    def area_place(self, area: tuple[str, ...], houses: str = "", partial: bool = True) -> None:
+        """The area itself, partially, or its `houses`: a settlement, or a block of Yerevan («Նոր
+        Նորք 3-րդ զանգված»)."""
         if self.rank if area == self.area else _rank(area[-1]):
-            self.place(area, "", "", True, self.written)
+            self.place(area, "", houses, partial, self.written)
         else:
-            self.place(area[:-1], area[-1], "", True, self.written)
+            self.place(area[:-1], area[-1], houses, partial, self.written)
 
     def part(self, text: str) -> tuple[bool, bool]:
         """A piece of an item between «և»s: people and subscribers out, then the place; whether
@@ -1263,8 +1375,7 @@ class _List:
                 self.note(text[start:], people=True)
                 self.naming = _QUOTE_STAND_IN.search(text[-2:]) is not None
                 self.cut_people = True
-                while self.bare and _INITIALED.fullmatch(self.bare[-1].name):
-                    self.note(self.bare.pop().name, people=True)  # «Ա. …ի, Բ. …ի ընտանիքներ»
+                self.take_names()
                 text = _strip_and(text[:start])
             if self.excepting:
                 self.note(text)
@@ -1286,11 +1397,23 @@ class _List:
             if not text.strip(" ,;:։"):
                 return partial, nearby
 
-    def main(self, text: str) -> bool:
+    def take_names(self) -> None:
+        """The initialled names waiting before a note on people are theirs («Ա. …ի, Բ. …ի
+        ընտանիքներ»), also at the end of a place's name, a comma left out («Դավիթաշեն Ա. …ի, Բ.
+        …ի ընտանիքներ»): the place stays, partially."""
+        while self.bare and (name := _INITIALED.search(self.bare[-1].name)) is not None:
+            bare = self.bare[-1]
+            self.note(name[0], people=True)
+            bare.name, bare.partial = bare.name[: name.start()].strip(" ,"), True
+            if not bare.name:
+                self.bare.pop()
+
+    def main(self, text: str, partial: bool = False) -> bool:
         """The place a piece names, or its note; whether it is partial. A street and its house
         before an Armenian comma are a place, and what follows is read on («Կորի փողոց 47», then
-        «“Յուքոմ” ՓԲԸ»), in a loop."""
-        partial = _PARTIAL.search(text) is not None
+        «“Յուքոմ” ՓԲԸ»), in a loop. What stands around ENA's feeders is read piece by piece (one
+        call deep: the pieces hold no feeder)."""
+        partial = partial or _PARTIAL.search(text) is not None
         text = _WHOLE.sub(" ", _PARTIAL.sub(" ", text))
         while (mark := _AREA_MARK.search(text)) is not None:
             first = text[: mark.start()].strip(" ,")
@@ -1311,6 +1434,10 @@ class _List:
                 t.plural for t in _types(text[exception.end() :])
             )
             return True
+        if _FEEDER.search(text) is not None:  # «ՆՈՒՇ բջ 6 Նոր Խարբերդ»: a feeder, then a place
+            for piece in self.around_feeders(text):
+                self.main(piece, partial)
+            return partial
         *areas, item = _AREA_MARK.split(text)
         if areas:
             areas = [area.strip(" ,") for area in areas if area.strip(" ,")]
@@ -1347,6 +1474,21 @@ class _List:
             return partial
         self.settle(item, partial)
         return partial
+
+    def around_feeders(self, text: str) -> list[str]:
+        """What `text` holds besides ENA's feeders, which are notes: a piece each, but numbers
+        after a feeder go on the piece before it («Կորի փ. ՆՈՒՇ բջ 14, 5, 7 շենքեր»)."""
+        self.flush()
+        for feeder in _FEEDER.finditer(text):
+            self.note(feeder[0])
+        pieces: list[str] = []
+        for piece in _FEEDER.split(text):
+            numbers = piece.lstrip(" ,;")
+            if pieces and _starts_with_number(numbers):
+                pieces[-1] += f", {numbers}"  # the comma: «բջ.» and «5» would be a new feeder
+            else:
+                pieces.append(piece)
+        return [piece for piece in pieces if piece.strip(" ,;:։")]
 
     def quoted_place(self, item: str) -> bool:
         """Whether quoted names are places: a street's type word right after the last one
@@ -1414,6 +1556,16 @@ class _List:
                 area = (*area, self.aside.name(item[: found.end]))
                 item = item[found.end :]
                 found = _first_type(item, settlement=False)
+        if area and (building := _ORDINAL_HOUSES.match(item)) is not None:
+            after = _NAME_START.search(item, building.end())
+            if found is None or (after is not None and after.start() < found.start):
+                # «2-րդ շենք» in «Նոր Նորք 7-րդ զանգ.»: the block's building; a name after it is
+                # an item of its own, a comma left out.
+                self.flush()
+                end = len(item) if after is None else after.start()
+                self.area_place(area, item[:end], partial)
+                self.streets(area, [], _segments(item[end:]) if item[end:] else [], partial)
+                return
         named = _LEADING_NUMBER.match(item)
         if found is None and _HOUSE_START.search(item, named.end() if named else 0) is None:
             if not _LOWER_START.match(item):
@@ -1424,28 +1576,50 @@ class _List:
                 self.area_place(area)
             self.note(item)
             return
-        if found is not None and found.plural and not _numbers(item[: found.start]):
+        prefix = self.prefix
+        listed = None if found is None else _numbers(item[: found.start])
+        if (
+            found is not None
+            and found.kind is StreetType.BLOCK
+            and listed is not None
+            and not listed[0]
+            and not area
+            and self.bare
+            and self.bare[-1].has_blocks(listed[1])
+        ):  # «Դավիթաշեն, 2-րդ թաղամաս, 13»: a comma for the area's mark
+            prefix = self.bare.pop().name
+        if found is not None and found.plural and listed is None:
             houses = item[found.end :]  # «Մ.Ավետիսյան, Ուլնեցի փողոցների սեփական տները»
             for bare in self.bare:
                 street = _join(bare.name, found.stem)
                 self.place(bare.area, street, houses, partial or bare.partial, bare.text)
             self.bare.clear()
         self.flush()
-        streets: list[tuple[str, str]] = []
         first, *more = _segments(item)  # one per comma ENA left out
-        streets += _streets(self.prefix, first)
+        self.streets(area, _streets(prefix, first), more, partial, prefix)
+
+    def streets(
+        self,
+        area: tuple[str, ...],
+        streets: list[_Named],
+        more: list[str],
+        partial: bool,
+        prefix: str = "",
+    ) -> None:
+        """The places of an item: `streets`, and those of its further segments."""
+        prefix = prefix or self.prefix
         for segment in more:
             if len(streets) > MAX_ITEM_STREETS:
                 break
             if next(_types(segment), None) is None:  # «12 Սուրբ Աննա եկեղեցի»: a name, no place
                 self.note(segment)
                 continue
-            streets += _streets(self.prefix, segment)
+            streets += _streets(prefix, segment)
         if len(streets) > MAX_ITEM_STREETS:
             self.unread.append(self.written)
             return
-        for street, houses in streets:
-            self.place(area, street, houses, partial, self.written)
+        for street, houses, part, series, way in streets:
+            self.place(area, street, houses, partial or part, self.written, series, way)
 
 
 def _read_list(text: str, region: Region, budget: int) -> _List:

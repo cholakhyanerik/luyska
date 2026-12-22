@@ -289,6 +289,9 @@ _ABBREVIATED: Final = re.compile(r"[\u0561-\u0586]{2}\.")
 # ENA's «ՀԱ» and «ՀԱԹ» (Հարավ-արևմտյան թաղամաս, the Southwest massif of Malatia-Sebastia) stand
 # before its blocks, which no other place shares: «ՀԱ Ա-1 թաղ.» is Ա-1 թաղամաս (LUY-130).
 _FILLERS: Final = frozenset({"անվան", "հա", "հաթ"})
+# A place's other spelling, as a key's word, where it stands in many names: an alias on one of them
+# would make the word known, and the matcher respells only unknown ones (LUY-137).
+_SPELLINGS: Final = {"դավիթաշեն": "դավթաշեն"}
 
 
 # The type words of several words: hyphens make one token of them.
@@ -380,9 +383,10 @@ def name_words(name: str) -> list[tuple[str, StreetType | None]]:
 
 def _word(token: str) -> str:
     """A name word: no period, final «ի» folded with the «յ» of a vowel stem, and so its
-    genitive «ու»; `""` if none."""
+    genitive «ու», in the directory's spelling (`_SPELLINGS`); `""` if none."""
     word = _GENITIVE_U.sub("", token.rstrip("."))
-    return _VOWEL_STEM.sub("", word.rstrip(_FINAL_I) or word)
+    word = _VOWEL_STEM.sub("", word.rstrip(_FINAL_I) or word)
+    return _SPELLINGS.get(word, word)
 
 
 def street_key(name: str) -> StreetKey:
@@ -415,6 +419,7 @@ def street_key(name: str) -> StreetKey:
       in the genitive. So does «ու», the genitive of a name in «ի» (Երևանցու = Երևանցի), in
       words of four letters and more. Two names that differ only so share a key; the type and
       the matcher's candidates decide (`luyska.addresses.match`).
+    - ENA's «Դավիթաշեն» is «Դավթաշեն» (`_SPELLINGS`).
     Word order, first names and synonyms are left to the matcher: «Գ. ՔՈՉԱՐ փող.» →
     «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
     when nothing is left (blank input, initials only): it matches nothing.

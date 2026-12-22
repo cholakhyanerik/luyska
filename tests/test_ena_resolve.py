@@ -313,7 +313,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
                 places += 1
                 hit += bool(resolve_slot(resolver, found._replace(places=(place,))).targets)
     assert places > 1_000
-    assert hit >= 0.95 * places  # 1 154 of 1 210 (LUY-136)
+    assert hit >= 0.95 * places  # 1 166 of 1 205 (LUY-137)
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
@@ -356,7 +356,8 @@ def test_nor_kharberd_is_yerevans_area_unless_enas_page_says_village(
     assert numbers == list(range(7, 32))
     assert all(slug.startswith("kharberd-") and not partial for slug, partial in streets)
     assert lines == set()
-    assert reached("2020-09-21-hy.html") == ([("kharberd-block", True)], set())
+    # the second item stands after a feeder, «ՆՈՒՇ բջ 6» (LUY-137)
+    assert reached("2020-09-21-hy.html") == ([("kharberd-block", True)] * 2, set())
     # «Ներքին Խարբերդի առանձնատներ», on three days: the area's lower part
     assert reached("2025-04-02-hy.html") == ([("kharberd-block", True)] * 3, set())
     village = ([], {UnparsedReason.UNKNOWN_SETTLEMENT})
@@ -369,6 +370,77 @@ def test_nor_kharberd_is_yerevans_area_unless_enas_page_says_village(
     )
     assert other.targets == ()
     assert [line.reason for line in other.lines] == [UnparsedReason.UNKNOWN_STREET]
+
+
+def test_items_once_taken_for_streets_reach_their_places(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-137: each fixture's item reaches its streets and leaves no line, or is a note."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def reached(name: str, item: str) -> tuple[list[tuple[str, str | None, bool]], list[str]]:
+        targets: list[tuple[str, str | None, bool]] = []
+        lines: list[str] = []
+        for found in slots(name):
+            for place in found.places:
+                if place.text.strip(" ,").startswith(item):
+                    resolved = resolve_slot(resolver, found._replace(places=(place,), unread=()))
+                    targets += [
+                        (slugs[t["street_id"]], t["house_text"], t["partial"])
+                        for t in resolved.targets
+                    ]
+                    lines += [line.reason for line in resolved.lines]
+        return targets, lines
+
+    assert reached("2020-09-21-hy.html", "Նոր Նորք 7-րդ զանգ.") == (
+        [("nor-nork-7th-block", "2", False), ("hunan-avetisyan-street", "38", False)], []
+    )  # fmt: skip
+    assert reached("2020-09-21-hy.html", "ՆՈՒՇ") == ([("kharberd-block", None, True)], [])
+    assert reached("2020-07-08-hy.html", "Նոր-Նորքի 8-րդ զանգ.") == (
+        [("nor-nork-8th-block-2nd-shrjadardzayin-street", "2", False)], []
+    )  # fmt: skip
+    # The 1st street of Nor Aresh is Ռոստովյան since 1977 (the city's register).
+    assert reached("2022-07-19-hy.html", "Նոր Արեշ փ. 1-62") == (
+        [("nor-aresh-block", "1-62", True), ("rostovyan-street", "6-15", False),
+         ("nor-aresh-4th-street", "1-59", False)], []
+    )  # fmt: skip
+    assert reached("2022-05-26-hy.html", "Բագրևանդ-Մոլդովական") == (
+        [("bagrevand-street", None, True), ("moldovakan-street", None, True)],
+        [UnparsedReason.AMBIGUOUS_STREET],
+    )
+
+    def street(name: str) -> tuple[set[tuple[str, bool]], list[str]]:
+        resolved = resolve_slot(resolver, one_slot("Երևան քաղաքում՝", name))
+        targets = {(slugs[t["street_id"]], t["partial"]) for t in resolved.targets}
+        return targets, [line.reason for line in resolved.lines]
+
+    # A dash inside one name, its own or a stray one, never makes two streets; nor do halves
+    # that are not both streets.
+    assert street("Սայաթ-Նովայի պողոտա 5") == ({("sayat-nova-avenue", False)}, [])
+    assert street("Վերին-Անտառային փողոց 5") == ({("verin-antarayin-street", False)}, [])
+    assert street("Բագրևանդ-Օրինակյան փողոց 5") == (set(), [UnparsedReason.UNKNOWN_STREET])
+    # A street of that very name stays the only one meant before numbered ones.
+    assert ("vardanyan-street", True) in street("Վարդանյան փողոց 5, 7; 3-րդ փողոց 1")[0]
+    assert len(street("Վարդանյան փողոց 5, 7; 3-րդ փողոց 1")[0]) == 1
+    # No numbered street of Sheram's exists: the street itself, possibly.
+    assert reached("2024-02-24-hy.html", "Շերամի փ. 1, 3") == (
+        [("gusan-sheram-street", f"{n} փողոց", True) for n in (1, 3, 5, 9, 15, 17)],
+        [],
+    )
+    assert reached("2020-06-18-hy.html", "2-րդ թաղամաս") == (
+        [("davtashen-2nd-block", "13", False)], []
+    )  # fmt: skip
+    # ENA's «Դավիթաշեն» alone reached only the bridge's followers, possibly.
+    district = resolve_slot(resolver, one_slot("Երևան քաղաքում՝", "Դավիթաշեն, Կորի փողոց 12"))
+    davtashen = db.session.scalar(sa.select(District.id).where(District.slug == "davtashen"))
+    assert [(t["district_id"], t["street_id"]) for t in district.targets][:1] == [(davtashen, None)]
+    for name, note in (
+        ("2024-02-24-hy.html", "ստորգետնյա անցումներ"),
+        ("2026-12-08-hy.html", "Գունավոր տպարանի տարածք"),
+        ("2020-09-21-hy.html", "ՆՈՒՇ բջ 14"),
+    ):
+        assert reached(name, note) == ([], [])
+        assert any(note in found.notes for found in slots(name))
 
 
 def test_a_name_two_places_carry_reaches_the_announced_districts(
@@ -450,6 +522,16 @@ def one_slot(region: str, item: str) -> PlannedSlot:
         (DISTRICT, "Անհայտ փողոց 12 «Ա. Օրինակյան» և «Բ. Օրինակյան» ԱՁ-ներ" + " ա" * 1_100),
         (DISTRICT, "Անհայտ փողոց 12 (սեփականատեր՝ Ա. Օրինակյան, Բ. Օրինակյան)" + " ա" * 1_100),
         (DISTRICT, "Անհայտ փողոց 12 Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ" + " ա" * 1_100),
+        # LUY-137's security audit: names after a street's own numbers, a place's name, a feeder.
+        (DISTRICT, "Շերամի փ. 1, 3 փողոցներ Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Շերամի փ. 1, 3 փողոցներ Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Անհայտ փ. 1, 3 փողոցներ Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (MARZ, "Շերամի փ. 1, 3 փողոցներ Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Կորի փողոց 12, 4, 5 փողոցները Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Դավիթաշեն Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "ՆՈՒՇ բջ 14 Դավիթաշեն Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "բջ. 3 5 Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Կորի փողոց 12 Օրինակյան-Գուրզադյան ընտանիքներ"),
     ],
 )
 def test_people_are_never_stored(resolver: Resolver, region: str, item: str) -> None:

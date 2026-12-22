@@ -152,7 +152,9 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   Latin spellings of Armenian type words («poxota») are generated from `_LATIN_SPELLINGS`,
   never listed (D-047). Two Armenian letters and a period are initials («Հր.», «Գր.»; never a
   type word: «խճ.»); a lone «ի» after a hyphen is a genitive ending («ՀԷԿ-ի»); words that add
-  nothing go in `_FILLERS` («անվան», ENA's «ՀԱ»/«ՀԱԹ» of the Southwest massif) (D-059). After
+  nothing go in `_FILLERS` («անվան», ENA's «ՀԱ»/«ՀԱԹ» of the Southwest massif) (D-059); another
+  spelling of a word that stands in many names goes in `_SPELLINGS` («Դավիթաշեն»): an alias on
+  one of them makes the word known, and the others, no longer respelled, are lost (D-064). After
   changing the rules, check the snapshot's names and aliases that share a key and type
   (LUY-124's build lists them): only spelling variants of one street may; and diff every
   fixture place's targets before and after (D-059: only the intended ones may move).
@@ -267,7 +269,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Hostile page: a streaming `HTMLParser` reads the span only, counting spans as HTML does (never
   a regex over tags: scripts and attributes fooled it), at most `ANNOUNCEMENT_LENGTH` of markup
   and `TEXT_LENGTH` of text; never BeautifulSoup tree edits (they search siblings, quadratic).
-  Per item `LINE_LENGTH` characters, `MAX_ITEM_STREETS` streets, `_MAX_AREAS` areas, settlement
+  Per item `LINE_LENGTH` characters, per piece of one `MAX_ITEM_STREETS` streets (each keeps the
+  shared houses text, its own part goes in `_Named.way`: a copy of the tail per street took 25 s), `_MAX_AREAS` areas, settlement
   nesting capped; per page `MAX_PLACES` and `MAX_OUTAGES`; per slot `MAX_SPANS`; one houses
   text is read once per slot (memo); quotes
   and brackets get separate stand-in ranges and never leave the module. New guards get a case
@@ -286,6 +289,15 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   of the street before it («Սիլիկյան թաղ. 1, 3 փողոցների»); a street opening with its number
   takes the area's name («Ավան 3-րդ փողոց»); a way takes the street's name when it is its lane
   or the street is numbered, else the area's; a block before a named street is its area.
+- Look-alikes (D-064): «ստորգետնյա անցում», «տպարան» and ENA's feeders («ՆՈՒՇ բջ 14», `_FEEDER`)
+  are notes, and what stands around a feeder is read; «2-րդ շենք» in an area is its building; an
+  unnumbered street before «; 1փ. …» is partial and carries the `series` name, which the resolver
+  tries when the street is unknown; «Շերամի փ. 1, 3 փողոցներ» are ways of the street; a block's
+  number after «name,» is that name's only by `_NUMBERED_BLOCKS` (a test compares it with the
+  directory). What only the directory can tell (is «Ա-Բ փողոց» one street or two?) is decided in
+  the resolver, not by a list of names here. An odd word may be a real street: ask the register
+  before calling it a note («2-րդ շրջադարձային»). A new rule is tried on made-up items beside the
+  old version, not only on the fixtures: they hold one form of each.
 - `partial`: «մասնակի» and parts of a street; a kind of house without numbers («սեփական
   տներ»), a dropped bracketed remark, text `parse_houses` cannot read (the whole street,
   partially, unlike D-048's log; with a number the text also goes to the place's `review`), a
@@ -316,6 +328,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   district; then the matcher. A district or area narrows several matches, keeps a surer one
   elsewhere, never drops the only one; a sure match outside it is "possibly" when `fuller()`
   finds a street inside.
+- A name joining two streets by a dash («Բագրևանդ-Մոլդովական փողոց») that the matcher does not find is
+  both, possibly, when each half with the type word is a sure match (`_two_streets`).
 - No street: a village or a district whole (a village partially with a house); never a city
   (D-033), nor a district with a house: `UNKNOWN_STREET`. `Houses.unread` and
   `PlannedPlace.review` make one `UNREADABLE_HOUSES` line; the houses read beside it keep their
@@ -338,8 +352,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 154 of 1 210; the rest are directory gaps,
-  parser misreads and names a person cannot settle yet (LUY-132, LUY-137, LUY-140).
+  (one name unidentified, LUY-123), planned places 1 166 of 1 205; the rest are directory gaps
+  and names a person cannot settle yet (LUY-132, LUY-140).
 - «Նոր Խարբերդ» in a Yerevan slot is the city's horticultural area (Kharberd's block and
   streets); with «գյուղ» it is Ararat marz's village, a line (D-063). A name that looks like a
   village's under Yerevan: ask the register before calling it one.

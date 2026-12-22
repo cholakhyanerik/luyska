@@ -31,7 +31,9 @@ Steps for one `Address`:
    a station's or a road's of that name («ՇԵՆԳԱՎԻԹ մ/կայ.», «ՆՈՒԲԱՐԱՇԵՆԻ խճ.»); with a house it
    is a street of that name when there is one («ՇԵՆԳԱՎԻԹ 5»: Շենգավիթ փողոց). Districts are
    compared by `street_key()`: «Նորք Մարաշ» is «Նորք-Մարաշ» (D-043). Then
-   `StreetMatcher.match()`; nothing found is `UNKNOWN_STREET`.
+   `StreetMatcher.match()`; a name it does not find that joins two by a dash («Բագրևանդ-Մոլդովական
+   փողոց») is both streets, possibly, when each is surely one (D-064); else `UNKNOWN_STREET`.
+   `Address.series` is tried first then: the name of the numbered streets listed after this one.
 4. The district chooses (D-046): of several matches, those lying in the address's district are
    kept when any is, and one of them alone may be sure; a match elsewhere that is surer than all
    of them stays («ՎԱՐԴԱՆՅԱՆ» without a type word is Վարդանյան by name, Գևորգ Վարդանյան only
@@ -108,6 +110,7 @@ _SETTLEMENT_WORD: Final = re.compile(
     r"(?:^|\s)(?:գյուղ|քաղաք|համայնք|բնակավայր|տարածաշրջան)(?:ն?եր)?(?:ը|ն|ի|ում)?\.?$"
 )
 _DISTRICT_TYPES: Final = frozenset({None, StreetType.BLOCK})
+_TWO_STREETS: Final = re.compile(r"([^\W\d_]{3,}) ?[-–—] ?([^\W\d_]{3,}) ([^\W\d_]{2,}\.?)")
 # What may stand in a target's house text, shown to everyone (LUY-027's security review): no
 # word that opens with a capital and goes on (a name, an initial «Ա.», a capital abbreviation),
 # no quote, no letter of another script; type words («ՓԱԿ», «փակ.») and house letters («30Ա») stay.
@@ -142,6 +145,7 @@ class Address(NamedTuple):
     houses: Houses = Houses()
     partial: bool = False  # the source says only part of it is hit
     review: tuple[str, ...] = ()  # house texts the source could not read, kept for review
+    series: str = ""  # a name to look for when no street is called `street` (`PlannedPlace`)
 
 
 class Line(NamedTuple):
@@ -417,13 +421,34 @@ class Resolver:
                 return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
             return self._whole(other, None, address, text)
         matches = self._match(settlement, street)
+        if not matches and address.series:
+            street = address.series
+            matches = self._match(settlement, street)
         if not matches:
             if district is not None:  # a district's name with a house, and no street of it
                 return self._whole(settlement, district, address, text)
+            if both := self._two_streets(settlement, hint, street):
+                return _targets(settlement, [(s, False) for s in both], False, address, text)
             return _line(UnparsedReason.UNKNOWN_STREET, text)
         chosen, sure = self._choose(settlement, matches, hint, street)
         streets = [(street_id, False) for street_id in chosen]
         return _targets(settlement, streets, sure, address, text)
+
+    def _two_streets(
+        self, settlement: _Settlement, hint: frozenset[int], street: str
+    ) -> tuple[int, ...]:
+        """The two streets a name the directory lacks joins by a dash («Բագրևանդ-Մոլդովական
+        փողոց»); none unless each half with the type word surely is one."""
+        if (joined := _TWO_STREETS.fullmatch(street)) is None or type_word(joined[3]) is None:
+            return ()
+        found: list[int] = []
+        for half in joined.group(1, 2):
+            name = f"{half} {joined[3]}"
+            streets, sure = self._choose(settlement, self._match(settlement, name), hint, name)
+            if not sure:
+                return ()
+            found += streets
+        return tuple(dict.fromkeys(found))
 
     def _on_way(
         self,

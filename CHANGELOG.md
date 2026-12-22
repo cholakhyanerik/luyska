@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.15] - 2026-12-22
+
+### Added
+- Street directory (LUY-137, D-064): the 2nd Shrjadardzayin Street of Nor Nork's 8th block, which
+  OSM lacks (the city's toponym register); «Նոր Արեշի 1-ին փողոց», Rostovyan Street's name until
+  1977, as its alias.
+- 8 planned names labelled by hand.
+
+### Changed
+- The planned fixtures' Yerevan places reaching a street: 1 154 of 1 210 → 1 166 of 1 205 (five
+  "places" fewer: notes, and a district's name that heads its block).
+
+### Fixed
+- Planned announcements (LUY-137): underpasses («ստորգետնյա անցումներ»), a printing house and ENA's
+  own feeders («ՆՈՒՇ բջ 14») were read as streets; they are notes. The place after a feeder's
+  number («ՆՈՒՇ բջ 6 Նոր Խարբերդ …») was lost.
+- «Նոր Նորք 7-րդ զանգ.՝ 2-րդ շենք» is the block's building 2; «Նոր Արեշ փ. 1-62; 1փ. 6-15; 4փ. 1-59»
+  reaches Nor Aresh (possibly) and its 1st and 4th streets; «Բագրևանդ-Մոլդովական փողոցներին» both
+  streets (possibly, with a line for review: the resolver splits a name the directory lacks when
+  each half surely is a street); «Շերամի փ. 1, 3, 5 … փողոցներ» Sheram Street, possibly; «Դավիթաշեն, 2-րդ թաղամաս, 13»
+  Davtashen's 2nd block.
+- «Վարդաշեն 2 փողոց 11-35, 4, 5 փողոցները» lost the 2nd street and made a street of each of its
+  houses.
+- ENA's spelling «Դավիթաշեն» is Davtashen in every name: alone it reached only the followers of
+  Davtashen Bridge, and its blocks only possibly.
+
+### Security
+- Planned announcements (LUY-137's audit): two made-up pages took 8 to 12 s to parse (thousands
+  of numbers under one long name, a long run of digits); under 2 s now.
+- Names of people: a family named right after a place without a comma («Դավիթաշեն Ա. …ի, Բ. …ի
+  ընտանիքներ») reached a stored line, and a double surname with a hyphen stayed in the stored raw
+  text; both go to the people's notes and are masked.
+
 ## [0.3.14] - 2026-12-22
 
 ### Added

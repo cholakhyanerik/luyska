@@ -13,6 +13,7 @@ from time import perf_counter
 import pytest
 
 from luyska.addresses.houses import Houses
+from luyska.addresses.normalize import StreetType, street_key
 from luyska.languages import Language
 from luyska.models.outage import LINE_LENGTH
 from luyska.parsers.ena import ParseError, page_url, planned
@@ -577,6 +578,20 @@ def test_people_mask_replaces_notes_and_pieces_naming_people(text: str, masked: 
     assert mask(text) is mask(text)  # each text once
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Կորի փողոց 12 Օրինակյան-Գուրզադյան ընտանիքներ",
+        "Կորի փողոց 12, Ա. Օրինակյան-Գուրզադյանի տունը",
+        "Դավիթաշեն Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ",
+        "Շերամի փ. 1, 3 փողոցներ Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ",
+    ],
+)
+def test_a_raw_text_keeps_no_name_of_a_note(text: str) -> None:
+    """Security audit of LUY-137: a double surname was left beside its masked note."""
+    assert "Օրինակյան" not in planned.people_mask(slot(text).people)(text)
+
+
 # --- Old formats --------------------------------------------------------------------------------
 def test_words_conditional_comments_are_skipped() -> None:
     """2020-02-26: 845 KB, 99 % Word's conditional comments."""
@@ -716,10 +731,32 @@ RANGES_ITEM = ("ա " + "1-31, " * 99 + "1-31 փողոցներ " + " ".join(map(s
         + "</p>",
         "<p>10:00–13:00 Աբ փ. 1, 1 " + ("\ufdfa" * 25 + " ") * 11_000 + "</p>",
         "<p>10:00–13:00 " + ", ".join(["Աբ փ. 1 և թիվ " + "1" * 41 + "ա" * 1_900] * 150) + "</p>",
+        # LUY-137: feeders with a name after each, remarks never closed, a list of buildings
+        # that names none, a street and its series again and again.
+        "<p>10:00–13:00 " + ", ".join(["ՆՈՒՇ բջ 1 Աբ " * 150] * 150) + "</p>",
+        "<p>10:00–13:00 " + ", ".join(["ՆՈՒՇ բջ " + "1, " * 600 + "ա"] * 150) + "</p>",
+        "<p>10:00–13:00 " + ", ".join(["Աբ փ. 1 " + "(" * 1_900] * 150) + "</p>",
+        "<p>10:00–13:00 Աբ՝ " + "1-ին և 2-րդ, " * 20_000 + "</p>",
+        "<p>10:00–13:00 "
+        + ", ".join(["Աբ 2 փողոց" + ", 4, 5 փողոցներ, 2 փողոց" * 80] * 150)
+        + "</p>",
+        # Security audit of LUY-137: a street's own numbers with a long tail each, a long name
+        # for thousands of numbers, a run of digits read again from every one of them.
+        "<p>10:00–13:00 "
+        + ", ".join(f"Աբ փ. {'1-31, ' * 165}1-31 փողոցներ {'ա ' * 470}{i}" for i in range(75))
+        + "</p>",
+        "<p>10:00–13:00 "
+        + ", ".join(f"Աբ փ. 1-31 փողոցներ {i} " + "ա " * 930 for i in range(75))
+        + "</p>",
+        "<p>10:00–13:00 "
+        + ", ".join("աբ " * 320 + "1-31, " * 165 + f"1-31 փողոցներ {i}" for i in range(75))
+        + "</p>",
+        "<p>10:00–13:00 " + ", ".join(["5" * 1_900 + " «Ա» փողոց"] * 100) + "</p>",
     ],
     ids=["siblings", "nested", "spans", "settlements", "ways", "quotes", "numbers", "bare",
          "fan-out", "ranges", "area", "and", "parts", "areas", "segments", "area-rank",
-         "long-piece", "lookahead"],
+         "long-piece", "lookahead", "feeders", "cells", "remarks", "ordinals", "series",
+         "own-numbers", "own-ranges", "long-name", "digits"],
 )  # fmt: skip
 def test_a_hostile_announcement_is_read_quickly(body: str) -> None:
     html = f'<span id="{SPAN_ID}"><p>{LEAD}</p><p>{DISTRICT}</p>{body}</span>'
@@ -729,7 +766,12 @@ def test_a_hostile_announcement_is_read_quickly(body: str) -> None:
     assert perf_counter() - started < 3
 
 
-@pytest.mark.parametrize("item", ["բժան." * 399, "Աբ փ. 1՝" * 248])
+@pytest.mark.parametrize(
+    "item",
+    ["բժան." * 399, "Աբ փ. 1՝" * 248, "ՆՈՒՇ բջ 1 Աբ " * 150,
+     "բջ." * 397 + " 5" * 397,  # what stands around a feeder must not make another one
+     "Աբ 2 փողոց" + ", 4, 5 փողոցներ, 2 փողոց" * 80],
+)  # fmt: skip
 def test_notes_and_places_in_one_item_need_no_recursion(item: str) -> None:
     """Security audit of LUY-026: a recursion per subscribers' note or Armenian comma nested
     400 frames on one item; loops now."""
@@ -779,6 +821,112 @@ def test_a_span_left_open_is_refused() -> None:
 def test_no_stand_in_reaches_an_area(text: str, area: tuple[str, ...]) -> None:
     """Security audit of LUY-026: areas kept the private-use stand-ins of quotes and remarks."""
     assert [p.area for p in slot(text).places] == [area]
+
+
+# --- LUY-137: items the parser took for streets ------------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "expected", "notes"),
+    [
+        # An underpass, a printing house, a feeder of ENA's: notes.
+        ("ստորգետնյա անցումներ", [], ["ստորգետնյա անցումներ"]),
+        ("Կիևյան ստորգետնյա անցում", [], ["Կիևյան ստորգետնյա անցում"]),
+        ("Հին և Նոր Նորքերի անցում 5",  # a passage that is a street stays one
+         [((), "Հին և Նոր Նորքերի անցում", ["5"], False)], []),
+        ("Գունավոր տպարանի տարածք", [], ["Գունավոր տպարանի տարածք"]),
+        ("Տպագրիչների փողոց 5", [((), "Տպագրիչների փողոց", ["5"], False)], []),
+        ("ՆՈՒՇ բջ 14", [], ["ՆՈՒՇ բջ 14"]),
+        ("ՆՈՒՇ բջ 6 Նոր Խարբերդ (այգեգործական տարածք)",
+         [((), "Նոր Խարբերդ", [], True)], ["ՆՈՒՇ բջ 6"]),
+        ("Կորի փողոց 12, ՆՈՒՇ բջ. 6, 14, Գրողների փողոց 1",
+         [((), "Կորի փողոց", ["12"], False), ((), "Գրողների փողոց", ["1"], False)],
+         ["ՆՈՒՇ բջ. 6, 14"]),
+        ("Սարի Թաղ՝ ՆՈՒՇ բջ 14, 7-8 փողոցներ",  # streets after a feeder are no cells of it
+         [(("Սարի Թաղ",), "Սարի Թաղ 7 փողոց", [], False),
+          (("Սարի Թաղ",), "Սարի Թաղ 8 փողոց", [], False)], ["ՆՈՒՇ բջ 14"]),
+        # A building of a block, named by its order; the remark ENA never closed goes.
+        ("Նոր Նորք 7-րդ զանգ.՝ 2-րդ շենք (մուտքի վերանորոգում/ և Հ.Ավետիսյան փ. 38 շենք",
+         [((), "Նոր Նորք 7-րդ զանգ.", ["2"], False),
+          (("Նոր Նորք 7-րդ զանգ.",), "Հ.Ավետիսյան փ.", ["38"], False)], []),
+        ("Նոր Նորք 7-րդ զանգ.՝ 1-ին և 2-րդ շենքեր մասնակի",
+         [((), "Նոր Նորք 7-րդ զանգ.", ["1", "2"], True)], []),
+        # The 2nd turnaround street of the 8th block (the city's register), not a remark.
+        ("Նոր-Նորքի 8-րդ զանգ.՝ 2-րդ շրջադարձային 2 շենք",
+         [(("Նոր-Նորքի 8-րդ զանգ.",), "2-րդ շրջադարձային", ["2"], False)], []),
+        # The name of numbered streets with the first one's number left out.
+        ("Նոր Արեշ փ. 1-62; 1փ. 6-15; 4փ. 1-59 սեփական տներ",
+         [((), "Նոր Արեշ փ.", ["1-62"], True), ((), "Նոր Արեշ 1 փ.", ["6-15"], False),
+          ((), "Նոր Արեշ 4 փ.", ["1-59"], False)], []),
+        # Names joined by a dash stay one here: the resolver knows the directory.
+        ("Բագրևանդ-Մոլդովական փողոցներին հարող սեփական տներ",
+         [((), "Բագրևանդ-Մոլդովական փողոց", [], True)], []),
+        # Numbers between a street's type word and a plural of the same word: its ways.
+        ("Շերամի փ. 1, 3 փողոցներ",
+         [((), "Շերամի փ.", ["1 փողոց"], False), ((), "Շերամի փ.", ["3 փողոց"], False)], []),
+        # A comma for the area's mark.
+        ("Դավիթաշեն, 2-րդ թաղամաս, 13, Դավիթաշեն 4-րդ թաղամաս, 4 և 15 շենքեր",
+         [((), "Դավիթաշեն 2-րդ թաղամաս", ["13"], False),
+          ((), "Դավիթաշեն 4-րդ թաղամաս", ["4", "15"], False)], []),
+        ("Դավիթաշեն մասնակի, 2-րդ թաղամաս 13",  # a place of its own
+         [((), "Դավիթաշեն", [], True), ((), "2-րդ թաղամաս", ["13"], False)], []),
+        ("Ավան, Իսահակյան թաղամաս 3",
+         [((), "Ավան", [], True), ((), "Իսահակյան թաղամաս", ["3"], False)], []),
+        # Found on the way: the street before a list of its series was lost, and its houses
+        # became streets (25 of them here).
+        ("Վարդաշեն 2 փողոց, 4, 5 փողոցները",
+         [((), f"Վարդաշեն {n} փողոց", [], False) for n in (2, 4, 5)], []),
+        ("Վարդաշեն 2 փողոց 11-35, 4, 5 փողոցները",
+         [((), "Վարդաշեն 2 փողոց", ["11-35"], False), ((), "Վարդաշեն 4 փողոց", [], False),
+          ((), "Վարդաշեն 5 փողոց", [], False)], []),
+        # Review: numbers alone there may be houses, with a slip of the pen after them.
+        ("Նոր Արեշ 7 փողոց 1, 3 փողոցներ",
+         [((), "Նոր Արեշ 7 փողոց", ["1", "3"], True), ((), "Նոր Արեշ 1 փողոց", [], True),
+          ((), "Նոր Արեշ 3 փողոց", [], True)], []),
+        # Review: a name before a numbered block is its own place, unless it has such blocks.
+        ("Խանջյան, 16 թաղամաս 23, 24 շենքեր",
+         [((), "Խանջյան", [], True), ((), "16 թաղամաս", ["23", "24"], False)], []),
+        ("Դավիթաշեն, 16 թաղամաս 23",
+         [((), "Դավիթաշեն", [], True), ((), "16 թաղամաս", ["23"], False)], []),
+        # Review: private houses of the 5th street are no building of the block.
+        ("Նոր Արեշ՝ 5-րդ սեփական տներ", [(("Նոր Արեշ",), "5-րդ", [], True)], []),
+        # Review: a name after the block's building, a comma left out.
+        ("Նոր Նորք 7-րդ զանգ.՝ 2-րդ շենք Արամ Օրինակյան",
+         [((), "Նոր Նորք 7-րդ զանգ.", ["2"], False)], ["Արամ Օրինակյան"]),
+        ("Նոր Նորք 7-րդ զանգ.՝ 2-րդ շենք Գայի պող. 5",
+         [((), "Նոր Նորք 7-րդ զանգ.", ["2"], False),
+          (("Նոր Նորք 7-րդ զանգ.",), "Գայի պող.", ["5"], False)], []),
+        # Review: what follows a feeder's number is no cell when a word closes it.
+        ("Սարի Թաղ՝ ՆՈՒՇ բջ 14, 7, 8 փողոցներ",
+         [(("Սարի Թաղ",), "Սարի Թաղ 7 փողոց", [], False),
+          (("Սարի Թաղ",), "Սարի Թաղ 8 փողոց", [], False)], ["ՆՈՒՇ բջ 14"]),
+        ("Կորի փ. ՆՈՒՇ բջ 14, 5, 7 շենքեր", [((), "Կորի փ.", ["5", "7"], False)], ["ՆՈՒՇ բջ 14"]),
+        ("Կորի փողոց 12 ՆՈՒՇ բջ 6 մասնակի", [((), "Կորի փողոց", ["12"], True)], ["ՆՈՒՇ բջ 6"]),
+        ("Կորի փողոց բացառությամբ ՆՈՒՇ բջ 6 Գրողների փողոց 5",
+         [((), "Կորի փողոց", [], True)], ["բացառությամբ ՆՈՒՇ բջ 6 Գրողների փողոց 5"]),
+        # Review: a remark that never closes is one all the same.
+        ("Կորի փողոց (սեփական տներ", [((), "Կորի փողոց", [], True)], []),
+        ("Ստորգետնյա անցումներ", [], ["Ստորգետնյա անցումներ"]),
+    ],
+)  # fmt: skip
+def test_notes_and_lists_the_parser_took_for_streets(
+    text: str, expected: list[Place], notes: list[str]
+) -> None:
+    assert places(text) == expected
+    assert list(slot(text).notes) == notes
+
+
+def test_the_numbered_blocks_are_the_directorys() -> None:
+    """LUY-137: a block's number after «Դավիթաշեն,» is Davtashen's; the 15th to 17th blocks have
+    no name before the number, so «Խանջյան, 16 թաղամաս» is a street and a block."""
+    file = Path(planned.__file__).parents[2] / "addresses" / "data" / "yerevan_streets.json"
+    entries = json.loads(file.read_text(encoding="utf-8"))["streets"].values()
+    highest: dict[str, int] = {}
+    for name in (name for e in entries for name in (e["name_hy"], *e.get("aliases_hy", ()))):
+        key = street_key(name)
+        *words, number = key.key.split()
+        if key.type is StreetType.BLOCK and number.isdigit() and len(" ".join(words)) > 3:
+            highest[" ".join(words)] = max(highest.get(" ".join(words), 0), int(number))
+    assert highest.pop("հյուսիս արևմտյան գ", 0) in {0, 3}  # a letter's block, never written so
+    assert {k: v for k, v in highest.items() if "գ" not in k.split()} == planned._NUMBERED_BLOCKS
 
 
 # --- Review of LUY-026: each finding, from the fixture's own line or a made-up one -----------

@@ -182,6 +182,7 @@ KEYS = [
     # LUY-130: a genitive ending after a hyphen, «անվան», an abbreviation without its period
     ("Քանաքեռ ՀԷԿ-ի", "քանաքեռ հէկ", None),
     ("Գ.Նժդեհի անվան հրապարակի", "նժդեհ", StreetType.SQUARE),
+    ("Դավիթաշենի 2-րդ թաղ.", "դավթաշեն 2", StreetType.BLOCK),  # LUY-137: ENA's spelling
     ("Հյուսիսային պող", "հյուսիսային", A),
     ("ՀԱ Ա-1 թաղ.", "ա 1", StreetType.BLOCK),  # «ՀԱ»: the Southwest massif
     ("ՀԱ թաղ.", "հա", StreetType.BLOCK),  # a filler alone stays (review of LUY-130)
