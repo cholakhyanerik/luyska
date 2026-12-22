@@ -850,6 +850,40 @@ def test_an_override_merges_variants() -> None:
     assert built.review == ()
 
 
+def test_a_name_merges_into_another_entry_in_one_district_only() -> None:
+    """LUY-030: Nor Nork's «Հովհաննիսյան փողոց» is a way of Աշոտ Հովհաննիսյանի, Shengavit's is a
+    street of its own; its addresses follow the same way, and `former` gives the alias."""
+    bare, full = "Հովհաննիսյան փողոց", "Աշոտ Հովհաննիսյան փողոց"
+    items = (way(1, full), way(2, bare), street_address(bare, 5))
+    merge = [override(full, merge_in={KENTRON: [bare]}, former=[bare])]
+    built = build(*items, next_door=[way(3, bare)], overrides=merge)
+    assert entry(built, bare)["districts"] == ["avan"]
+    assert entry(built, full)["districts"] == [KENTRON]
+    assert entry(built, full)["aliases_hy"] == [bare]
+    # A way on the border belongs to no one of the two districts: it keeps its own name.
+    border = way(4, bare)
+    built = build(way(1, full), border, next_door=[border], overrides=merge)
+    assert entry(built, bare)["districts"] == ["avan", KENTRON]
+    # A district where nothing merges is listed as stale, beside one where something does.
+    both = [override(full, merge_in={KENTRON: [bare], "avan": [bare]}, former=[bare])]
+    built = build(way(1, full), way(2, bare), far=[way(3, bare)], overrides=both)
+    assert [text for _, text in reviewed(built, streets.STALE)] == [bare]
+    # Nothing to merge at all.
+    built = build(way(1, full), next_door=[way(3, bare)], overrides=merge)
+    assert (bare,) in [(text,) for _, text in reviewed(built, streets.STALE)]
+
+
+def test_a_merge_in_needs_pinned_districts_and_one_target() -> None:
+    with pytest.raises(streets.BuildError, match="merge_in is not names by slugs"):
+        override("Աշոտ Հովհաննիսյան փողոց", merge_in={"nowhere": ["Հովհաննիսյան փողոց"]})
+    twice = [
+        override(f"{first} Հովհաննիսյան փողոց", merge_in={KENTRON: ["Հովհաննիսյան փողոց"]})
+        for first in ("Աշոտ", "Էդգար")
+    ]
+    with pytest.raises(streets.BuildError, match="another target in the same district"):
+        build(way(1, "Հովհաննիսյան փողոց"), overrides=twice)
+
+
 def test_merged_spellings_do_not_outvote_the_entrys_own_names() -> None:
     """«Կոնդ» roads say «улица Конда»; the block is «Конд»."""
     built = build(
@@ -1644,6 +1678,7 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
         "Դանիել Վարուժանի փողոց",  # D-061
         "Նորքի փողոց 1-ին նրբանցք",  # Հ. Ադամյան was it until 2026-11-17 (D-062)
         "Ներքին Շենգավիթի 9-րդ փողոց",  # Շահամիրյանների since 2021-06-22 (D-066)
+        "Հովհաննիսյան փողոց",  # Աշոտ Հովհաննիսյան in Nor Nork, another in Shengavit (D-067)
     }
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():

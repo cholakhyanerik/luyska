@@ -701,8 +701,11 @@ def _split_ways(text: str) -> tuple[str, list[tuple[str, str]]]:
     each: «69-100; 15փ. 1-34, 3» → «69-100», [(«;», «15փ. 1-34, 3»)]. A way opens at the separator
     before its number: the one right before a type word («, 4 փողոց 14-46»), or before the whole
     list a plural one closes («և 10, 11 փողոցները»), unless that list follows a type word itself
-    («փողոցի 1-ին և 2-րդ նրբանցքների»: lanes of that street). One pass over the tokens."""
+    («փողոցի 1-ին և 2-րդ նրբանցքների»: lanes of that street). A lane after a way that is a street
+    is that street's, and stays in its text («9-րդ փող. 1-ին նրբանցք, 2-րդ նրբանցքի»). One pass
+    over the tokens."""
     cuts: list[int] = []
+    in_street = False  # the last way is one street: its lanes may follow
     separator: int | None = None  # where the last separator stands, if it is the last token
     run: int | None = None  # the separator that opened the run of numbers in progress
     in_run = False
@@ -724,7 +727,10 @@ def _split_ways(text: str) -> tuple[str, list[tuple[str, str]]]:
             if found is not None and not found[1]:
                 cut = run if found[2] else number_after
                 if cut is not None and (not cuts or cut > cuts[-1]):
-                    cuts.append(cut)
+                    lane = found[3] in _LANES
+                    if not (lane and in_street):
+                        cuts.append(cut)
+                        in_street = not lane and not found[2]
         in_run, separator = False, None
     if not cuts:
         return text, []
@@ -822,6 +828,14 @@ def _streets(prefix: str, text: str) -> list[_Named]:
             if following.kind is found.kind:
                 return _streets_of_its_kind(street, numbered, after, following, listed[1])
             return _streets(street, after)  # «Սիլիկյան թաղ. 1, 3 փողոցների»
+    elif (
+        following is not None
+        and found.kind is StreetType.BLOCK
+        and following.kind not in _LANES | {StreetType.BLOCK}
+    ):
+        listed = _numbers(after[: following.start])
+        if listed is not None and not listed[0] and len(listed[1]) == 1:
+            return _streets(street, after)  # «Նորագավիթ թաղ. 9 փողոց 5, 2-րդ նրբ. 3»: its lane
     houses, ways = _split_ways(after)
     result = [_Named(street, houses)]
     for separator, way in ways:

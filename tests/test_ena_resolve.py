@@ -14,7 +14,16 @@ import pytest
 import sqlalchemy as sa
 from flask_sqlalchemy import SQLAlchemy
 
-from luyska.addresses.resolve import Address, Line, Resolver, line_values, target_values
+from luyska.addresses.houses import parse_houses
+from luyska.addresses.normalize import street_key
+from luyska.addresses.resolve import (
+    Address,
+    Line,
+    Resolved,
+    Resolver,
+    line_values,
+    target_values,
+)
 from luyska.addresses.seed import seed_addresses
 from luyska.languages import Language
 from luyska.models import (
@@ -34,6 +43,7 @@ from luyska.parsers.ena.emergency import EmergencyLog, outage_values, parse_emer
 from luyska.parsers.ena.planned import (
     SPAN_ID,
     PlannedAnnouncement,
+    PlannedPlace,
     PlannedSlot,
     RegionKind,
     parse_planned,
@@ -302,19 +312,58 @@ def test_every_place_of_every_announcement_makes_a_target_or_a_line(
                 assert [line.reason for line in alone.lines] == [UnparsedReason.UNKNOWN_SETTLEMENT]
 
 
-def test_every_yerevan_name_of_the_announcements_to_2021_is_labelled() -> None:
-    """LUY-138: by hand, in `yerevan-street-names.json` (2022 on: LUY-030)."""
-    names = {
-        place.street
+def yerevan_places() -> list[tuple[PlannedSlot, PlannedPlace]]:
+    """Every place with a street the planned fixtures name in Yerevan, with its slot."""
+    return [
+        (found, place)
         for name in ANNOUNCEMENTS
-        if name < "2022"
         for found in slots(name)
         if found.region.kind is not RegionKind.MARZ
         for place in found.places
         if place.street
-    }
-    assert len(names) > 300
+    ]
+
+
+def test_every_yerevan_name_of_every_announcement_is_labelled() -> None:
+    """LUY-138, LUY-030: a page saved later brings its new names to `yerevan-street-names.json`,
+    labelled by hand."""
+    names = {place.street for _, place in yerevan_places()}
+    assert len(names) > 750
     assert names - NAMES.keys() == set()
+
+
+def test_95_percent_of_the_planned_places_reach_exactly_their_streets(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-030, the product's target: each place without an area or a way of its own reaches the
+    streets its name was labelled with by hand and no other; under a district's heading (since
+    2026) those that lie in it, when any does. One that reaches no one is never right, even if
+    labelled so. An area narrows the names below (villages wait for «Regions», D-063). The worst
+    mistake has no allowance: no place, in an area too, is a sure alert to another street."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+    lies_in: dict[str, set[str]] = {}
+    pairs = sa.select(Street.slug, District.name_hy).join(Street.districts)
+    for slug, district in db.session.execute(pairs):
+        lies_in.setdefault(slug, set()).add(street_key(district).key)
+    count, wrong = 0, []
+    for found, place in yerevan_places():
+        if place.houses.way:
+            continue
+        labelled = set(NAMES[place.street])
+        targets = resolve_slot(resolver, found._replace(places=(place,), unread=())).targets
+        sure = {slugs[t["street_id"]] for t in targets if t["street_id"] and not t["partial"]}
+        assert sure <= labelled, place
+        if place.area:
+            continue
+        if found.region.kind is RegionKind.DISTRICT:
+            here = street_key(found.region.name).key
+            labelled = {slug for slug in labelled if here in lies_in[slug]} or labelled
+        reached = {slugs[t["street_id"]] for t in targets if t["street_id"]}
+        count += 1
+        if not targets or reached != labelled:
+            wrong.append((place.street, sorted(reached)))
+    assert count > 900
+    assert len(wrong) <= 0.05 * count, wrong
 
 
 def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
@@ -496,6 +545,53 @@ def test_a_name_two_places_carry_reaches_the_announced_districts(
         ("daniel-varuzhan-street", True),
         ("varuzhan-block", True),
     }
+
+
+def test_a_bare_name_never_hides_the_districts_street(db: SQLAlchemy, resolver: Resolver) -> None:
+    """LUY-030: OSM's one way of Աշոտ Հովհաննիսյան Street without the first name put Shengavit's
+    Հովհաննիսյան փողոց in Nor Nork as well, which took «Հովհաննիսյան փ. 22» of Nor Nork's
+    4th block (2022-08-09) for sure: Ashot's followers were not told."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def under(district: str, street: str = "Հովհաննիսյան փ.") -> set[tuple[str, bool]]:
+        address = Address(YEREVAN, "", kind=SettlementKind.CITY, street=street)
+        targets = resolver.resolve(address._replace(district=district)).targets
+        return {(slugs[t["street_id"]], t["partial"]) for t in targets}
+
+    either = {("ashot-hovhannisyan-street", True), ("hovhannisyan-street", True)}
+    assert under("Նոր Նորք") == under("") == either
+    assert under("Շենգավիթ") == {("hovhannisyan-street", False)}
+    # Review: Kentron has a third one, Էդգար Հովհաննիսյանի, by its fuller name only.
+    assert under("Կենտրոն") == {*either, ("edgar-hovhannisyan-street", True)}
+    # A street's present name beats one that is only another's old name: no sure alert to that one.
+    assert ("nork-street-1st-lane", True) in under("Նոր Նորք", "Նորքի փողոց 1-ին նրբանցք")
+
+
+def test_a_lane_the_directory_lacks_is_its_street_possibly(
+    db: SQLAlchemy, resolver: Resolver
+) -> None:
+    """LUY-030: with the lane in the house text; a lane of an unknown street stays a line."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+
+    def resolved(street: str, houses: str = "") -> Resolved:
+        return resolver.resolve(
+            Address(
+                YEREVAN, street, SettlementKind.CITY, street=street, houses=parse_houses(houses)
+            )
+        )
+
+    found = resolved("Նորագավիթ 9-րդ փող. 2-րդ նրբանցքի", "3")
+    assert [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in found.targets] == [
+        ("noragavit-9th-street", "2-րդ նրբանցքի 3", True)
+    ]
+    assert [line.reason for line in found.lines] == [UnparsedReason.AMBIGUOUS_STREET]
+    deeper = resolved("Նորագավիթ 9-րդ փող. 2-րդ նրբ.", "1-ին փակ. 3")  # a dead end of the lane
+    assert [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in deeper.targets] == [
+        ("noragavit-9th-street", "2-րդ նրբ. 1-ին փակ. 3", True)
+    ]
+    unknown = resolved("Նոր Շենգավիթ 11-րդ փողոցի 1-ին նրբանցք")
+    assert [line.reason for line in unknown.lines] == [UnparsedReason.UNKNOWN_STREET]
+    assert unknown.targets == ()
 
 
 def test_names_without_their_number_reach_their_numbered_streets(

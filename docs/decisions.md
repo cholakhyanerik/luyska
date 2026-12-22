@@ -1738,3 +1738,49 @@ Format: `D-NNN · date · decision` — why; alternatives.
   seen since. Alternatives: labels per slot (the same name in another list would need another);
   merging the 9th street into Shahamiryanner (its houses may keep old numbers: D-046's leftover
   segment); a build field to drop an OSM old name (giving it to its street by hand does the same).
+- **D-067 · 2026-12-22 · Hand labels of the planned names of 2022–2026 and the accuracy test
+  (LUY-030): all 350 written as D-066's, before the matcher was asked; the test
+  `test_95_percent_of_the_planned_places_reach_exactly_their_streets` takes every planned place in
+  Yerevan without an area or a way of its own and asks that it reach its labelled streets and no
+  other, under a district's heading those of them that lie in it. A place that reaches no one is
+  wrong, whatever its label, and a sure alert to a street outside the label fails the test at once,
+  in an area too. What the labelling showed is settled so. OSM swapped two renamings of 2026-09-08:
+  Arabkir's 41st street is «Ն. Մուշեղյան փողոց» (register street 2062, 9 m from OSM's way), Nerkin
+  Shengavit's 14th «Արմենուհի Տիգրանյան» (street 1455, on OSM's 14th): OSM's entry is dropped, the
+  41st is an entry, the 14th takes the new name as an alias. Nor Nork's one way «Հովհաննիսյան փողոց»
+  lies on Աշոտ Հովհաննիսյանի's line (6 m) and joins it by a new build field, `merge_in`, a merge in
+  one district only; the bare name is `former` there. Azatamartikner Avenue takes OSM's one short
+  way of that name typed as a street (the register has the avenue only; ENA writes «փ. 75-82, 87,
+  89»). Shahumyan 16th is merged into Vakhtang Ananyan (one register line, renamed in 2023).
+  «Էջմիածնի հին խճուղի» is an entry (street 1911, 1.45 km in Kentron). Aliases: Ավանի 1-ին
+  (Acharyan's name until 1977), Երևանցու (Սիմոն, beside Լեոյի and Կոնդ in both lists; ENA writes the
+  other «Հին Երևանցի»), Օգանովի, Սպենդարյան, Տալբուխինի, Զարուբյան, Ս. Տարոնցի, Ֆ. Նանսենի, Նվեր
+  Սաֆարյան, Հ. Հովհաննիսյան; «Մուշական», the city's name of OSM's Մուշավան, and «Ազատամարտկների» are
+  spellings (`_SPELLINGS`), as they stand in several names. In the resolver, when several matches
+  all lie outside the announced district, a street of a fuller name inside it joins them, as it did
+  a single one; a lane the directory lacks of a street it has («Նորագավիթ 9-րդ փող. 2-րդ նրբանցքի»)
+  is that street, possibly, the lane in its house text. In the parser, a lane listed after a way
+  that is itself a street belongs to that street, and a block's one numbered street («Նորագավիթ թաղ.
+  9 փողոց 5») is a street, not a way of the block.** Why: the target of the product (≥ 95 %) was
+  never measured against a person's reading; `test_most_places_in_yerevan_reach_a_street` counts any
+  street, also a wrong one. It found four sure alerts to a wrong street, which no count of hits
+  shows: the swapped names, the avenue, Nor Nork's Հովհաննիսյան and the parser's lane. Measured: 894
+  of 922 places are right (97.0 %); of the other 28, 26 have an unidentified name (LUY-132 and the
+  overrides' list) and reach no one, one is «Նալբանդյան» without a type word and one «ՀԱ Բ-4», each
+  also reaching a second street, possibly. No place reaches only a wrong street. 28 places moved,
+  all intended, no log row. Limits: 922 of the 1 205 places are measured; an area only narrows the
+  same names, a village waits for «Regions», and houses are the tests of D-048. Yesterday's rule
+  stays that a label is what the name alone may mean, so the test narrows by the heading's district
+  itself. Review: the reviewer agent showed that a first version, in which the announced district
+  chose between a street's own name and another's `former` one, made «Նորքի փողոց 1-ին նրբանցք»
+  under Nor Nork surely Հ. Ադամյան Street, though the name is another street's since 2026-11-17, and
+  guessed from an area ENA's old lists carry over to places outside it: dropped, so «Հովհաննիսյան
+  փ.» in Nor Nork is possibly either; that the new `former` name hid Էդգար Հովհաննիսյանի from
+  Kentron (the fuller-name rule above); the block's numbered street; that the test let a sure wrong
+  alert pass as one mistake of 5 %; a lane's own dead end, and a stale `merge_in` district not
+  listed. A database seeded before keeps the rows of `armenuhi-tigranyan-street`,
+  `azatamartikner-street` and `shahumyan-16th-street`: delete them there (D-062). Alternatives:
+  labels per place (1 205 instead of 928, and nothing to match a new page's names with); asking 97 %
+  (one new page of an old district's series would fail it for no fault of the code); renaming Nerkin
+  Shengavit's 14th now (LUY-141 decides about official names OSM lags); an alias «Ազատամարտկների
+  փողոց» (tried: the avenue's lanes lost the misspelling, D-064).

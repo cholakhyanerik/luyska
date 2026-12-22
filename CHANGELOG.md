@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.18] - 2026-12-22
+
+### Added
+- The product's target is a test (LUY-030, D-067): at least 95 % of the planned announcements'
+  places in Yerevan reach exactly the streets a person labelled their names with. Today 97.0 %:
+  894 of 922 on 35 announcements of 2017–2026; 26 of the others are names nobody could identify.
+- Hand labels for the 350 Yerevan names of the planned fixtures of 2022–2026: 928 names in
+  `yerevan-street-names.json`, and a test that a new page's names are labelled too.
+- Street directory: Ejmiatsin Old Highway (Kentron), which OSM lacks; «Ավանի 1-ին փողոց»
+  (Acharyan), «Երևանցու», «Օգանովի», «Սպենդարյան», «Տալբուխինի», «Զարուբյան», «Ս. Տարոնցի» and
+  «Ֆ. Նանսենի» as other names of their streets; the city's name «Մուշական» for Mushavan.
+- `scripts/build_streets.py`: `merge_in` gives a name's ways in one district to another entry.
+
+### Changed
+- A lane the directory lacks («Նորագավիթ 9-րդ փող. 2-րդ նրբանցքի») alerts its street, possibly,
+  with the lane in the house text; it reached no one.
+- Shahumyan 16th Street is Vakhtang Ananyan Street (renamed in 2023); the slugs
+  `shahumyan-16th-street`, `azatamartikner-street` and `armenuhi-tigranyan-street` go.
+
+### Fixed
+- «Արմենուհի Տիգրանյան փողոց» was surely Arabkir's 41st street: OSM swapped two renamings of
+  2026-09-08. It is Nerkin Shengavit's 14th; the 41st is N. Musheghyan Street.
+- «Ազատամարտիկների փ.» reached one short way beside Azatamartikner Avenue, for sure, and not the
+  avenue's followers.
+- «Հովհաննիսյան փ.» under Nor Nork reached Shengavit's street, for sure, and not Ashot Hovhannisyan
+  Street: now either, possibly, and Shengavit's alone under Shengavit.
+- When several streets of a name all lie outside the announced district, one of a fuller name
+  inside it is a candidate too (it was only beside a single match).
+- Planned announcements: in «9-րդ փող. 1-ին նրբանցք, 2-րդ նրբանցքի» the second lane is the 9th
+  street's; it was read as a lane of the 2nd street. A block's numbered street takes its lanes too
+  («Նորագավիթ թաղ. 9 փողոց 5, 2-րդ նրբ. 3»), and «Նորագավիթ թաղ. 10 փողոց 1-ին նրբանցքի» reaches
+  the 10th street, not only the block.
+
 ## [0.3.17] - 2026-12-22
 
 ### Added

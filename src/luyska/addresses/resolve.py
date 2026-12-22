@@ -32,7 +32,9 @@ Steps for one `Address`:
    is a street of that name when there is one («ՇԵՆԳԱՎԻԹ 5»: Շենգավիթ փողոց). Districts are
    compared by `street_key()`: «Նորք Մարաշ» is «Նորք-Մարաշ» (D-043). Then
    `StreetMatcher.match()`; a name it does not find that joins two by a dash («Բագրևանդ-Մոլդովական
-   փողոց») is both streets, possibly, when each is surely one (D-064); else `UNKNOWN_STREET`.
+   փողոց») is both streets, possibly, when each is surely one (D-064); a lane it lacks of a street
+   it has («Նորագավիթ 9-րդ փող. 2-րդ նրբանցքի») is that street, possibly, the lane in its house
+   text (D-067); else `UNKNOWN_STREET`.
    `Address.series` is tried first then: the name of the numbered streets listed after this one.
    A name without its number («Կողբի փողոց») is each of its numbered streets, possibly
    (`How.NUMBERED`, D-065), but only when nothing else is meant: not the series, not a district,
@@ -41,10 +43,11 @@ Steps for one `Address`:
 4. The district chooses (D-046): of several matches, those lying in the address's district are
    kept when any is, and one of them alone may be sure; a match elsewhere that is surer than all
    of them stays («ՎԱՐԴԱՆՅԱՆ» without a type word is Վարդանյան by name, Գևորգ Վարդանյան only
-   shortened). One match is never dropped (ENA files Մինաս Ավետիսյան under Nor Nork, OSM has it
-   in Kanaker-Zeytun), but a sure one that lies elsewhere is only possibly meant when a street
-   of a fuller name lies in the district (a bare «ՎԱՐԴԱՆՅԱՆ փող.» is Վարդանյան, unless the
-   district has Գևորգ Վարդանյան): both are candidates.
+   shortened; a bare «Հովհաննիսյան փ.» in Nor Nork is Shengavit's street by its own name and Աշոտ
+   Հովհաննիսյան's by a `former` one: both, possibly, D-067). A match is never dropped when none
+   lies in the district (ENA files Մինաս Ավետիսյան under Nor Nork, OSM has it in Kanaker-Zeytun),
+   but it is only possibly meant when a street of a fuller name lies there (a bare «ՎԱՐԴԱՆՅԱՆ
+   փող.» is Վարդանյան, unless the district has Գևորգ Վարդանյան): all are candidates.
 5. Targets: a sure street gets its houses' rows; every candidate gets them `partial`, which is
    "possibly your address" (no other column says so), and the address an `AMBIGUOUS_STREET` line
    for review. A street target names no district: streets cross districts, `street_district`
@@ -78,7 +81,15 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from luyska.addresses.houses import HouseRange, Houses
-from luyska.addresses.match import How, Match, StreetMatcher, load_matcher, sure_match
+from luyska.addresses.match import (
+    STREET_TYPES,
+    WAY_TYPES,
+    How,
+    Match,
+    StreetMatcher,
+    load_matcher,
+    sure_match,
+)
 from luyska.addresses.normalize import (
     StreetKey,
     StreetType,
@@ -129,6 +140,7 @@ _WAY_NAME: Final = re.compile(
 _WAY_NAME_WORDS: Final = 3
 _LINE_SOURCE: Final = "resolved"  # opens every line hash: no parser's own line can share one
 _NOWHERE: Final[frozenset[int]] = frozenset()
+
 # What a directory name (the three scripts, digits, a few marks: D-041) and ENA's spellings of one
 # are made of: printable ASCII, Armenian and Cyrillic, quotes, dashes, the one-dot leader.
 _NAME_TEXT: Final = re.compile(
@@ -284,6 +296,19 @@ def _named(outer: str, part: str) -> str:
     if any(not any(map(str.isdigit, word)) for word in key.key.split()):
         return part
     return f"{_settlement_name(outer) or outer} {part}"
+
+
+def _lane(name: str) -> tuple[str, str] | None:
+    """The street and the way of a name of both, as written: «Նորագավիթ 9-րդ փող.» and «2-րդ
+    նրբանցքի»; None for any other name."""
+    words = name.split()
+    types = [type_word(word, strict=True) for word in words]
+    if not words or types[-1] not in WAY_TYPES:
+        return None
+    street = next((i for i, kind in enumerate(types) if kind in STREET_TYPES), None)
+    if street is None or street + 1 == len(words):
+        return None
+    return " ".join(words[: street + 1]), " ".join(words[street + 1 :])
 
 
 def _by_number(matches: tuple[Match, ...]) -> bool:
@@ -447,6 +472,15 @@ class Resolver:
                 return self._whole(settlement, district, address, text)
             if both := self._two_streets(settlement, hint, street):
                 return _targets(settlement, [(s, False) for s in both], False, address, text)
+            if _readable(street) and (lane := _lane(street)) is not None:
+                parent, way = lane
+                found = self._match(settlement, parent)
+                if found and not _by_number(found):
+                    of, _ = self._choose(settlement, found, hint, parent)
+                    on_way = address._replace(
+                        houses=houses._replace(way=f"{way} {houses.way}".strip())
+                    )
+                    return _targets(settlement, [(s, False) for s in of], False, on_way, text)
             return _line(UnparsedReason.UNKNOWN_STREET, text)
         chosen, sure = self._choose(settlement, matches, hint, street)
         streets = [(street_id, False) for street_id in chosen]
@@ -531,19 +565,19 @@ class Resolver:
             return not hint.isdisjoint(settlement.lies_in.get(match.street_id, _NOWHERE))
 
         sure = sure_match(matches)
-        if hint and len(matches) > 1:
-            if kept := [m for m in matches if inside(m)]:
-                best = max(m.confidence for m in kept)  # a better match elsewhere stays
-                matches = tuple(m for m in matches if inside(m) or m.confidence > best)
+        if hint and (kept := [m for m in matches if inside(m)]):
+            best = max(m.confidence for m in kept)  # a better match elsewhere stays
+            matches = tuple(m for m in matches if inside(m) or m.confidence > best)
             sure = sure_match(matches)
-        elif hint and sure is not None and not inside(matches[0]):
+        elif hint and (sure is not None or len(matches) > 1):  # all of them lie elsewhere
+            known = {m.street_id for m in matches}
             fuller = [
                 m.street_id
                 for m in (settlement.matcher.fuller(matched) if _readable(matched) else ())
-                if m.street_id != sure and inside(m)
+                if m.street_id not in known and inside(m)
             ]
             if fuller:
-                return (sure, *fuller), False
+                return (*(m.street_id for m in matches), *fuller), False
         return tuple(m.street_id for m in matches), sure is not None
 
     @staticmethod

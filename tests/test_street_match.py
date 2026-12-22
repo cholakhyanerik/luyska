@@ -341,6 +341,28 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         # Surenyants of Kentron is not Kanaker-Zeytun's Surenyan, one letter off.
         ("ՍՈՒՐԵՆՅԱՆՑ փող.", [("v-surenyants-street", How.SHORTENED)]),
         ("ՍՈՒՐԵՆՅԱՆ փող.", [("nazaret-surenyan-street", How.SHORTENED)]),
+        # LUY-030: the city and ENA write Մուշական, OSM Մուշավան, in every name of it.
+        ("ՄՈՒՇԱԿԱՆ 5 փող.", [("mushavan-5th-street", How.NAME)]),
+        ("Մուշական թաղամաս", [("mushavan-block", How.NAME)]),
+        ("Հին Մուշավան թաղամաս", [("old-mushavan-block", How.NAME)]),
+        # OSM swapped two renamings of 2026-09-08 (the register: Arabkir's 41st is Մուշեղյան).
+        ("ԱՐՄԵՆՈՒՀԻ ՏԻԳՐԱՆՅԱՆ փող.", [("nerkin-shengavit-14th-street", How.ALIAS)]),
+        ("ԱՐԱԲԿԻՐԻ 41 փող.", [("n-musheghyan-street", How.ALIAS)]),
+        # The avenue, which ENA calls a street; OSM's one short way of that name is it too.
+        ("ԱԶԱՏԱՄԱՐՏԻԿՆԵՐԻ փող.", [("azatamartikner-avenue", How.ALIAS)]),
+        ("ԱԶԱՏԱՄԱՐՏԿՆԵՐԻ փող.", [("azatamartikner-avenue", How.ALIAS)]),
+        ("ԱԶԱՏԱՄԱՐՏԿՆԵՐԻ պող. 1 նրբ.", [("azatamartikner-avenue-1st-lane", How.NAME)]),
+        # One bare name, two streets (`former`), and the initial that tells them apart.
+        (
+            "ՀՈՎՀԱՆՆԻՍՅԱՆ փող.",
+            [("hovhannisyan-street", How.NAME), ("ashot-hovhannisyan-street", How.ALIAS)],
+        ),
+        ("Ա. ՀՈՎՀԱՆՆԻՍՅԱՆ փող.", [("ashot-hovhannisyan-street", How.INITIALS)]),
+        ("ՀՈՎՀԱՆՆԻՍՅԱՆ Հ. փող.", [("hovhannisyan-street", How.ALIAS)]),
+        # The highway's old part is no «ԷՋՄԻԱԾՆԻ խճ.», which stays unidentified (LUY-132).
+        ("Էջմիածնի հին խճուղի", [("ejmiatsin-old-highway", How.NAME)]),
+        ("ՀԻՆ ԵՐԵՎԱՆՑՈՒ փող.", [("hin-yerevantsi-street", How.NAME)]),
+        ("ԵՐԵՎԱՆՑՈՒ փող.", [("simon-yerevantsi-street", How.ALIAS)]),
         # OSM's misspelt names still find the corrected entries.
         ("ՏԱՇԿԵՆԴԻ փող.", [("tashkent-street", How.ALIAS)]),
         ("ՕԴԵՍՍԱՅԻ փող.", [("odessa-street", How.ALIAS)]),

@@ -13,7 +13,8 @@ paths:
 # Parsers and address matching
 
 Address parsing is the core of the product: a missed outage destroys trust. Target: ≥ 95 % of
-addresses resolved correctly on 30 real announcements (checked by a test).
+addresses resolved correctly on 30 real announcements
+(`test_95_percent_of_the_planned_places_reach_exactly_their_streets`: 97.0 % of 922, D-067).
 
 ## Sources (checked 2026-12-13; ENA's emergency log again 2026-12-16)
 - **ENA (power)** — `https://www.ena.am/Info.aspx?id=5&lang=N`, `N`: 1 = hy, 2 = en, 3 = ru.
@@ -155,7 +156,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   type word: «խճ.»); a lone «ի» after a hyphen is a genitive ending («ՀԷԿ-ի»); words that add
   nothing go in `_FILLERS` («անվան», ENA's «ՀԱ»/«ՀԱԹ» of the Southwest massif) (D-059); another
   spelling of a word that stands in many names goes in `_SPELLINGS` («Դավիթաշեն»): an alias on
-  one of them makes the word known, and the others, no longer respelled, are lost (D-064). After
+  one of them makes the word known, and the others, no longer respelled, are lost (D-064; so
+  «Մուշական», «Ազատամարտկների»). After
   changing the rules, check the snapshot's names and aliases that share a key and type
   (LUY-124's build lists them): only spelling variants of one street may; and diff every
   fixture place's targets before and after (D-059: only the intended ones may move).
@@ -174,14 +176,16 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   that the whole street was renamed, and so does ENA's name for a place that another entry
   carries (the announced district chooses, D-061). New ENA spellings join
   `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output:
-  every Yerevan name of a saved log and of the announcements to 2021 must be there, and a name
+  every Yerevan name of a saved log or announcement must be there, and a name
   labelled with one street must be a sure match of it (tests; the file's `unsure` lists the
   exceptions, each with why). A label is what the name alone may mean: all streets of a shared
   surname (equal ones by slug; the area or district narrows them in the resolver), a district's
   bare name `[]`. Write the labels before looking at the matcher, from the directory, the
   neighbours in ENA's list and the register; a difference is a gap in the data, the rules or the
   label (D-066). OSM's wrong old name of a street goes by giving it by hand (`aliases`) to the
-  street it belongs to: the build then refuses it elsewhere. A
+  street it belongs to: the build then refuses it elsewhere; a bare name that is another street's
+  in one district goes there by `merge_in` (and `former`, for the alias). When OSM and the
+  register disagree on a renaming, compare the lines (OSM swapped two of one day, D-067). A
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
@@ -302,7 +306,8 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   փողոցները»), per name waiting before it («Ծերենցի, Միքայելյան, Ջիվանի փողոցներ»), or per way
   of the street before it («Սիլիկյան թաղ. 1, 3 փողոցների»); a street opening with its number
   takes the area's name («Ավան 3-րդ փողոց»); a way takes the street's name when it is its lane
-  or the street is numbered, else the area's; a block before a named street is its area.
+  or the street is numbered, else the area's; a lane after a way that is a street is that
+  street's («9-րդ փող. 1-ին նրբանցք, 2-րդ նրբանցքի»); a block before a named street is its area.
 - Look-alikes (D-064): «ստորգետնյա անցում», «տպարան» and ENA's feeders («ՆՈՒՇ բջ 14», `_FEEDER`)
   are notes, and what stands around a feeder is read; «2-րդ շենք» in an area is its building; an
   unnumbered street before «; 1փ. …» is partial and carries the `series` name, which the resolver
@@ -338,10 +343,12 @@ addresses resolved correctly on 30 real announcements (checked by a test).
   the outer name); "<street> <way>" before the street, sure only when it is that street or
   `is_way_of()` the street the name alone surely means, or found by name or alias when the name
   alone finds nothing (in the district it names); a district's name with no type or a block's
-  and no house is the
-  district; then the matcher. A district or area narrows several matches, keeps a surer one
-  elsewhere, never drops the only one; a sure match outside it is "possibly" when `fuller()`
-  finds a street inside.
+  and no house is the district; then the matcher. A district or area narrows several matches,
+  keeps a surer one elsewhere (a present name beats another street's `former` one: both,
+  possibly, D-067), never drops them all; when none lies inside, `fuller()`'s that do join them,
+  all "possibly".
+- A lane the directory lacks of a street it has is that street, possibly, with the lane in the
+  house text (`_lane`, behind `_readable`).
 - A name joining two streets by a dash («Բագրևանդ-Մոլդովական փողոց») that the matcher does not find is
   both, possibly, when each half with the type word is a sure match (`_two_streets`).
 - No street: a village or a district whole (a village partially with a house); never a city

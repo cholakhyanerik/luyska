@@ -57,7 +57,17 @@ from luyska.addresses.normalize import StreetKey, StreetType, name_words, street
 from luyska.languages import Language
 from luyska.models.address import NAME_LENGTH, AliasSource, Street, StreetAlias
 
-__all__ = ["SURE", "How", "Match", "StreetMatcher", "StreetName", "load_matcher", "sure_match"]
+__all__ = [
+    "STREET_TYPES",
+    "SURE",
+    "WAY_TYPES",
+    "How",
+    "Match",
+    "StreetMatcher",
+    "StreetName",
+    "load_matcher",
+    "sure_match",
+]
 
 
 class How(StrEnum):
@@ -87,12 +97,12 @@ _MIN_RESPELLED: Final = 5  # letters: shorter words have too many neighbours
 _MAX_RESPELLED: Final = 40  # an index entry per letter: an absurd name must not fill the memory
 
 # Types people and ENA mix up; every other type stands alone.
-_WAYS: Final = frozenset(
+STREET_TYPES: Final = frozenset(
     {StreetType.STREET, StreetType.AVENUE, StreetType.HIGHWAY, StreetType.ALLEY}
 )
 _LANES: Final = frozenset({StreetType.LANE, StreetType.PASSAGE})
 # What a way of a street is: its lane, dead end, passage, row.
-_WAY_TYPES: Final = frozenset(
+WAY_TYPES: Final = frozenset(
     {StreetType.LANE, StreetType.DEAD_END, StreetType.PASSAGE, StreetType.ROW}
 )
 # What ENA names without a type word.
@@ -189,7 +199,7 @@ def _parent_name(name: str) -> tuple[str, bool]:
     typed = [i for i, (_, word_type) in enumerate(words) if word_type is not None]
     if len(typed) > 1:
         return " ".join(word for word, _ in words[: typed[-2] + 1]), True
-    if not typed or typed[-1] != len(words) - 1 or words[-1][1] not in _WAY_TYPES:
+    if not typed or typed[-1] != len(words) - 1 or words[-1][1] not in WAY_TYPES:
         return "", False  # «Ռուբինյանց փողոց նրբ»: «նրբ» without its period is no type word
     before = [word for word, _ in words[: typed[-1]]]
     while before and any(map(str.isdigit, before[-1])):
@@ -258,7 +268,7 @@ class StreetMatcher:
         if not key.key:
             return ()
         words, numbers = _split(key.key)
-        family = next((f for f in (_WAYS, _LANES) if key.type in f), frozenset())
+        family = next((f for f in (STREET_TYPES, _LANES) if key.type in f), frozenset())
 
         def same_type(entry: _Entry) -> bool:
             return key.type is None or entry.type is None or entry.type is key.type
@@ -399,11 +409,11 @@ class StreetMatcher:
 def _without_own_ways(found: list[tuple[_Entry, How]]) -> list[tuple[_Entry, How]]:
     """`found` without the lanes, dead ends and the like of a name that a street found has too:
     a text without a type word means the street («Շարուրի. 12», «Հ. ՀԱԿՈԲՅԱՆ 12»)."""
-    streets = {frozenset(entry.words) for entry, _ in found if entry.type in _WAYS}
+    streets = {frozenset(entry.words) for entry, _ in found if entry.type in STREET_TYPES}
     return [
         (entry, how)
         for entry, how in found
-        if entry.type not in _WAY_TYPES or frozenset(entry.words) not in streets
+        if entry.type not in WAY_TYPES or frozenset(entry.words) not in streets
     ]
 
 

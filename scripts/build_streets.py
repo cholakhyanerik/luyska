@@ -47,7 +47,10 @@ Their fields:
 - a street, by its name with its type word, shown as written there: `name_ru`, `name_en` (null:
   none), in the directory's wording (a test checks), `slug`, `merge` (names in the snapshot that
   mean this entry: their elements join it, the spellings become aliases), `aliases`, `districts`
-  (slugs, added), `drop` (true: no entry), `former` (names that another entry still has: old
+  (slugs, added), `drop` (true: no entry), `merge_in` (`{"<district slug>": [names]}`: as `merge`,
+  but only the elements and addresses in that district, for a name that is another street's
+  elsewhere: Nor Nork's «Հովհաննիսյան փողոց» is a way of Աշոտ Հովհաննիսյանի; the name is no alias
+  unless `former` gives it), `former` (names that another entry still has: old
   ones on a leftover segment of a renamed street, or a source's name for this place, as ENA's
   «Դ. Վարուժանի փողոց» for Avan's Varuzhan block; aliases all the same, and the matcher returns
   both streets, D-046, D-061). A name the snapshot does not have makes a new entry
@@ -197,6 +200,7 @@ class Override:
     names: Mapping[Language, str | None] = field(default_factory=dict, hash=False)
     slug: str | None = None
     merge: tuple[str, ...] = ()
+    merge_in: Mapping[int, tuple[str, ...]] = field(default_factory=dict, hash=False)
     aliases: tuple[str, ...] = ()
     former: tuple[str, ...] = ()
     districts: frozenset[int] = frozenset()  # relation ids
@@ -221,7 +225,8 @@ class Overrides(NamedTuple):
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
 _DISTRICT_FIELDS: Final = {"name_hy": HY, **_NAME_FIELDS}
 _FIELDS: Final = frozenset(
-    {"why", "slug", "merge", "aliases", "former", "districts", "drop"} | _NAME_FIELDS.keys()
+    {"why", "slug", "merge", "merge_in", "aliases", "former", "districts", "drop"}
+    | _NAME_FIELDS.keys()
 )
 
 
@@ -328,6 +333,9 @@ def _override(name: str, value: object) -> Override:
         and all(isinstance(slug, str) and slug in DISTRICT_OF for slug in districts)
     ):
         raise BuildError(f"{where}: districts are not slugs of pinned districts")
+    merge_in = raw.get("merge_in", {})
+    if not (isinstance(merge_in, dict) and merge_in.keys() <= DISTRICT_OF.keys()):
+        raise BuildError(f"{where}: merge_in is not names by slugs of pinned districts")
     drop = raw.get("drop", False)
     if not isinstance(drop, bool):
         raise BuildError(f"{where}: drop is not true or false")
@@ -341,6 +349,10 @@ def _override(name: str, value: object) -> Override:
         names=names,
         slug=slug,
         merge=_name_list(raw.get("merge", []), f"{where}, merge"),
+        merge_in={
+            DISTRICT_OF[district]: _name_list(names, f"{where}, merge_in")
+            for district, names in merge_in.items()
+        },
         aliases=_name_list(raw.get("aliases", []), f"{where}, aliases"),
         former=_name_list(raw.get("former", []), f"{where}, former"),
         districts=frozenset(DISTRICT_OF[slug] for slug in districts),
@@ -627,7 +639,9 @@ class Builder:
         } - {""}
         self.overrides: dict[Norm, Override] = {}
         self.target: dict[Norm, Norm] = {}  # merged spelling → entry
+        self.target_in: dict[tuple[Norm, int], Norm] = {}  # the same, in one district only
         self.merged: set[Norm] = set()  # merged spellings the snapshot has
+        self.merged_in: set[tuple[Norm, int]] = set()  # the same, by district
         for override in overrides:
             norm = normalize_name(override.name)
             if norm in self.overrides:
@@ -641,6 +655,13 @@ class Builder:
                         " or another target"
                     )
                 self.target[variant] = norm
+            for district, variants in override.merge_in.items():
+                for variant in map(normalize_name, variants):
+                    if self.target_in.setdefault((variant, district), norm) != norm:
+                        raise BuildError(
+                            f"override {show(override.name)}: merges a name that has another"
+                            " target in the same district"
+                        )
 
     def note(
         self,
@@ -708,16 +729,25 @@ class Builder:
                 where = f"district {district.relation}"
                 name = self.typed(address.name, kind, HY, where, address.key)
                 if name is not None:
-                    found = self.addresses.setdefault(self.entry_of(name), Address())
+                    norm = self.entry_of(name, {district.relation})
+                    found = self.addresses.setdefault(norm, Address())
                     found.spellings[name] += address.count
                     found.districts[district.relation] += address.count
 
-    def entry_of(self, name: str) -> Norm:
-        """The norm of the entry `name` belongs to: its own, or the one it is merged into."""
+    def target_of(self, norm: Norm, districts: Set[int]) -> Norm:
+        """The norm of the entry a name belongs to: its own, or the one it is merged into; by a
+        `merge_in` when every district of the element (or address) says the same."""
+        here = {self.target_in.get((norm, district)) for district in districts}
+        only = here.pop() if len(here) == 1 else None
+        return only if only is not None else self.target.get(norm, norm)
+
+    def entry_of(self, name: str, districts: Set[int]) -> Norm:
+        """`target_of` a name the snapshot has."""
         norm = normalize_name(name)
-        if norm in self.target:
+        if (target := self.target_of(norm, districts)) != norm:
             self.merged.add(norm)
-        return self.target.get(norm, norm)
+            self.merged_in.update((norm, district) for district in districts)
+        return target
 
     def read_element(self, element: Element, districts: set[int]) -> None:
         tags, ref = element.tags, element.ref
@@ -733,14 +763,14 @@ class Builder:
         name = self.typed(name, kind, HY, ref, "name")
         if name is None:
             return
-        norm = self.entry_of(name)
+        norm = self.entry_of(name, districts)
         if norm not in self.overrides and self.is_settlement(name):
             self.note(SETTLEMENT, ref, text=name)
             return
         plain = tags.get("name", "")
         if language_of(plain) is HY:
             plain_norm = normalize_name(with_type_word(plain, kind, HY))
-            if self.target.get(plain_norm, plain_norm) != norm:
+            if self.target_of(plain_norm, districts) != norm:
                 self.note(TWO_NAMES, ref, key="name", text=plain)
         own = norm == normalize_name(name)
         group = self.groups.setdefault(norm, Group())
@@ -987,9 +1017,13 @@ class Builder:
             if alias_key and len(aliases) > 1:
                 self.note(SHARED, "", *aliases, text=next(iter(aliases.values())))
         for norm, override in self.overrides.items():
-            for variant in override.merge:
-                if norm in self.groups and normalize_name(variant) not in self.merged:
-                    self.note(STALE, "overrides", norm, text=variant)
+            unused = [v for v in override.merge if normalize_name(v) not in self.merged]
+            for district, variants in override.merge_in.items():
+                unused += [
+                    v for v in variants if (normalize_name(v), district) not in self.merged_in
+                ]
+            for variant in unused if norm in self.groups else ():
+                self.note(STALE, "overrides", norm, text=variant)
         for spelling in sorted(self.unused_words):
             self.note(STALE, "words", text=spelling)
         for norm, (ref, name) in self.off_road.items():

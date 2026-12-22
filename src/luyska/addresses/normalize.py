@@ -291,7 +291,11 @@ _ABBREVIATED: Final = re.compile(r"[\u0561-\u0586]{2}\.")
 _FILLERS: Final = frozenset({"անվան", "հա", "հաթ"})
 # A place's other spelling, as a key's word, where it stands in many names: an alias on one of them
 # would make the word known, and the matcher respells only unknown ones (LUY-137).
-_SPELLINGS: Final = {"դավիթաշեն": "դավթաշեն"}
+_SPELLINGS: Final = {
+    "դավիթաշեն": "դավթաշեն",
+    "մուշական": "մուշավան",
+    "ազատամարտկներ": "ազատամարտիկներ",
+}
 
 
 # The type words of several words: hyphens make one token of them.
@@ -419,7 +423,8 @@ def street_key(name: str) -> StreetKey:
       in the genitive. So does «ու», the genitive of a name in «ի» (Երևանցու = Երևանցի), in
       words of four letters and more. Two names that differ only so share a key; the type and
       the matcher's candidates decide (`luyska.addresses.match`).
-    - ENA's «Դավիթաշեն» is «Դավթաշեն» (`_SPELLINGS`).
+    - ENA's «Դավիթաշեն» is «Դավթաշեն», its «Ազատամարտկների» «Ազատամարտիկների», its and the
+      city's «Մուշական» OSM's «Մուշավան» (`_SPELLINGS`).
     Word order, first names and synonyms are left to the matcher: «Գ. ՔՈՉԱՐ փող.» →
     «քոչար» and its initial, while OSM's «Գևորգ Քոչարի փողոց» → «գևորգ քոչար». The key is `""`
     when nothing is left (blank input, initials only): it matches nothing.
