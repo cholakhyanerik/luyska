@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.19] - 2026-12-23
+
+### Added
+- Decision on Yerevan's toponym register (LUY-141, D-068): it has no licence and the law protects
+  databases, so it is not imported; single lookups stay as evidence. The council's decisions,
+  official documents listed on yerevan.am since 2009, are the source of renamings: 31 streets
+  renamed in 2025–2026, 27 of them unknown to the directory by their new names (LUY-144 to LUY-147, LUY-149).
+- `docs/register-request.md`: a letter asking the city for permission, for the owner to send
+  (LUY-148).
+
+### Changed
+- Rules for street data: where renamings come from, how the register may be used, and that an
+  official new name is an alias until OSM changes the street's own.
+
 ## [0.3.18] - 2026-12-22
 
 ### Added

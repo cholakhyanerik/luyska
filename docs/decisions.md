@@ -1784,3 +1784,59 @@ Format: `D-NNN · date · decision` — why; alternatives.
   (one new page of an old district's series would fail it for no fault of the code); renaming Nerkin
   Shengavit's 14th now (LUY-141 decides about official names OSM lags); an alias «Ազատամարտկների
   փողոց» (tried: the avenue's lanes lost the misspelling, D-064).
+- **D-068 · 2026-12-23 · Yerevan's toponym register is not a source of the directory (LUY-141): no
+  fetch script, no bulk read, no copy; one name at a time may still be looked up as evidence.
+  Renamings come from the city council's decisions instead, which are official documents. A
+  renamed street keeps OSM's name as its own until OSM changes it; the new official name is an
+  alias (`former` when another entry has that name), and a street a decision names and OSM lacks is
+  an entry. The owner may ask the city for permission (LUY-148, text in
+  `docs/register-request.md`).** Why: the register (gis.yerevan.am: 1 581 lines, 479 of them with
+  previous names, and 184 areas, by the server's own counts) answers anonymously but carries no
+  licence: copyright text, terms and use limits are empty in the services and in the portal's
+  items; the city's GIS app and its IT centre's site (tmcyc.yerevan.am) say «All rights
+  reserved», and yerevan.am's terms allow only reprints with a link. Names are not works,
+  but the law on copyright and related rights (2006, Art. 58–61) gives the maker of a database the
+  right to prohibit extraction and re-use of the whole or a substantial part, whatever its
+  contents, for 15 years from publication; the exceptions (teaching and research without
+  commerce, public security, private use of a database on paper) do not fit us. The directory is
+  ODbL and offered to everyone (D-037), so an import would also grant rights we do not have. A
+  lawful user may take insubstantial parts for any purpose (Art. 60), but not repeatedly and
+  systematically against the maker's interests (Art. 59): 95 street overrides and 11 unidentified
+  names mention the register today, about 6 % of its records, each settled by hand with ENA's and
+  OSM's evidence. They stay; D-062's reading of the whole list is not repeated. The mayor said on
+  2025-12-22 that most GIS data will be opened to people: an intention, not a licence. I read the
+  law in Wikisource's English translation and did not check every later amendment; this is a
+  careful reading, not legal advice.
+  Council decisions: Art. 4 leaves legal acts unprotected, and yerevan.am lists them by month since
+  2009 (`/hy/elders-decisions/archive/2026/10/?page=2`), the subject in the title. Each gives the
+  old name, the new one with the full first name, the district and both ends of the street, which
+  is more than the register has. Measured: 37 decisions of 2025–2026 name streets, each opened: 31
+  whole streets renamed, of which the matcher finds 27 by the old name only («Կոստան Զարյան փողոց», the
+  former Silikyan 1st, finds nothing, and «Կ. Զարյան փողոց» is possibly Nairi Zaryan's); one renamed
+  in part (Saralanj: Tigran Izmirlyan Street, and the start of Azatutyan Avenue); 14 new streets named after people,
+  none known; some numbered streets and dozens of lanes. 78 more titles of 2010–2024
+  (54 of them since 2022).
+  How the register's records would map, should permission come: `toponym_full_name` is the name
+  with its lane, first names mostly shortened («Վ. Արիստակեսյան»: the decision has Վահրամ), the
+  period sometimes U+2024; no ru or en; no district, so the line's vertices against the pinned
+  boundaries (D-043); joined by place, never by name alone (its «Նուբարաշեն Բ-5» is 2 km from
+  OSM's, D-065); the decision field has slips (320-Ն dated 2025 on the street, 2026 on its lanes; the
+  archive says 2025). Not measured: how many of its streets OSM lacks, as that needs the bulk read.
+  Known differences stay in D-062, D-063, D-065, D-066 and D-067; the task also held that the
+  register has Եղբայրության փողոց and the streets of the Ձոր and Աջափնյակ blocks in Nor Kharberd's
+  horticultural area, and Nubarashen's lettered blocks «Ա-1» to «Է-9».
+  Alias, not a new own name: ENA and residents use an old name for decades (Avan's 7th, renamed
+  1984, in 2022), a numbered street's lanes and series hang on its name (D-065), the search finds
+  either and shows the one that matched, and OSM follows by itself, whereupon the entry takes the
+  new name and keeps its slug through the overrides. This also answers D-063 and D-067: official
+  names stay aliases. Alternatives: importing now and removing on complaint (the directory is
+  public and copied by others); only the lines with previous names (479 of 1 581 is still
+  substantial); adding the renamings to OSM first (its rules ask the same licence questions, and it
+  needs the owner's account); news reports of renamings (secondary; the decision is one click on).
+  Review: the reviewer agent built the directory with the new names and showed that `former` for a
+  part's new name is dropped by the build when no other entry has it, and that «Ազատության պողոտա»
+  on Saralanj would turn every outage of the avenue into "possibly": the avenue's part gets no
+  alias, so a follower of Saralanj there may miss an outage announced under the avenue until OSM
+  moves the part; that a first count of the older titles (41) had read them cut short; that
+  Hrazdan Gorge Street and Nikita Simonyan Street are one street in two entries; and streets of
+  decision 489 missing from LUY-145.

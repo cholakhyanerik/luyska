@@ -90,13 +90,20 @@ addresses resolved correctly on 30 real announcements
     the overrides' `unidentified`, as written, with `seen` and `tried` (LUY-123): labelled `[]`,
     it must match nothing (a test), so a later entry or alias shows it stale. A name the
     evidence proves real is an entry (`districts`, ru and en; why: the rows ENA lists at its
-    start, an announcement's district, a published source), never a guess. The city's toponym
-    register (gis.yerevan.am: official and previous names, council decisions) is evidence,
-    not yet a source (LUY-141): ask it first; a previous name there is an alias of the street
-    at its place. Compare the place, not only the name: its «Նուբարաշեն Բ-5 թաղամաս» lies 2 km
-    from OSM's Բ-5 microdistrict of Nubarashen (D-065). A street's only lane in OSM is ENA's
-    lane with or without «1-ին» (D-061); a way OSM lacks is an entry only where the register has
-    it (ENA's rows alone made two passages entries that were renamed streets, D-062).
+    start, an announcement's district, a published source), never a guess. Renamings and new
+    streets come from the council's decisions (D-068: `yerevan.am/hy/elders-decisions/archive/
+    <year>/<month>/`, `?page=N`; official documents, free to use): cite number and date in
+    `why`; the new name is an alias (`former` only when another entry has it, else
+    the build drops it), OSM's stays the entry's own. Newer ones are PDFs `pdftotext` cannot read
+    (no Unicode map): open them with the Read tool. The city's toponym register
+    (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
+    (the database maker's right, D-068); a previous name there is an alias of the
+    street at its place. Query it from Python: Git Bash's `curl` mangles Armenian arguments, and
+    the empty answer looks like «no such street». Compare the place, not only the name: its
+    «Նուբարաշեն Բ-5 թաղամաս» lies 2 km from OSM's Բ-5 microdistrict of Nubarashen (D-065). A
+    street's only lane in OSM is ENA's lane with or without «1-ին» (D-061); a way OSM lacks is an
+    entry only where a decision or the register has it (ENA's rows alone made two passages
+    entries that were renamed streets, D-062).
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the
