@@ -1,10 +1,12 @@
 # Request to the city: use of the toponym register (LUY-148)
 
-For the owner to send through Yerevan Municipality's online applications, https://arcanc.yerevan.am
-(a file is required: the Armenian text as a PDF; the description takes 2 000 characters). Personal
-data goes into the form only, never into this public file. Why it is needed: D-068 in [decisions.md](decisions.md).
+Sent by the owner on 2026-12-23 through Yerevan Municipality's online applications,
+https://arcanc.yerevan.am, and received. A file is required (the Armenian text as a PDF); the
+description takes 2 000 characters and passed only without Latin letters. Personal data goes into
+the form only, never into this public file. Why it is needed: D-068 in
+[decisions.md](decisions.md).
 
-## Armenian (to send)
+## Armenian (as sent)
 
 **Թեմա՝ Երևանի տեղանունների տվյալներն օգտագործելու թույլտվություն**
 
