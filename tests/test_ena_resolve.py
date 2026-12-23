@@ -381,7 +381,7 @@ def test_most_places_in_yerevan_reach_a_street(resolver: Resolver) -> None:
 
 
 def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
-    """Since 2026 a heading names the district: of Ավետ, Հունան and Մինաս Ավետիսյան, Nor Nork's."""
+    """Since 2026 a heading names the district: of the four Avetisyan streets, Nor Nork's."""
     html = (
         f'<html><body><span id="{SPAN_ID}"><p>«Հայաստանի էլեկտրական ցանցեր» ՓԲԸ-ն տեղեկացնում է,'
         " որ դեկտեմբերի 21-ին կդադարեցվի հետևյալ հասցեների էլեկտրամատակարարումը`</p>"
@@ -393,7 +393,7 @@ def test_the_slots_district_chooses_between_streets(resolver: Resolver) -> None:
     nor_nork, kentron = (resolve_slot(resolver, s) for s in found.days[0].slots)
     assert [(t["house_text"], t["partial"]) for t in nor_nork.targets] == [("5", False)]
     assert nor_nork.lines == ()
-    assert len(kentron.targets) == 3
+    assert len(kentron.targets) == 4  # Ավետ, Խաչատուր, Հունան and Մինաս
     assert [line.reason for line in kentron.lines] == [UnparsedReason.AMBIGUOUS_STREET]
 
 
@@ -588,6 +588,10 @@ def test_a_lane_the_directory_lacks_is_its_street_possibly(
     deeper = resolved("Նորագավիթ 9-րդ փող. 2-րդ նրբ.", "1-ին փակ. 3")  # a dead end of the lane
     assert [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in deeper.targets] == [
         ("noragavit-9th-street", "2-րդ նրբ. 1-ին փակ. 3", True)
+    ]
+    renamed = resolved("Ազատ Գասպարյան փ. 2-րդ փակուղի", "3")  # its street has a new name
+    assert [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in renamed.targets] == [
+        ("nerkin-shengavit-13th-street", "2-րդ փակուղի 3", True)
     ]
     unknown = resolved("Նոր Շենգավիթ 11-րդ փողոցի 1-ին նրբանցք")
     assert [line.reason for line in unknown.lines] == [UnparsedReason.UNKNOWN_STREET]

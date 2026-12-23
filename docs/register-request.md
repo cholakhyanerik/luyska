@@ -1,7 +1,8 @@
 # Request to the city: use of the toponym register (LUY-148)
 
-For the owner to sign and send to Yerevan Municipality (feedback form on yerevan.am) or to the
-operator of its GIS (tmcyc.yerevan.am). Why it is needed: D-068 in [decisions.md](decisions.md).
+For the owner to send through Yerevan Municipality's online applications, https://arcanc.yerevan.am
+(a file is required: the Armenian text as a PDF; the description takes 2 000 characters). Personal
+data goes into the form only, never into this public file. Why it is needed: D-068 in [decisions.md](decisions.md).
 
 ## Armenian (to send)
 

@@ -180,7 +180,9 @@ addresses resolved correctly on 30 real announcements
   name means (`_by_number`: the series, a district, a way found by its name), drops them outside
   the address's district and takes no district from them: check every use of `match()` for them. A wrong or missing match is fixed in the data (an alias in the overrides)
   before the rules; an old name that another entry still has goes under `former`, after checking
-  that the whole street was renamed, and so does ENA's name for a place that another entry
+  that the whole street was renamed (when a council decision says so and OSM's leftover way lies on
+  its line, `merge` it instead, its ru and en names as `aliases`: the old name is then sure,
+  D-069), and so does ENA's name for a place that another entry
   carries (the announced district chooses, D-061). New ENA spellings join
   `tests/fixtures/ena/yerevan-street-names.json`, labelled by hand, never from the output:
   every Yerevan name of a saved log or announcement must be there, and a name

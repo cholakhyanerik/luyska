@@ -3,6 +3,25 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.20] - 2026-12-23
+
+### Added
+- The 31 streets Yerevan's council renamed in 2025–2026 are found by their new names, with 19 of
+  their lanes, in ENA's texts and in the search (hy, ru, en); 27 were unknown (LUY-144, D-069).
+
+### Changed
+- Amiryan Street is King Pap Street and Hrazdan Gorge Street is Nikita Simonyan Street: one street
+  each, so an outage under the old name surely reaches the whole street (the slugs
+  `amiryan-street` and `hrazdan-gorge-street` go).
+- Surnames that two streets now share («Զարյան փ.», «Աճեմյան փ.», «Երզնկացու փ.», «Բաղդասարյան փ.»)
+  alert both, possibly, unless the announced district holds only one of them.
+
+### Fixed
+- «Կ. Զարյան», «Գ. Խանջյան», «Ա. Սաթյան», «Գ. Եղիազարյան» and «Վ. Բալյան» pointed to other people's
+  streets, possibly.
+- Saralanj: an outage on «Սարալանջի փողոց» missed the followers of the highway, which is the same
+  road in Kentron; it now reaches them, possibly.
+
 ## [0.3.19] - 2026-12-23
 
 ### Added

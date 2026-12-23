@@ -147,13 +147,25 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ),
         # Two entries of one name and type.
         ("Բ1 թաղ.", [("b-1-block", How.NAME), ("b-1-microdistrict", How.NAME)]),
-        # Renamed, with a leftover segment under the old name: both, with and without a type.
-        ("ԱՄԻՐՅԱՆ փող.", [("amiryan-street", How.NAME), ("king-pap-street", How.ALIAS)]),
-        ("ԱՄԻՐՅԱՆ", [("amiryan-street", How.NAME), ("king-pap-street", How.ALIAS)]),
+        # Renamed as a whole (LUY-144): OSM's leftover way of the old name is merged in.
+        ("ԱՄԻՐՅԱՆ փող.", [("king-pap-street", How.ALIAS)]),
+        ("ԱՄԻՐՅԱՆ", [("king-pap-street", How.ALIAS)]),
+        ("ՀՐԱԶԴԱՆԻ կիրճ", [("nikita-simonyan-street", How.ALIAS)]),
+        # OSM calls one road of Kentron a highway and a street; a way in Malatia-Sebastia has the
+        # street's name too. The avenue got a part of it, which must not make the avenue unsure.
+        ("ՍԱՐԱԼԱՆՋԻ փող.", [("saralanj-street", How.NAME), ("saralanj-highway", How.ALIAS)]),
+        ("ՏԻԳՐԱՆ ԻԶՄԻՐԼՅԱՆ փող.", [("saralanj-highway", How.ALIAS)]),
+        ("ԱԶԱՏՈՒԹՅԱՆ պող.", [("azatutyan-avenue", How.NAME)]),
         # An own name beats another street's alias («Դավթաշենի 2-րդ փողոց» is now Պարիս Հերունու).
         ("ԴԱՎԹԱՇԵՆ-2", [("davtashen-2nd-block", How.NAME)]),
         # Shortened, synonym and old names: hand-made aliases.
-        ("ԶԱՐՅԱՆ փող.", [("nairi-zaryan-street", How.ALIAS)]),
+        (
+            "ԶԱՐՅԱՆ փող.",  # Նաիրի, and Կոստան since 2026 (LUY-144)
+            [
+                ("nairi-zaryan-street", How.SHORTENED),
+                ("silikyan-block-1st-street", How.SHORTENED),
+            ],
+        ),
         ("ԳՅՈՒԼԻՔԵՎԽՅԱՆ փող.", [("hayk-gyulikevkhyan-street", How.ALIAS)]),
         ("ԾՈՎԱԿԱԼ ԻՍԱԿՈՎԻ պող.", [("admiral-isakov-avenue", How.ALIAS)]),
         ("ՆՈՐՔԻ 9 փող.", [("sargis-baghdasaryan-street", How.ALIAS)]),
@@ -171,7 +183,7 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
                 ("verin-shengavit-10th-street", How.SHORTENED),
             ],
         ),
-        ("Մ. ԱՄԻՐՅԱՆ փող.", [("amiryan-street", How.SURNAME), ("king-pap-street", How.SURNAME)]),
+        ("Մ. ԱՄԻՐՅԱՆ փող.", [("king-pap-street", How.SURNAME)]),
         # An alias without a type word («Կոնդ») has its street's type.
         ("ԿՈՆԴԻ նրբ.", []),
         # Review of LUY-123: an alias «Մոնթե Մելքոնյան փողոց» took the initials of any
@@ -219,7 +231,11 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         # name too (the announced district chooses); a compound surname is no first name.
         (
             "Ա.ՄԱՆՈՒԿՅԱՆ փող.",
-            [("alek-manukyan-street", How.INITIALS), ("manukyan-street", How.INITIALS)],
+            [
+                ("alek-manukyan-street", How.INITIALS),
+                ("davtashen-5th-street", How.INITIALS),  # Աշոտ since 2025 (LUY-144)
+                ("manukyan-street", How.INITIALS),
+            ],
         ),
         ("ԱԼԵՔ ՄԱՆՈՒԿՅԱՆԻ փող.", [("alek-manukyan-street", How.NAME)]),
         (
@@ -668,6 +684,83 @@ def test_matching_is_fast(directory: Directory) -> None:
     assert perf_counter() - start < 1.0  # ~50 ms measured
 
 
+@pytest.mark.parametrize(
+    ("decision", "new", "old", "slug"),
+    [
+        (320, "Վահրամ Արիստակեսյան", "Ներքին Շենգավիթի 11-րդ", "nerkin-shengavit-11th-street"),
+        (358, "Խորեն Պալյան", "Սիլիկյան 4-րդ", "silikyan-block-4th-street"),
+        (359, "Աշոտ Մանուկյան", "Դավթաշենի 5-րդ", "davtashen-5th-street"),
+        (435, "Ալեքսանդր Աճեմյան", "Սիլիկյան 5-րդ", "silikyan-block-5th-street"),
+        (436, "Արամ Սաթունցի", "Սիլիկյան 6-րդ", "silikyan-block-6th-street"),
+        (438, "Քըրք Քըրքորյան", "Լենինգրադյան", "kirk-kerkorian-street"),
+        (451, "Վլադիմիր Ենգիբարյան", "Նորագավիթի 1-ին", "noragavit-1st-street"),
+        (488, "Արշավիր Շավարշյան", "Դավթաշենի 6-րդ", "davtashen-6th-street"),
+        (516, "Խաչատուր Ավետիսյան", "Սիլիկյան 8-րդ", "silikyan-block-8th-street"),
+        (519, "Նիկիտա Սիմոնյան", "Հրազդանի կիրճ", "nikita-simonyan-street"),
+        (552, "Պոդգորիցայի", "Տիտոգրադյան", "titogradyan-street"),
+        (553, "Կոստան Զարյան", "Սիլիկյան թաղամասի 1-ին", "silikyan-block-1st-street"),
+        (554, "Մխիթար Սեբաստացու", "Սիլիկյան թաղամասի 2-րդ", "silikyan-block-2nd-street"),
+        (555, "Աշոտ Սաթյան", "Սիլիկյան 9-րդ", "silikyan-block-9th-street"),
+        (574, "Գրիգոր Խանջյան", "Դավթաշենի 9-րդ", "davtashen-9th-street"),
+        (575, "Հենրիկ Սիրավյան", "Դավթաշենի 4-րդ", "davtashen-4th-street"),
+        (577, "Էդուարդ Աբաջյան", "Նոր Արեշի 4-րդ", "nor-aresh-4th-street"),
+        (585, "Գուրգեն Էդիլյան", "Ավանի 6-րդ", "avan-6th-street"),
+        (618, "Անանիա Շիրակացու", "Սիլիկյան թաղամասի 12-րդ", "silikyan-block-12th-street"),
+        (619, "Կոստանդին Երզնկացու", "Սիլիկյան թաղամասի 3-րդ", "silikyan-block-3rd-street"),
+        (620, "Ավետ Տերտերյան", "Սիլիկյան թաղամասի 7-րդ", "silikyan-block-7th-street"),
+        (621, "Գրիգոր Եղիազարյան", "Սիլիկյան թաղամասի 11-րդ", "silikyan-block-11th-street"),
+        (622, "Էդուարդ Բաղդասարյան", "Սիլիկյան թաղամասի 13-րդ", "silikyan-block-13th-street"),
+        (623, "Պապ թագավորի", "Արսեն Ամիրյան", "king-pap-street"),
+        (626, "Արմենուհի Տիգրանյան", "Ներքին Շենգավիթ 14-րդ", "nerkin-shengavit-14th-street"),
+        (627, "Կարեն Սմբատյան", "Շահումյան 4-րդ", "shahumyan-4th-street"),
+        (629, "Գուրգեն Դալիբալթայան", "Դավթաշենի 1-ին", "davtashen-1st-street"),
+        (649, "Ազատ Գասպարյան", "Ներքին Շենգավիթ 13-րդ", "nerkin-shengavit-13th-street"),
+        (663, "Մետաքսեի", "Նոր Արեշի 3-րդ", "nor-aresh-3rd-street"),
+        (665, "Երվանդունիների", "Ֆրունզեի", "frunze-street"),
+        (692, "Վլադիլեն Բալյան", "Ֆուչիկի", "fuchik-street"),
+    ],
+)
+def test_a_street_the_council_renamed_is_found_by_both_names(
+    directory: Directory, decision: int, new: str, old: str, slug: str
+) -> None:
+    """LUY-144: the whole streets renamed in 2025 and 2026, as the council's decisions write them;
+    ENA may use either name for years. With an initial the street is one of those it may mean."""
+    assert directory.sure(f"{new} փողոց") == slug
+    assert directory.sure(f"{old.upper()} փող.") == slug
+    first, *rest = new.split()
+    if rest:
+        found = [street for street, _ in directory.match(f"{first[0]}. {' '.join(rest)} փ.")]
+        assert slug in found
+
+
+@pytest.mark.parametrize(
+    ("name", "slugs"),
+    [
+        ("Խորեն Պալյան փողոց, 1-ին նրբանցք", ["silikyan-block-4th-street-1st-lane"]),
+        ("Գուրգեն Դալիբալթայան փողոց 2-րդ նրբանցք", ["davtashen-1st-street-2nd-lane"]),
+        ("Կարեն Սմբատյան փ. 3-րդ նրբ.", ["shahumyan-4th-street-3rd-lane"]),
+        ("Վլադիլեն Բալյան փ. 1-ին նրբ.", ["fuchik-street-1st-lane"]),
+        ("Վ. Ենգիբարյան փ. 5-րդ փակուղի", ["noragavit-1st-street-5th-dead-end"]),
+        # ENA calls these dead ends lanes; the council, OSM or ENA differ on the next ones too.
+        ("Վ. Ենգիբարյան փ. 5-րդ նրբ.", ["noragavit-1st-street-5th-dead-end"]),
+        ("Վահրամ Արիստակեսյան փ. 2 փակ.", ["nerkin-shengavit-11th-street-2nd-dead-end"]),
+        ("Արմենուհի Տիգրանյան փ. 1 փակ.", ["nerkin-shengavit-14th-street-1st-dead-end"]),
+        ("Վահրամ Արիստակեսյան փ. 2 նրբ.", ["nerkin-shengavit-11th-street-2nd-dead-end"]),
+        ("Արմենուհի Տիգրանյան փ. 1 նրբ.", ["nerkin-shengavit-14th-street-1st-dead-end"]),
+        ("Ներքին Շենգավիթի 14 փ. 1 նրբ.", ["nerkin-shengavit-14th-street-1st-dead-end"]),
+        # Decision 585 makes one lane of two.
+        (
+            "Գուրգեն Էդիլյան փողոց 1-ին նրբանցք",
+            ["avan-6th-street-1st-lane", "avan-6th-street-2nd-lane"],
+        ),
+    ],
+)
+def test_the_lanes_of_a_renamed_street_are_found_by_its_new_name(
+    directory: Directory, name: str, slugs: list[str]
+) -> None:
+    assert [street for street, _ in directory.match(name)] == slugs
+
+
 # --- Database -----------------------------------------------------------------------------------
 def test_load_matcher_reads_one_citys_armenian_names(db: SQLAlchemy) -> None:
     seed_addresses(db.session)
@@ -692,9 +785,9 @@ def test_load_matcher_reads_one_citys_armenian_names(db: SQLAlchemy) -> None:
     streets = load_matcher(db.session, cities["yerevan"])
     assert ids(streets.match("ԱԲՈՎՅԱՆ փող.")) == [by_slug["abovyan-street"]]
     assert ids(streets.match("ԳՈՐԾԿՈՄԻ փող.")) == [by_slug["aghayan-street"]]
-    assert ids(streets.match("ԱՄԻՐՅԱՆ փող.")) == [
-        by_slug["amiryan-street"],
-        by_slug["king-pap-street"],
+    assert ids(streets.match("ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9 փող.")) == [
+        by_slug["nerkin-shengavit-9th-street"],
+        by_slug["shahamiryanner-street"],
     ]
     assert streets.match("Xyz Street") == ()  # Armenian names only
     assert len(load_matcher(db.session, village.id).match("ԱԲՈՎՅԱՆ փող.")) == 1

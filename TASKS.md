@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-144, LUY-132, LUY-145, LUY-143
+- **Next up:** LUY-132, LUY-145, LUY-147, LUY-143
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-150
 
@@ -18,21 +18,18 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 - **LUY-132** `research` `S` — Which streets are ENA's unidentified names (ԳՈՐԾԿՈՄԻ, ԶԵՅԹՈՒՆԻ 4 and 8, ԷՋՄԻԱԾՆԻ խճ., ՀԱՂԹԱՆԱԿԻ)
   - Done when: each of these names under `unidentified` in `data/street_overrides.json` (D-058) is an alias or entry with its evidence (Yerevan's toponym register on gis.yerevan.am with its previous names, one name at a time, D-068, as for Նեկրասովի, D-061: it lists «Ա. Տիգրանյան փողոց», previously «Զեյթունի 4-րդ փողոց», «Ն. Սուրենյան փողոց», previously «Ներքին Զեյթունի 8-րդ փողոց», «Ծովակալ Իսակովի պողոտա», previously «Էջմիածնի խճուղու հատված» (1983) and «Գ. Դոդոխյան փողոց» and «Օդեսայի փողոց», previously «Հաղթանակի 8-րդ» and «5-րդ փողոց»; «Էջմիածնի հին խճուղի», 1.45 km in Kentron, is an entry since D-067; the council's renaming decisions on yerevan.am since 2009, D-068, older ones on arlis.am, the district's own pages, ENA's ru/en rows of the same start), or its `tried` lists the sources searched; a name settled leaves `unidentified` and gets its label in `yerevan-street-names.json`.
-- **LUY-144** `chore` `S` — The streets renamed in 2025–2026 are found by their new names
-  - Done when: each of the 31 whole streets renamed by the council's decisions of 2025–2026 (D-068; yerevan.am/hy/elders-decisions, by number: 320, 358, 359, 435, 436, 438, 451, 488, 516, 519, 552–555, 574, 575, 577, 585, 618–623, 626, 627, 629, 649, 663, 665, 692) is reached surely by its old and its new name, its lanes too: an alias in `data/street_overrides.json` with the decision's number and date in `why` (27 new names are missing today, twelve of the 31 are Silikyan's numbered streets); Նիկիտա Սիմոնյան փողոց gets `former` «Հրազդանի կիրճ փողոց» (519: OSM has both, and ENA's «ՀՐԱԶԴԱՆԻ կիրճ» reaches only the leftover); «Տիգրան Իզմիրլյան փողոց» (673: Saralanj from Papazyan to Armenakyan) is an alias of the entry whose ways lie there (`saralanj-highway` has 28 ways, `saralanj-street` 5, one of them in Malatia-Sebastia: compare), and «Ազատության պողոտա» (675) of none, or the avenue's outages stop being sure (D-068); initials and shortened forms are probed first («Կ. Զարյան», «Գ. Խանջյան», «Ա. Սաթյան», «Գ. Եղիազարյան» and «Վ. Բալյան» find another street today, «Ա. Մանուկյան» two); the labels that rightly change are updated by hand («Աճեմյան փ.», «Ավետիսյան փ.», «Խանջյան»); the directory is rebuilt, every fixture place diffed; a table-driven test asks each new full name to be a sure match of its street.
 - **LUY-145** `chore` `S` — Streets named in 2025–2026 that OSM lacks
-  - Done when: the streets that decisions 372, 489, 576, 584 and 675 name for the first time (14 after people: Էդուարդ Ավագյան, Բորիս Մեհրաբյան, Կամո Ուդումյան, …; Լուկաշինի 4-րդ and 5-րդ, Ներքին Չարբախի 16-րդ to 26-րդ, Նոր Խարբերդի Ձորի թաղամասի 7-րդ to 10-րդ, Նուբարաշենի 21-րդ, Նորագավիթի 15-րդ, and Սարալանջի փողոց of Nork-Marash, another than OSM's; read each decision to its end) are entries with the decision's district, ru and en names in the directory's wording and the decision in `why`, unless OSM has the way under another name (compare the ends the decision gives); lanes only where ENA lists houses on them, else their street is reached, possibly (D-067).
-  - Depends: LUY-144
+  - Done when: the streets that decisions 372, 489, 576, 584 and 675 name for the first time (14 after people: Էդուարդ Ավագյան, Բորիս Մեհրաբյան, Կամո Ուդումյան, …; Լուկաշինի 4-րդ and 5-րդ, Ներքին Չարբախի 16-րդ to 26-րդ, Նոր Խարբերդի Ձորի թաղամասի 7-րդ to 10-րդ, Նուբարաշենի 21-րդ, Նորագավիթի 15-րդ, and Սարալանջի փողոց of Nork-Marash, whose name a way in Malatia-Sebastia has: one entry per name, so it takes the district; read each decision to its end) are entries with the decision's district, ru and en names in the directory's wording and the decision in `why`, unless OSM has the way under another name (compare the ends the decision gives); lanes only where ENA lists houses on them, else their street is reached, possibly (D-067).
 - **LUY-146** `chore` `S` — The council's street namings of 2022–2024 against the directory
-  - Done when: the 54 decisions of these years whose titles name streets (16, 32 and 6; listed by LUY-147's script) are read and each new name is found surely, or settled as in LUY-144 and LUY-145; split by year when it takes over 2 h.
-  - Depends: LUY-144, LUY-147
+  - Done when: the 54 decisions of these years whose titles name streets (16, 32 and 6; listed by LUY-147's script) are read and each new name is found surely, or settled as in D-069 and LUY-145; split by year when it takes over 2 h.
+  - Depends: LUY-147
 - **LUY-149** `chore` `S` — The council's street namings of 2010–2021 against the directory
   - Done when: as LUY-146, for the 24 decisions of these years, and the ones that name blocks (2011's «Վահագնի», 2022's 654-Ա).
   - Depends: LUY-146
 - **LUY-147** `feature` `XS` — A script that lists the council's new street namings
   - Done when: `uv run python scripts/council_namings.py --since 2026-12` prints number, date, link and title of the decisions that name or rename a street (archive pages of yerevan.am, all `?page=`s, one connection, page text shown escaped and bounded as in `osm_snapshot.show()`), tested on a saved list page; `.claude/rules/parsers.md` says to run it with every `fetch_streets.py` (the council names streets nearly every month).
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
-  - Done when: the text of `docs/register-request.md` is sent (yerevan.am's feedback form or the operator's, tmcyc.yerevan.am), and the answer is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
+  - Done when: the text of `docs/register-request.md` is sent (arcanc.yerevan.am, with the text as a PDF), and the answer is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-143** `chore` `XS` — Run the test suite in parallel
   - Done when: one command runs every test in under a minute on the owner's computer (157 s in one process on 2026-12-22; 8 processes by hand: 32 s), pytest-xdist or an own runner chosen in `docs/decisions.md`; tests with a tight time limit (`test_a_search_takes_less_than_20_ms` fails beside seven other processes) run alone; the PostgreSQL run works the same way or is documented as serial; the command is in `CLAUDE.md`, and CI uses it if it saves minutes.
 - **LUY-133** `chore` `XS` — One Russian form of Nork in the numbered streets' names

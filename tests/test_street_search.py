@@ -76,7 +76,10 @@ def search(names: Iterable[str], query: str) -> list[str]:
         ("Nor Norqi 1-in zangvac", "nor-nork-1st-block"),
         ("Դավթաշեն-4", "davtashen-4th-street"),  # then the 4th block
         ("Терян", "teryan-street"),
-        ("Амирян", "amiryan-street"),  # its own name, then King Pap Street's old one
+        ("Амирян", "king-pap-street"),  # an old name
+        ("Костан Зарян", "silikyan-block-1st-street"),  # a new one, only Armenian here (LUY-144)
+        ("Podgorica", "titogradyan-street"),
+        ("Hrazdan Gorge", "nikita-simonyan-street"),
         ("Leninakan", "sebastia-street"),  # an old name
         ("Абовяна 5", "abovyan-street"),  # a house number
         ("Abovyan 5/2", "abovyan-street"),

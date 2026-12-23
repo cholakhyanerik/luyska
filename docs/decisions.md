@@ -1840,3 +1840,42 @@ Format: `D-NNN · date · decision` — why; alternatives.
   moves the part; that a first count of the older titles (41) had read them cut short; that
   Hrazdan Gorge Street and Nikita Simonyan Street are one street in two entries; and streets of
   decision 489 missing from LUY-145.
+- **D-069 · 2026-12-23 · The streets the council renamed in 2025–2026 (LUY-144): 27 new names are
+  aliases of their OSM entries, and so are the new names of their 19 mapped lanes and dead ends
+  (D-068). Where a decision renames a whole street and OSM's leftover way of the old name lies on
+  its line, the leftover is merged in and no longer a street of its own: Ամիրյան into King Pap
+  Street (623-Ն: from Republic Square to Saryan Street; the way is the last stretch), Hrazdan Gorge
+  into Nikita Simonyan (519-Ն; its way lies between two of Simonyan's). This replaces D-046's
+  `former` for Ամիրյան and the task's for Hrazdan Gorge. Saralanj is one road under two names in
+  OSM: Kentron's four ways of «Սարալանջի փողոց» go to the entry of the highway (`merge_in`), which
+  gets «Տիգրան Իզմիրլյան փողոց» (673-Ն) as an alias; the bare name is `former` there, as a way in
+  Malatia-Sebastia has it too. The avenue's new part (675-Ն) stays without an alias (D-068).** Why:
+  `former` makes an old name "possibly" two streets for ever, which is right only while nobody
+  knows whether the leftover's houses kept it. A decision says so: the street is one, and ENA's
+  «Ամիրյան», in its announcement of 2026-12-08 too, is now a sure alert, and a follower of either
+  name gets it. Shahamiryanner's 9th stays `former`: two streets joined there, which may each have
+  a No. 5. Checked: the ends and neighbours a decision names lie by the renamed street wherever OSM
+  has both (a coarse check, by the centres of the ways); no number of OSM contradicts a decision.
+  The lanes the council counts are OSM's dead ends in two streets (Nerkin Shengavit's 11th and
+  14th: same numbers, same places), and Avan 6th's two lanes became one: both have its name,
+  possibly. Lanes that OSM lacks (Azat Gasparyan's dead ends) reach the street, possibly (D-067).
+  Russian and English need no aliases: the search finds «Костан Зарян» and "Podgorica" from the
+  Armenian name; a merged leftover's ru and en names do, as the build keeps only its Armenian one.
+  Measured: 7 of the fixtures' 3 147 places and 4 of 1 293 log rows moved, all intended; 28 of 5
+  865 generated names; the accuracy test stays at 894 of 922 (97.0 %). The price of a shared
+  surname (D-066): «Աճեմյան փ.», «Երզնկացու փ.», «Բաղդասարյան փ.» and «Զարյան փ.» were surely one
+  street and are now possibly either, unless the announced district holds only one of them (both
+  Yerznkatsis lie in Ajapnyak); «Խանջյան» without a type word also may be Davtashen 9th's, «Խանջյան
+  փ.» stays sure. The price of Saralanj: an outage on «Սարալանջի փողոց» was sure and missed the
+  highway's followers; it is now possibly the highway or the way in Malatia-Sebastia, under
+  Kentron's heading too, as a `former` name never outranks a present one (D-067). ENA has not
+  written any of the new names yet. A database seeded before keeps the rows of `amiryan-street` and
+  `hrazdan-gorge-street`: delete them there (D-062). Alternatives: the new names without the lanes
+  (a lane's outage would alert the whole street, possibly); no aliases for names whose surname
+  another street has (they would alert the wrong street, as «Կ. Զարյան» did Nairi Zaryan's);
+  treating a `merge_in` name as a present one of its district (the directory file does not carry
+  it; worth it if ENA lists Saralanj more than once in seven years). Review: the reviewer agent
+  showed that a hand alias «Զարյան փողոց», «the only Զարյան», kept outages of Kostan Zaryan's
+  street with Nairi's followers, surely: dropped; that the renamed dead ends lacked ENA's word for
+  them, a lane, and the council's lanes OSM's, a dead end: both words now; and the costs above that
+  this entry had left out.

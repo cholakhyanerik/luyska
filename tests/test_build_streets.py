@@ -1674,7 +1674,7 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
     announced district chooses (ENA's name for Avan's Varuzhan block, D-061)."""
     former = {name for item in streets.read_overrides().streets for name in item.former}
     assert former == {
-        *("Ամիրյան փողոց", "улица Амиряна", "Amiryan Street"),
+        "Սարալանջի փողոց",  # OSM's highway in Kentron, and a way in Malatia-Sebastia (D-069)
         "Դանիել Վարուժանի փողոց",  # D-061
         "Նորքի փողոց 1-ին նրբանցք",  # Հ. Ադամյան was it until 2026-11-17 (D-062)
         "Ներքին Շենգավիթի 9-րդ փողոց",  # Շահամիրյանների since 2021-06-22 (D-066)
@@ -1700,8 +1700,12 @@ def test_the_directory_holds_the_cases_the_rules_came_from(
     types = [street_key(name).type for name in by_name]
     assert types.count(StreetType.STATION) == 10
     assert types.count(StreetType.BLOCK) > 80
-    assert "Ամիրյան փողոց" in by_name
-    assert by_name["Պապ Թագավորի փողոց"]["aliases_hy"] == ["Ամիրյան փողոց"]  # `former`
+    assert "Ամիրյան փողոց" not in by_name  # renamed as a whole: merged (D-069)
+    assert by_name["Պապ Թագավորի փողոց"]["aliases_hy"] == ["Ամիրյան փողոց", "Արսեն Ամիրյան փողոց"]
+    assert by_name["Պապ Թագավորի փողոց"]["aliases_ru"] == ["улица Амиряна"]
+    assert (
+        "Ներքին Շենգավիթի 9-րդ փողոց" in by_name["Շահամիրյանների փողոց"]["aliases_hy"]
+    )  # `former`
     lane = by_name["Մելիք Մելիքյան փողոց նրբանցք"]
     assert lane["aliases_hy"] == ["Մելիք Մելիքյան նրբանցք"]
     assert {"Սուվորովի փողոց", "Սուվորովի նրբանցք"} <= by_name.keys()

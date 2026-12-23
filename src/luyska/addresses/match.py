@@ -12,8 +12,8 @@ that finds anything answers:
 1. `NAME`: a street's own name; its words may stand in another order («ԱՎԵՏԻՍՅԱՆ ՄԻՆԱՍ 1»).
 2. `ALIAS`: an old name or another spelling. An own name beats it, except a `directory` alias of
    the same type, which comes along: the build keeps one equal to another street's name only
-   when it is marked `former`, a street renamed but for a leftover segment (ENA's «ԱՄԻՐՅԱՆ» is
-   Ամիրյան and most of Պապ Թագավորի).
+   when it is marked `former`, a street renamed but for a segment that may keep the old name
+   («ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9» is the 9th street and Շահամիրյանների).
 3. `SHORTENED`: the name without its first words; ENA drops first names («ԶԱՐՅԱՆ» is Նաիրի
    Զարյան). Numbers never go missing: «ՆՈՐՔ» is not Նորքի 9-րդ. A name without a type word is
    never shortened: it fits every type, so its last word alone, often a common noun («ԱՅԳԻ» of

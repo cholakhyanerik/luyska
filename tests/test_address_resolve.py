@@ -243,6 +243,7 @@ def test_an_area_without_its_number_chooses_no_district(directory: SQLAlchemy) -
     targets, lines = found(directory, address)
     assert {(street, partial) for _, _, street, _, partial in targets} == {
         ("alek-manukyan-street", True),
+        ("davtashen-5th-street", True),  # Աշոտ Մանուկյան since 2025 (LUY-144)
         ("manukyan-street", True),
     }
     assert lines == [AMBIGUOUS]
@@ -399,6 +400,7 @@ def test_without_a_district_every_shortened_name_is_possibly_meant(directory: SQ
         "avet-avetisyan-street",
         "hunan-avetisyan-street",
         "minas-avetisyan-street",
+        "silikyan-block-8th-street",  # Խաչատուր Ավետիսյան since 2026 (LUY-144)
     ]
     assert {partial for *_, partial in targets} == {True}
     assert lines == [AMBIGUOUS]
@@ -410,6 +412,36 @@ def test_the_district_chooses_between_several_matches(directory: SQLAlchemy) -> 
             [("yerevan", None, "hunan-avetisyan-street", None, False)],
             [],
         )
+
+
+@pytest.mark.parametrize(
+    ("district", "street", "reached"),
+    [
+        # Նաիրի Զարյան in Arabkir, Կոստան since 2026 in Ajapnyak (LUY-144).
+        ("Արաբկիր", "Զարյան փ.", [("nairi-zaryan-street", False)]),
+        ("Աջափնյակ", "Զարյան փ.", [("silikyan-block-1st-street", False)]),
+        ("Աջափնյակ", "Բաղդասարյան փ.", [("silikyan-block-13th-street", False)]),
+        # A street of the bare name elsewhere stays beside the renamed one of the district.
+        (
+            "Դավթաշեն",
+            "Խանջյան փ.",
+            [("davtashen-9th-street", True), ("khanjyan-street", True)],
+        ),
+        ("Կենտրոն", "Խանջյան փ.", [("khanjyan-street", False)]),
+        # The highway has the name only as `former`, so Kentron cannot choose it alone (D-069).
+        (
+            "Կենտրոն",
+            "Սարալանջի փողոց",
+            [("saralanj-highway", True), ("saralanj-street", True)],
+        ),
+    ],
+)
+def test_the_district_and_the_renamed_streets(
+    directory: SQLAlchemy, district: str, street: str, reached: list[tuple[str, bool]]
+) -> None:
+    address = Address("Երևան", street, kind=CITY, street=street, district=district)
+    targets, _ = found(directory, address)
+    assert sorted((slug, partial) for _, _, slug, _, partial in targets) == reached
 
 
 def test_an_area_chooses_as_a_district_does(directory: SQLAlchemy) -> None:
@@ -424,7 +456,7 @@ def test_an_area_chooses_as_a_district_does(directory: SQLAlchemy) -> None:
 
 def test_matches_outside_the_district_all_stay(directory: SQLAlchemy) -> None:
     targets, lines = found(directory, avetisyan(district="Կենտրոն"))
-    assert (len(targets), lines) == (3, [AMBIGUOUS])
+    assert (len(targets), lines) == (4, [AMBIGUOUS])
 
 
 def test_the_only_match_is_never_dropped(directory: SQLAlchemy) -> None:
@@ -467,7 +499,7 @@ def test_a_surer_match_outside_the_district_stays(directory: SQLAlchemy) -> None
 
 def test_an_unknown_district_chooses_nothing(directory: SQLAlchemy) -> None:
     targets, lines = found(directory, avetisyan(district="Անհայտ"))
-    assert (len(targets), lines) == (3, [AMBIGUOUS])
+    assert (len(targets), lines) == (4, [AMBIGUOUS])
 
 
 # --- Settlements --------------------------------------------------------------------------------
