@@ -3,5 +3,6 @@
 *.png binary
 *.jpg binary
 *.ico binary
-# Real pages cut byte for byte (scripts/save_fixture.py): keep their line endings
+# Real pages cut byte for byte: keep their line endings
 tests/fixtures/ena/*.html -text
+tests/fixtures/council/*.html -text

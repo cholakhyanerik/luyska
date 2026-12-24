@@ -1,0 +1,20 @@
+{
+  "about": "Real lists of Yerevan's council decisions (LUY-147): each file holds the page's <main> element as a byte-exact slice of the page served at `captured` (UTC) from `url`. The titles are official documents (D-068); none of these names a private person. Never edit a fixture by hand: a test checks `sha256`.",
+  "fixtures": {
+    "2026-11-1.html": {
+      "url": "https://www.yerevan.am/hy/elders-decisions/archive/2026/11/",
+      "captured": "2026-12-24T14:12:55+00:00",
+      "sha256": "670d50acdd08259dcc088a17be129e08a003ccc35db48f73c8d96220606bf742"
+    },
+    "2026-11-2.html": {
+      "url": "https://www.yerevan.am/hy/elders-decisions/archive/2026/11/?page=2",
+      "captured": "2026-12-24T14:12:56+00:00",
+      "sha256": "38264cce8c321bf2dcef863240a1397fe2a27a29f2bbf2b3e4881986ac450eee"
+    },
+    "2026-12-1.html": {
+      "url": "https://www.yerevan.am/hy/elders-decisions/archive/2026/12/",
+      "captured": "2026-12-24T14:12:54+00:00",
+      "sha256": "8fbd0cc5b75c86c2b407c67aabf3d8bfa4cf6a4c06c3ac4690c5f970d08a6973"
+    }
+  }
+}

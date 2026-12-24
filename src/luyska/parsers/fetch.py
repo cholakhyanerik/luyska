@@ -7,7 +7,8 @@ runs under a true wall-clock limit (`asyncio.timeout`): httpx's own timeouts bou
 operation each, and a server that answers a little at a time — headers a byte at a time,
 endless `100 Continue` responses, a redirect chain — would hold a synchronous client forever.
 
-- Only `https://` URLs on `ALLOWED_HOSTS` (default port, no user info) are requested; hosts
+- Only `https://` URLs on `ALLOWED_HOSTS` (default port, no user info) are requested; a
+  script run by hand may give its own `hosts` instead, the app never does. Hosts
   are compared as httpx's raw ASCII bytes, never IDNA-decoded (decoding raises on hostile
   `xn--` labels and quotes them). Redirects are followed here, not by httpx (which reads every
   redirect's body whole): at most `MAX_REDIRECTS`, each `Location` checked by a response hook
@@ -40,7 +41,7 @@ import gc
 import logging
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass
 from pathlib import PurePath
@@ -151,36 +152,27 @@ def _validator(value: str | None) -> str | None:
     return value if VALIDATOR.fullmatch(value) else None
 
 
-def check_url(url: httpx.URL) -> None:
-    """Raise `ForeignURLError` unless `url` is an `https://` URL on an allowed host."""
+def check_url(url: httpx.URL, hosts: Collection[bytes] = _ALLOWED_RAW_HOSTS) -> None:
+    """Raise `ForeignURLError` unless `url` is an `https://` URL on one of `hosts`."""
     if (
         url.scheme != "https"
-        or url.raw_host not in _ALLOWED_RAW_HOSTS  # bytes: `url.host` would IDNA-decode
+        or url.raw_host not in hosts  # bytes: `url.host` would IDNA-decode
         or url.port not in (None, 443)
         or url.userinfo
     ):
         raise ForeignURLError("URL outside the allow-list")
 
 
-def redirect_target(url: httpx.URL, location: str) -> httpx.URL:
+def redirect_target(
+    url: httpx.URL, location: str, hosts: Collection[bytes] = _ALLOWED_RAW_HOSTS
+) -> httpx.URL:
     """The URL a redirect from `url` points at, if it is allowed; never echoes `location`."""
     try:
         target = url.join(location.strip())
     except httpx.InvalidURL, ValueError:  # IDNA errors are ValueErrors
         raise ForeignURLError("redirect to something that is not a URL") from None
-    check_url(target)
+    check_url(target, hosts)
     return target
-
-
-async def _check_request(request: httpx.Request) -> None:
-    check_url(request.url)  # a backstop: every request of the client, before it is sent
-
-
-async def _check_response(response: httpx.Response) -> None:
-    # Response hooks run before httpx parses `Location` for `next_request`, which raises a
-    # protocol error (retried) on a malformed one or an IDNA error on a hostile host.
-    if response.has_redirect_location:
-        redirect_target(response.request.url, response.headers["location"])
 
 
 def user_agent() -> str:
@@ -231,9 +223,13 @@ class Fetcher:
         transport: httpx.AsyncBaseTransport | None = None,
         attempts: int = ATTEMPTS,
         sleep: Callable[[float], None] = time.sleep,
+        hosts: Collection[str] = ALLOWED_HOSTS,
     ) -> None:
         if attempts < 1:
             raise ValueError("attempts must be at least 1")
+        if isinstance(hosts, str):  # a set of its letters
+            raise TypeError("hosts must be a collection of host names")
+        self._hosts = frozenset(host.encode("ascii") for host in hosts)
         self.attempts = attempts
         self.sleep = sleep
         self._runner = asyncio.Runner()
@@ -241,11 +237,20 @@ class Fetcher:
             headers={"User-Agent": user_agent(), "Accept-Encoding": "identity"},
             timeout=TIMEOUT,
             follow_redirects=False,  # `_follow` follows them, checked and unread
-            event_hooks={"request": [_check_request], "response": [_check_response]},
+            event_hooks={"request": [self._check_request], "response": [self._check_response]},
             transport=transport,
             trust_env=False,  # no proxy, .netrc or certificate paths from the environment
         )
         self._closed = False
+
+    async def _check_request(self, request: httpx.Request) -> None:
+        check_url(request.url, self._hosts)  # a backstop: every request, before it is sent
+
+    async def _check_response(self, response: httpx.Response) -> None:
+        # Response hooks run before httpx parses `Location` for `next_request`, which raises a
+        # protocol error (retried) on a malformed one or an IDNA error on a hostile host.
+        if response.has_redirect_location:
+            redirect_target(response.request.url, response.headers["location"], self._hosts)
 
     def __enter__(self) -> Self:
         return self
@@ -280,7 +285,7 @@ class Fetcher:
             target = httpx.URL(url)
         except httpx.InvalidURL, ValueError:
             raise ForeignURLError("not a URL") from None
-        check_url(target)
+        check_url(target, self._hosts)
         for attempt in range(1, self.attempts + 1):
             try:
                 return self._runner.run(self._attempt(target, validators, limit))
@@ -328,7 +333,7 @@ class Fetcher:
             try:
                 if not response.has_redirect_location:
                     return await self._page(response, url, validators, limit)
-                url = redirect_target(url, response.headers["location"])
+                url = redirect_target(url, response.headers["location"], self._hosts)
             finally:
                 await response.aclose()
         raise FetchError(f"more than {MAX_REDIRECTS} redirects")

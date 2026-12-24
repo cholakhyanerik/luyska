@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.3.24 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
+> Status: **0.3.25 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
 > logging and migrations (SQLite, PostgreSQL 18) work. ENA's log and planned announcement parse
 > and resolve to streets and houses (97 % of the places in 35 real announcements reach exactly
 > the right streets), and `flask parse-outages` stores a run (moved, ended and withdrawn outages
@@ -42,6 +42,7 @@ uv run python scripts/run_tests.py      # every test, in parallel (`uv run pytes
 TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run python scripts/run_tests.py  # on PostgreSQL 18
 uv run ruff check .     # lint
 uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
+uv run python scripts/council_namings.py --since 2026-12  # the city council's new street names
 uv run python scripts/osm_snapshot.py   # check the snapshot: summary + review list of odd names
 uv run python scripts/build_streets.py  # snapshot + data/street_overrides.json → street directory
 uv run python scripts/save_fixture.py save --lang hy ru  # today's ENA page → tests/fixtures/ena/

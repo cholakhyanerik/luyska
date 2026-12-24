@@ -6,6 +6,7 @@ paths:
   - "tests/fixtures/**"
   - "scripts/*street*.py"
   - "scripts/osm_*.py"
+  - "scripts/council_*.py"
   - "tests/test_osm_*.py"
   - "data/**"
 ---
@@ -56,7 +57,8 @@ addresses resolved correctly on 30 real announcements
   `100 Continue`, held a sync client forever. Don't call it from inside a running event loop.
 - Only `https://` URLs on `ALLOWED_HOSTS` are requested, compared as raw ASCII bytes (never
   `URL.host`: IDNA decoding raises on hostile `xn--` labels and quotes them); a new source adds
-  its host there after review. Redirects: followed by the fetcher, each `Location` checked by a
+  its host there after review; a script run by hand passes its own `hosts=` instead, the app
+  never does. Redirects: followed by the fetcher, each `Location` checked by a
   response hook before httpx parses it, no redirect body read.
 - 429, 5xx, timeouts and network errors: `ATTEMPTS` with `BACKOFF`, or `Retry-After` up to
   `RETRY_AFTER_MAX` (longer ends the fetch: the next cron run tries again). Other statuses and
@@ -110,6 +112,12 @@ addresses resolved correctly on 30 real announcements
     street's only lane in OSM is ENA's lane with or without «1-ին» (D-061); a way OSM lacks is an
     entry only where a decision or the register has it (ENA's rows alone made two passages
     entries that were renamed streets, D-062).
+  - With every `fetch_streets.py`: `uv run python scripts/council_namings.py --since <month of the
+    last run>` (D-073) lists the council's decisions that name or rename a street, block or square,
+    those that change such a decision, and titles the site cut short; the council names streets
+    nearly every month. Open each and settle its names as above. The site has slips (584-Ն twice):
+    compare number and link. It stops at a list that may have lost items: never loosen a check to
+    get past it, look at the page. A new type word in the directory's names joins its `STREET`.
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the

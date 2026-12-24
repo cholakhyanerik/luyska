@@ -88,7 +88,7 @@ src/luyska/  __init__.py (create_app) · config.py · extensions.py (db, migrate
              wsgi.py (servers) · version.py · cli.py · health.py · models/ · web/ · bot/ · parsers/
              addresses/ · notifications/ · translations/ · templates/ · static/{css,js,img,fonts}/
 tests/       unit + parser tests, fixtures/ with real announcements
-scripts/     clean.py, the street directory's fetch and build, the fixture saver, one-off tools
+scripts/     clean.py, the street directory's fetch, council list and build, the fixture saver, one-off tools
 data/        street_overrides.json (hand-made); raw/ (OSM snapshot, git-ignored)
 deploy/      Worker + Cloudflare config
 ```

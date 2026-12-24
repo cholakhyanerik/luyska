@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.25] - 2026-12-24
+
+### Added
+- `uv run python scripts/council_namings.py --since 2026-12` lists the decisions of Yerevan's council
+  that name or rename a street, block or square, with number, date, link and title, those that
+  change such a decision (625-Ն renamed Arabkir's 41st street that way), and titles the site cut
+  short. A list that may have lost items stops the run. Checked on all 3 113 decisions of 2009–2026:
+  the street directory already has the namings of 2025–2026 (LUY-147, D-073).
+
+### Changed
+- The parsers' `Fetcher` takes `hosts=` for scripts run by hand; the app's own list stays ENA only.
+
 ## [0.3.24] - 2026-12-24
 
 ### Added

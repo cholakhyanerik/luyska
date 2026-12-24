@@ -1984,3 +1984,27 @@ Format: `D-NNN · date · decision` — why; alternatives.
   the 7 724 names moves). It also showed that «Ձորի թաղամաս» under Shengavit was surely Կորեայի
   ձոր of Arabkir, before this task too: the Dzor block is an entry; and the heading's cost above,
   which this entry had passed over.
+- **D-073 · 2026-12-24 · The council's namings are found by the titles on yerevan.am's monthly lists
+  (LUY-147): a word of naming («անվանակոչել», «անվանափոխել», «վերանվանել») and a word for a street,
+  block, square or another place the directory has. Every title the site cut short is listed too. A
+  decision that changes an older one is looked up by the date and number it cites, and listed when
+  the older one is a naming. The script stops at any list that may have lost items, and uses the
+  app's `Fetcher` with a host list of its own.** Why: a renaming we miss is an outage nobody is
+  alerted about, and a list that silently lost items looks like a quiet month; extra lines cost a
+  glance. Measured on all 386 list pages (3 113 decisions, 2009–2026; saved once, not kept): 122
+  whole titles match, which hold what was counted by hand for D-068, plus squares and blocks; 692-Ն
+  (Fuchik Street) shows only as a cut title. The changes were found on the way: six decisions (479,
+  225, 283, 490, 625, 674) change a naming and say so by number alone, five of them since November
+  2024. The namings and changes of 2025–2026 were in the overrides already, or in OSM (438-Ն,
+  Kerkorian Street; none of the 22 cut titles but 692-Ն's hides one); 490-Ն adds five lanes to Ofelya Hambardzumyan Street, which reach it, possibly (D-067). A run over
+  these two years prints 62 lines, 22 of them cut titles. Cited decisions that no list holds (mostly
+  the mayor's; the council's 36-Ն and 37-Ն of 2009) are named on stderr. Limits: a street named only
+  in a decision's text, and a change of a change; a hostile site could make a run long (each of its
+  months is read once, at most 10 pages). Alternatives: a stored list of known namings (a second
+  thing to keep current); reading every decision's text (the newest are PDFs without a Unicode map,
+  readable only by eye); a client of the script's own (a third copy of the redirect, size and time
+  checks); adding yerevan.am to `ALLOWED_HOSTS` (the app never needs it). Review: the reviewer agent
+  found no naming missing in the archive but four ways to lose one without a word: a pager link of
+  another form ended the month, cut titles without either word were dropped, «N 682-Ն ԵՎ 684-Ն» was
+  read as one number, and a title ended at a law it quotes. The security audit found no limit on one
+  item's text (44 s and 400 000 characters printed).

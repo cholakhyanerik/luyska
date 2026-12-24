@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-147, LUY-150, LUY-133, LUY-151
+- **Next up:** LUY-150, LUY-133, LUY-151, LUY-146
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-153
 
@@ -17,13 +17,10 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## 0.4.0 — ENA parser (power)
 
 - **LUY-146** `chore` `S` — The council's street namings of 2022–2024 against the directory
-  - Done when: the 54 decisions of these years whose titles name streets (16, 32 and 6; listed by LUY-147's script) are read and each new name is found surely, or settled as in D-069 and D-072 (a new street may be a road OSM has under another name); split by year when it takes over 2 h.
-  - Depends: LUY-147
+  - Done when: the 57 decisions `scripts/council_namings.py --since 2022-01 --until 2024-12` lists as whole titles (17, 33 and 7: with a block, a square and 225-Ն, which changes 684-Ն) are read and each new name is found surely, or settled as in D-069 and D-072 (a new street may be a road OSM has under another name); split by year when it takes over 2 h.
 - **LUY-149** `chore` `S` — The council's street namings of 2010–2021 against the directory
-  - Done when: as LUY-146, for the 24 decisions of these years, and the ones that name blocks (2011's «Վահագնի», 2022's 654-Ա).
+  - Done when: as LUY-146, for the 31 decisions of these years that the script lists as whole titles (squares, blocks like 2011's «Վահագնի» and 479-Ն of 2016, a change of 351-Ն, among them; the changes of 345-Ն, 232-Ա and 267-Ն are about property).
   - Depends: LUY-146
-- **LUY-147** `feature` `XS` — A script that lists the council's new street namings
-  - Done when: `uv run python scripts/council_namings.py --since 2026-12` prints number, date, link and title of the decisions that name or rename a street (archive pages of yerevan.am, all `?page=`s, one connection, page text shown escaped and bounded as in `osm_snapshot.show()`), tested on a saved list page; `.claude/rules/parsers.md` says to run it with every `fetch_streets.py` (the council names streets nearly every month).
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-150** `research` `S` — ENA's names around Haghtanak and Nor Shengavit that reach no street

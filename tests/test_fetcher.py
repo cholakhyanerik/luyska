@@ -533,6 +533,27 @@ def test_the_allowed_host_in_other_spellings_is_requested(url: str) -> None:
     assert len(recorder.requests) == 1
 
 
+def test_a_script_may_name_its_own_hosts_instead_of_the_apps() -> None:
+    """LUY-147: a hand-run script reads a page the app never requests; every check stays."""
+    council = "https://www.yerevan.am/hy/"
+    recorder = Recorder(ok(), httpx.Response(302, headers={"Location": ENA}))
+    with Fetcher(transport=httpx.MockTransport(recorder), hosts={"www.yerevan.am"}) as fetcher:
+        assert fetcher.get(council).content == HTML
+        for url in (ENA, "http://www.yerevan.am/hy/", "https://yerevan.am/hy/"):
+            with pytest.raises(ForeignURLError, match=r"^URL outside the allow-list$"):
+                fetcher.get(url)
+        assert len(recorder.requests) == 1
+        with pytest.raises(ForeignURLError, match=r"^URL outside the allow-list$"):
+            fetcher.get(council)  # redirected to a host that only the app may ask
+        assert [str(r.url) for r in recorder.requests] == [council, council]
+    assert set(fetch.ALLOWED_HOSTS) == {"www.ena.am"}  # the app's own list: a review to change it
+
+
+def test_hosts_given_as_one_string_are_refused() -> None:
+    with pytest.raises(TypeError, match="collection of host names"):
+        Fetcher(hosts="www.yerevan.am")
+
+
 def test_a_redirect_inside_the_allow_list_is_followed() -> None:
     fetcher, recorder, _ = make(
         httpx.Response(302, headers={"Location": "/Info.aspx?id=5&lang=3"}), ok()
