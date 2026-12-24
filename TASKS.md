@@ -8,16 +8,14 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-132, LUY-145, LUY-147, LUY-143
+- **Next up:** LUY-143, LUY-145, LUY-147, LUY-150
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
-- **Next free ID:** LUY-150
+- **Next free ID:** LUY-151
 
 ---
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-132** `research` `S` — Which streets are ENA's unidentified names (ԳՈՐԾԿՈՄԻ, ԶԵՅԹՈՒՆԻ 4 and 8, ԷՋՄԻԱԾՆԻ խճ., ՀԱՂԹԱՆԱԿԻ)
-  - Done when: each of these names under `unidentified` in `data/street_overrides.json` (D-058) is an alias or entry with its evidence (Yerevan's toponym register on gis.yerevan.am with its previous names, one name at a time, D-068, as for Նեկրասովի, D-061: it lists «Ա. Տիգրանյան փողոց», previously «Զեյթունի 4-րդ փողոց», «Ն. Սուրենյան փողոց», previously «Ներքին Զեյթունի 8-րդ փողոց», «Ծովակալ Իսակովի պողոտա», previously «Էջմիածնի խճուղու հատված» (1983) and «Գ. Դոդոխյան փողոց» and «Օդեսայի փողոց», previously «Հաղթանակի 8-րդ» and «5-րդ փողոց»; «Էջմիածնի հին խճուղի», 1.45 km in Kentron, is an entry since D-067; the council's renaming decisions on yerevan.am since 2009, D-068, older ones on arlis.am, the district's own pages, ENA's ru/en rows of the same start), or its `tried` lists the sources searched; a name settled leaves `unidentified` and gets its label in `yerevan-street-names.json`.
 - **LUY-145** `chore` `S` — Streets named in 2025–2026 that OSM lacks
   - Done when: the streets that decisions 372, 489, 576, 584 and 675 name for the first time (14 after people: Էդուարդ Ավագյան, Բորիս Մեհրաբյան, Կամո Ուդումյան, …; Լուկաշինի 4-րդ and 5-րդ, Ներքին Չարբախի 16-րդ to 26-րդ, Նոր Խարբերդի Ձորի թաղամասի 7-րդ to 10-րդ, Նուբարաշենի 21-րդ, Նորագավիթի 15-րդ, and Սարալանջի փողոց of Nork-Marash, whose name a way in Malatia-Sebastia has: one entry per name, so it takes the district; read each decision to its end) are entries with the decision's district, ru and en names in the directory's wording and the decision in `why`, unless OSM has the way under another name (compare the ends the decision gives); lanes only where ENA lists houses on them, else their street is reached, possibly (D-067).
 - **LUY-146** `chore` `S` — The council's street namings of 2022–2024 against the directory
@@ -31,7 +29,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-143** `chore` `XS` — Run the test suite in parallel
-  - Done when: one command runs every test in under a minute on the owner's computer (157 s in one process on 2026-12-22; 8 processes by hand: 32 s), pytest-xdist or an own runner chosen in `docs/decisions.md`; tests with a tight time limit (`test_a_search_takes_less_than_20_ms` fails beside seven other processes) run alone; the PostgreSQL run works the same way or is documented as serial; the command is in `CLAUDE.md`, and CI uses it if it saves minutes.
+  - Done when: one command runs every test in under a minute on the owner's computer (157 s in one process on 2026-12-22; by hand on 2026-12-24, 8 processes by file with a `--basetemp` each: 39–59 s, on PostgreSQL 54 s), pytest-xdist or an own runner chosen in `docs/decisions.md`; tests with a tight time limit (`test_a_search_takes_less_than_20_ms` fails beside seven other processes; 26 tests read `perf_counter`) run alone; the PostgreSQL run works the same way or is documented as serial; the command is in `CLAUDE.md`, and CI uses it if it saves minutes.
+- **LUY-150** `research` `S` — ENA's names around Haghtanak and Nor Shengavit that reach no street
+  - Done when: each name is an alias or entry with its evidence, or is under `unidentified` with what was tried (labels in `yerevan-street-names.json`): «ՀԱՂԹԱՆԱԿԻ ԱՄԱՌԱՆՈՑԱՅԻՆ 1 / 2 տար.» (the block's summer houses; in the log of 2026-12-24), the bare lanes «ՀԱՂԹԱՆԱԿԻ 1–4, 6, 8 նրբ.» and «ՀԱՂԹԱՆԱԿԻ ՆՈՐԻԿԻ / ՎԱՐԴԱՆՅԱՆ / ԴԵՂՈՅԱՆ / ԱՇՈՏԻ փող.» (all in the outage of 2025-03-18 12:08, Wayback captures of 2025-03-18 and 2025-03-21; the city's page of renamed streets lists the block's new lanes, D-070), and from the announcement of 2026-12-24 «Գրիբոյեդովի 1-ին նրբանցք» (beside Komitas Avenue) and «Նոր Շենգավիթ» 1st, 2nd and 10th.
 - **LUY-133** `chore` `XS` — One Russian form of Nork in the numbered streets' names
   - Done when: the numbered Nork streets and their lanes write the place one way in `name_ru` (today «2-я улица Норк», «15-я улица Норк» beside «3-я улица Норка», «1-й переулок 7-й улицы Норка», «1-й переулок 17-й улицы Норка»; Kanaker's series is undeclined), chosen in `docs/decisions.md` and set through `data/street_overrides.json`, the directory rebuilt; «массив Нор Норка» and «проезд Старого и Нового Норка» are other phrases and may stay; the hand-made «улица Норка» and «1-й переулок улицы Норка» (D-062) follow the choice (the wording rules leave hand-made names alone).
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page

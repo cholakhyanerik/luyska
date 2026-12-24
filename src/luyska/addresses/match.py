@@ -40,8 +40,8 @@ neither is sure.
 
 `NUMBERED`, last of all: a typed name without a number that no street has is each numbered street
 of its words and type («Կողբի փողոց»: Կողբի 1-ին and 2-րդ), never surely, even where there is
-only one. Not where there are more than `_MAX_SERIES`: such a name is an area's («Հաղթանակի
-փողոց»: 16 streets), and "possibly" to all of them would be false for nearly everyone. Nor a
+only one. Not where there are more than `_MAX_SERIES`: such a name is an area's («Նոր Արեշի
+փողոց»: 43 streets), and "possibly" to all of them would be false for nearly everyone. Nor a
 block's streets («Պետրոս Դուրյան թաղամաս 12-րդ փողոց» is no «Պետրոս Դուրյան փողոց»; `_in_series`).
 """
 
@@ -242,6 +242,9 @@ class StreetMatcher:
             self._names[street_id].append(name)
         keys = [(street_id, source, name, street_key(name)) for street_id, name, source in names]
         own_types = {street_id: key.type for street_id, source, _, key in keys if source is None}
+        self._blocks = {
+            i for i, street_type in own_types.items() if street_type is StreetType.BLOCK
+        }
         for street_id, source, name, key in keys:
             if not key.key:
                 continue
@@ -320,6 +323,9 @@ class StreetMatcher:
             and _starts_with(e.words, key.initials)
         }
         return tuple(Match(i, CONFIDENCE[How.SHORTENED], How.SHORTENED) for i in sorted(found))
+
+    def is_block(self, street_id: int) -> bool:
+        return street_id in self._blocks
 
     def is_way_of(self, way_id: int, street_id: int) -> bool:
         """Whether the street `way_id` is a lane, dead end or the like of `street_id`: one of its

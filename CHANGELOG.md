@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.22] - 2026-12-24
+
+### Added
+- ENA's old and short names reach their streets (LUY-132, D-070): «Զեյթունի 4», «5» and «8» are Armen
+  Tigranyan, Mkrtich Yaghubyan and Nazaret Surenyan streets, «ՀԱՂԹԱՆԱԿԻ փող.» is the Haghtanak
+  block, and «ԷՋՄԻԱԾՆԻ խճ.» is possibly Admiral Isakov Avenue or Ejmiatsin Old Highway, unless the
+  announced district holds only one of them. Zeytun's 4th is the least certain. Every Yerevan
+  outage of the saved emergency logs now reaches a street, block, station or district.
+
+### Changed
+- Street search: an old name typed in full comes before numbered streets nobody asked for
+  («Հաղթանակի փողոց», «Արցախի փողոց», «Nork 17th»).
+
+### Fixed
+- «ՄԿՐՏԻՉ ՅԱՂՈՒԲՅԱՆ փող.», as ENA writes Yaghubyan Street, reached no one.
+- Typing «Արմենուհի Տիգրանյան» in full listed Armen Tigranyan Street first.
+
 ## [0.3.21] - 2026-12-24
 
 ### Changed

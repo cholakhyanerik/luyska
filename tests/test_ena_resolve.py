@@ -137,12 +137,9 @@ def test_a_fixture_run_stores_targets_and_a_reason_for_every_unresolved_row(
     assert reasons[UnparsedReason.UNKNOWN_SETTLEMENT] == len(elsewhere) == 641
     hit = set(db.session.scalars(sa.select(OutageTarget.outage_id).distinct()))
     assert hit.isdisjoint(ids[d] for d in elsewhere)
-    # Yerevan: every outage reaches its streets, but one of a name unidentified (LUY-123).
-    unidentified = {d for d, rows in log("2026-12-20-hy.html").by_outage().items()
-                    if rows[0].street in UNIDENTIFIED}  # fmt: skip
-    assert len(unidentified) == 1  # «ՀԱՂԹԱՆԱԿԻ փող. 1»
-    assert len(hit) == len(ids) - len(elsewhere) - len(unidentified)
-    assert reasons[UnparsedReason.UNKNOWN_STREET] == len(unidentified)
+    # Yerevan: every outage reaches its streets (the last one, «ՀԱՂԹԱՆԱԿԻ փող. 1»: LUY-132).
+    assert len(hit) == len(ids) - len(elsewhere)
+    assert reasons[UnparsedReason.UNKNOWN_STREET] == 0
     assert reasons[UnparsedReason.MALFORMED] == 0
 
 

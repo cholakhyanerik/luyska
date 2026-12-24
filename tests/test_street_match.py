@@ -311,8 +311,8 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("ԱՐՏԱՇԱՏԻ խճ. նրբ.", [("artashat-highway-1st-lane", How.NUMBERED)]),
         ("ԿՈՂԲԻ", [("koghb-block", How.NAME)]),  # without a type word: the block, as before
         ("ՆՈՒԲԱՐԱՇԵՆԻ փող.", [("nubarashen-street", How.NAME)]),  # its own name, no number
-        ("ՀԱՂԹԱՆԱԿԻ փող.", []),  # 16 streets: the block's grid
-        ("Նոր Արեշ փ.", []),  # 43
+        ("ՀԱՂԹԱՆԱԿԻ փող.", [("haghtanak-block", How.ALIAS)]),  # LUY-132; no guess at its 16 streets
+        ("Նոր Արեշ փ.", []),  # 43 streets: the block's grid
         # A district's name too: the resolver takes the district (`test_address_resolve`).
         (
             "ԴԱՎԹԱՇԵՆ թաղ.",
@@ -375,8 +375,18 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ),
         ("Ա. ՀՈՎՀԱՆՆԻՍՅԱՆ փող.", [("ashot-hovhannisyan-street", How.INITIALS)]),
         ("ՀՈՎՀԱՆՆԻՍՅԱՆ Հ. փող.", [("hovhannisyan-street", How.ALIAS)]),
-        # The highway's old part is no «ԷՋՄԻԱԾՆԻ խճ.», which stays unidentified (LUY-132).
+        # LUY-132: the avenue was a part of the highway, whose old part keeps the name.
         ("Էջմիածնի հին խճուղի", [("ejmiatsin-old-highway", How.NAME)]),
+        (
+            "ԷՋՄԻԱԾՆԻ խճ.",
+            [("admiral-isakov-avenue", How.ALIAS), ("ejmiatsin-old-highway", How.ALIAS)],
+        ),
+        # Zeytun's old numbers, which ENA writes beside the new names.
+        ("ԶԵՅԹՈՒՆԻ 4 փող.", [("armen-tigranyan-street", How.ALIAS)]),
+        ("ԶԵՅԹՈՒՆԻ 5 փող.", [("yaghubyan-street", How.ALIAS)]),
+        ("ՄԿՐՏԻՉ ՅԱՂՈՒԲՅԱՆ փող.", [("yaghubyan-street", How.ALIAS)]),
+        ("ԶԵՅԹՈՒՆԻ 8 փող.", [("nazaret-surenyan-street", How.ALIAS)]),
+        ("ԶԵՅԹՈՒՆ 10 փող.", [("davit-anhaght-street", How.ALIAS)]),
         ("ՀԻՆ ԵՐԵՎԱՆՑՈՒ փող.", [("hin-yerevantsi-street", How.NAME)]),
         ("ԵՐԵՎԱՆՑՈՒ փող.", [("simon-yerevantsi-street", How.ALIAS)]),
         # OSM's misspelt names still find the corrected entries.

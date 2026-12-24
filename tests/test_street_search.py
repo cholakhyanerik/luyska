@@ -252,6 +252,41 @@ def test_an_own_name_comes_before_an_alias() -> None:
         ]
     )
     assert index.search("Ամի") == (Hit(2, "Ամիրյան փողոց"), Hit(1, "Ամիրյան փողոց"))
+    assert index.search("Ամիրյան փողոց") == index.search("Ամի")
+
+
+def test_an_alias_typed_in_full_comes_before_streets_nobody_asked_for() -> None:
+    """LUY-132: ten numbered streets hid the block behind «Հաղթանակի փողոց», ENA's name for it."""
+    streets = [SearchName(i, f"Հաղթանակ {i}-րդ փողոց") for i in range(2, 14)]
+    block = [
+        SearchName(1, "Հաղթանակ թաղամաս"),
+        SearchName(1, "Հաղթանակի փողոց", alias=True),
+    ]
+    index = StreetSearch([*streets, *block, SearchName(20, "Հաղթանակի պողոտա")])
+    assert index.search("Հաղթանակի փողոց")[0] == Hit(1, "Հաղթանակի փողոց")
+    assert index.search("Հաղթանակի փողոց 48")[0] == Hit(1, "Հաղթանակի փողոց")
+    # The number asked for, an own name and a type word alone still choose first.
+    assert index.search("Հաղթանակի 5 փողոց")[0] == Hit(5, "Հաղթանակ 5-րդ փողոց")
+    assert index.search("Հաղթանակի պողոտա")[0] == Hit(20, "Հաղթանակի պողոտա")
+    assert index.search("փողոց")[0].street_id != 1
+
+
+@pytest.mark.parametrize(
+    ("query", "first"),
+    [
+        # The block, by ENA's name for it.
+        ("Հաղթանակի փողոց 48", ["haghtanak-block"]),
+        ("улица Ахтанак", ["haghtanak-block"]),
+        ("Haghtanak street", ["haghtanak-block"]),
+        ("Արմենուհի Տիգրանյան", ["nerkin-shengavit-14th-street", "armen-tigranyan-street"]),
+        # Review: a dead end's old name, and a word not yet typed to its end, are no reason.
+        ("Սայաթ-Նովա", ["sayat-nova-block", "sayat-nova-avenue"]),
+        ("Սայաթ-Նովա 12", ["sayat-nova-block", "sayat-nova-avenue"]),
+        ("Մետաքս", ["metaksia-simonyan-street", "nor-aresh-3rd-street"]),
+    ],
+)
+def test_old_names_typed_in_full(directory: Directory, query: str, first: list[str]) -> None:
+    assert directory.search(query)[: len(first)] == first
 
 
 @pytest.mark.parametrize("query", ["-.", "Абовяна-.", "Абовяна -.", "ул-.", "Абовяна 5-."])

@@ -1879,3 +1879,40 @@ Format: `D-NNN · date · decision` — why; alternatives.
   street with Nairi's followers, surely: dropped; that the renamed dead ends lacked ENA's word for
   them, a lane, and the council's lanes OSM's, a dead end: both words now; and the costs above that
   this entry had left out.
+- **D-070 · 2026-12-24 · ENA's last unidentified log names (LUY-132): «ԶԵՅԹՈՒՆԻ 4 փող.» is Armen
+  Tigranyan Street, «ԶԵՅԹՈՒՆԻ 8 փող.» Nazaret Surenyan, «ԶԵՅԹՈՒՆԻ 5 փող.» (found on the way) Mkrtich
+  Yaghubyan, «ՀԱՂԹԱՆԱԿԻ փող.» the Haghtanak block, «ԷՋՄԻԱԾՆԻ խճ.» possibly Admiral Isakov Avenue or
+  Ejmiatsin Old Highway (one alias on both entries; an announced district that holds only one of them chooses it); «ԳՈՐԾԿՈՄԻ փող.» stays unidentified, now with its
+  neighbourhood. In the street search an alias typed in full ranks with the own names.** Why: the
+  register gives «Զեյթունի 4-րդ» (renamed 1955), «Ներքին Զեյթունի 5-րդ» and «8-րդ» (2000) as previous
+  names of streets on whose lines OSM has them, one street per number; the city's public page of
+  renamed streets repeats the last two. That ENA uses the numbers so is seen for the 5th: its log of
+  2024-06-19 lists «ՄԿՐՏԻՉ ՅԱՂՈՒԲՅԱՆ փող. 4» and «ԶԵՅԹՈՒՆԻ 5 փող.» at one start among their neighbours.
+  For the 4th the risk is higher: its number is of the older series, ENA's 5th and 8th are of Nerkin
+  Zeytun's, whose own 4th no source knows; the alias follows D-062's rule and is one line to take
+  back. ENA's log of 2025-03-18 12:08, when the whole Haghtanak block was out, lists «ՀԱՂԹԱՆԱԿԻ
+  փող.» with the houses of «ՀԱՂԹԱՆԱԿ թաղ.» (48, 48-N, 49, 49-N, 63, 163) beside the numbered streets
+  with houses of their own: the block without a type word of its own, not a street that lost its
+  number. The avenue was «a part of the Ejmiatsin highway» until 1983; that the old highway is another
+  part is read from its name only. ENA's row is gone from the log, so nothing says which. «Գործկոմի» stands in five notices of
+  the water company (2011–2019) beside Tigranyan, Papazyan and Cholakyan streets, in no register,
+  list, map or archived ENA page; an entry on notices alone is what D-062 warns of (a renamed street
+  twice), and an alias would be a guess. Method: 146 of the Wayback Machine's 151 Armenian captures of
+  ENA's page (2017–2026; the log since June 2019) and 18 Russian ones, read in memory for these names
+  only, the register by single names, web searches. Search:
+  `test_every_old_name_finds_its_street` failed for «Հաղթանակի փողոց», behind ten numbered streets; of 15 406 queries (all
+  names, their beginnings, with a house) 60 change their order and 24 their first hit, each to a
+  street or block whose old name was typed («Արմենուհի Տիգրանյան» gave Armen Tigranyan first).
+  Unnumbered own names typed in full still come before. Measured: of 3 613 names only the intended ones moved; the 2026-12-20
+  log's Yerevan outages reach a target 284 of 284 times (283). Limits: Yaghubyan is one entry for two
+  streets, so Malatia-Sebastia's followers of the surname, whom only «ՅԱՂՈՒԲՅԱՆ փող.» reached, now get
+  Zeytun's 5th and «Մ. ՅԱՂՈՒԲՅԱՆ» too, surely; «Էջմիածնի խճուղի» under Malatia-Sebastia or Shengavit is
+  surely the avenue, and under Kentron possibly either; the block's outage does not reach the followers of its streets (LUY-142). Alternatives: Zeytun's 4th as
+  unidentified (no alert, for a name with one candidate); «Հաղթանակի փողոց» on the 1st street, which
+  has a 63 and a 163 too, but no 48-N or 49-N; an exception in the search test for this alias (the
+  residents would not find their block; an unfinished type word, «Հաղթանակի փ», still hides it).
+  Review: the reviewer agent showed that a dead end's alias came before Sayat-Nova Avenue and that
+  «Մետաքս», on the way to «Մետաքսյա», counted as a whole name (an alias counts only word for word, and
+  no lane's); that the block's alias made «ՀԱՂԹԱՆԱԿԻ փող. 5 փող. 48», surely the 5th street before, a
+  "possibly" (the resolver sets aside a block found by such an alias when the numbered street is found
+  by its own name); and the risk of the 4th, the heading's choice and Yaghubyan's reach left unsaid.

@@ -183,6 +183,9 @@ def test_a_lane_of_another_surname_is_only_possibly_meant(directory: SQLAlchemy)
         ("ԴԱՎԹԱՇԵՆ թաղ.", "5 փող. 3", "davtashen-5th-street", "3"),
         ("ԴԱՎԹԱՇԵՆ թաղ.", "2 փող. 5", "paris-heruni-street", "5"),  # its old name
         ("ԿՈՐԵԱՑՈՒ փող.", "1 փակ. 5", "koreatsi-street-1st-dead-end", "5"),
+        # The name alone is only another name of the block (review of LUY-132).
+        ("ՀԱՂԹԱՆԱԿԻ փող.", "5 փող. 48", "haghtanak-5th-street", "48"),
+        ("ՀԱՂԹԱՆԱԿԻ փող.", "1 փող. 1 նրբ. 5", "haghtanak-1st-street-1st-lane", "5"),
         # The way is the street itself.
         ("ԿՈՐԻ փող.", "փող. 5", "kor-street", "5"),
     ],

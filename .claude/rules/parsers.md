@@ -98,7 +98,9 @@ addresses resolved correctly on 30 real announcements
     (no Unicode map): open them with the Read tool. The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
     (the database maker's right, D-068); a previous name there is an alias of the
-    street at its place. Query it from Python: Git Bash's `curl` mangles Armenian arguments, and
+    street at its place. ENA's archived logs (Wayback Machine, since June 2019; read in memory, they
+    may name people) show what stands beside a name at one start and whose houses it has: that
+    told «ՀԱՂԹԱՆԱԿԻ փող.» is the block (D-070). Query the register from Python: Git Bash's `curl` mangles Armenian arguments, and
     the empty answer looks like «no such street». Compare the place, not only the name: its
     «Նուբարաշեն Բ-5 թաղամաս» lies 2 km from OSM's Բ-5 microdistrict of Nubarashen (D-065). A
     street's only lane in OSM is ENA's lane with or without «1-ին» (D-061); a way OSM lacks is an
@@ -176,7 +178,7 @@ addresses resolved correctly on 30 real announcements
   other initials), are candidates: alert all as "possibly your address". Order: own name, alias,
   first names missing; last of all (`How.NUMBERED`, D-065) a typed name without its number is each
   of its numbered streets («Կողբի փողոց»), never surely, and none when they are over `_MAX_SERIES`
-  (an area's grid: «Հաղթանակի փողոց»). The resolver puts such guesses behind everything else a
+  (an area's grid: «Նոր Արեշի փողոց»). The resolver puts such guesses behind everything else a
   name means (`_by_number`: the series, a district, a way found by its name), drops them outside
   the address's district and takes no district from them: check every use of `match()` for them. A wrong or missing match is fixed in the data (an alias in the overrides)
   before the rules; an old name that another entry still has goes under `former`, after checking
@@ -204,7 +206,8 @@ addresses resolved correctly on 30 real announcements
   Ավան: `_of_district` in the resolver). An alias ending in a common
   word («… այգեգործական տարածք») needs that word in `_COMMON` (`match.py`). Initials agree when one
   starts the other (ENA's «Գ.», OSM's «Գր. Հարությունյան»). An alias must stay findable by the
-  search (`test_every_old_name_finds_its_street`): own names rank first there (D-049), so a
+  search (`test_every_old_name_finds_its_street`): own names rank first there, but for an alias typed in
+  full, word for word, that is no lane's (D-049, D-070), so a
   prefix ENA adds («ՀԱ») is a `_FILLERS` word, not an alias (D-059).
 - Houses (D-048, `luyska/addresses/houses.py`): `parse_houses(text)` reads what follows the
   street's type word → `way` (lane or section before the house: match "<street> <way>" first),
@@ -381,9 +384,8 @@ addresses resolved correctly on 30 real announcements
   New name forms join `test_people_are_never_stored` and the `people_mask` table.
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
-  no line (notes). Measured on the fixtures: Yerevan emergency outages 283 of 284 with a target
-  (one name unidentified, LUY-123), planned places 1 174 of 1 205; the rest are directory gaps
-  and names a person cannot settle yet (LUY-132).
+  no line (notes). Measured on the fixtures: Yerevan emergency outages 284 of 284 with a target,
+  planned places 1 174 of 1 205; the rest are directory gaps and names a person cannot settle yet.
 - «Նոր Խարբերդ» in a Yerevan slot is the city's horticultural area (Kharberd's block and
   streets); with «գյուղ» it is Ararat marz's village, a line (D-063). A name that looks like a
   village's under Yerevan: ask the register before calling it one.

@@ -5,7 +5,8 @@
 > D-046) resolves the found ones; `tests/fixtures/ena/yerevan-street-names.json` holds them
 > and 99 more, labelled. LUY-123 (D-058): the missing nos. 4, 6, 46 and 47 are held as
 > unidentified in the overrides, with what was tried. The text below is the research as of
-> 2026-12-16.
+> 2026-12-16. LUY-132 (D-070) settled 4, 6 and 46; no. 47 is a street of Kanaker-Zeytun whose
+> present name is unknown.
 >
 > 2026-12-23 (LUY-141, D-068), two sources it missed: the city's toponym register on
 > gis.yerevan.am (1 581 lines, 184 areas; no licence, so only single lookups as evidence) and the

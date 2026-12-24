@@ -26,9 +26,10 @@ People type addresses, so not every word has to be in the name:
   the directory has streets named by the surname alone).
 
 The order: guesses last; the query's type; numbers that only begin like the typed one («11» for
-«1») later; own names before aliases; how the words match (whole, beginnings, sounds); numbered
-streets and lanes nobody asked for later («Баг» is Marshal Baghramyan Avenue before Bagrevand 17th
-Street); a name's first word before its later ones; names with the number before those without; the
+«1») later; own names before aliases, but for an alias typed in full («Հաղթանակի փողոց»); how the
+words match (whole, beginnings, sounds); numbered streets and lanes nobody asked for later («Баг» is
+Marshal Baghramyan Avenue before Bagrevand 17th Street); own names before the aliases typed in full;
+a name's first word before its later ones; names with the number before those without; the
 same order of words; streets, then blocks, squares and stations, then lanes and dead ends; a word
 as typed before another ending of it; shorter names; the alphabet.
 """
@@ -109,6 +110,7 @@ class _Name(NamedTuple):
     words: tuple[str, ...]
     positions: tuple[int, ...]  # of the words
     plain: str  # without its type words
+    length: int  # words, without its type words
     numbered: bool
 
 
@@ -190,6 +192,7 @@ class StreetSearch:
                     tuple(word for word, _ in words),
                     tuple(positions),
                     " ".join(own) or name,
+                    len(own),
                     any(map(_is_number, own)),
                 )
             )
@@ -264,6 +267,7 @@ class StreetSearch:
         every = [found for _, _, found in asked]
         numbers = [found for word, _, found in asked if _is_number(word)]
         words = [found for word, _, found in asked if not _is_number(word)]
+        named = not any(word in typed for word, *_ in asked)  # else a list of a type
 
         def consider(found: Sequence[dict[int, dict[int, int]]], *, without_number: bool) -> None:
             for index in set(found[0]).intersection(*found[1:]):
@@ -273,16 +277,20 @@ class StreetSearch:
                 match = _assign([places[index] for places in found], name.positions)
                 if match is None:
                     continue
+                aside = _GROUP.get(name.type) == _PARTS and name.type is not street_type
+                other = sum(word not in name.words for word, *_ in asked if not _is_number(word))
+                in_full = named and match[0] == _WHOLE and len(found) == name.length
+                in_full = in_full and not aside and not other
                 rank = (
                     match[0] == _GUESS,
                     street_type is not None and name.type is not street_type,
                     without_number and ordinal,
                     not without_number
                     and any(min(number[index].values()) != _WHOLE for number in numbers),
-                    name.alias,
+                    name.alias and not in_full,
                     match[0],
-                    (name.numbered and not numbers)
-                    or (_GROUP.get(name.type) == _PARTS and name.type is not street_type),
+                    (name.numbered and not numbers) or aside,
+                    name.alias,
                     *match[:3],
                     without_number,
                     match[3],
@@ -290,7 +298,7 @@ class StreetSearch:
                     sum(not any(w.startswith(word) for w in name.words) for word in typed),
                     _GROUP.get(name.type, 0),
                     # As typed before another ending: Armenuhi and Armen share a stem in Russian.
-                    sum(word not in name.words for word, *_ in asked if not _is_number(word)),
+                    other,
                     len(name.positions),
                     name.plain,
                     name.street_id,

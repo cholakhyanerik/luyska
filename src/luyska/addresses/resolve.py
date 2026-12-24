@@ -24,7 +24,8 @@ Steps for one `Address`:
    itself or a way of the street the name alone surely means (`StreetMatcher.is_way_of`:
    «ԲԱՂՐԱՄՅԱՆ փող. 2 նրբ.» finds a lane of the avenue, not of Բաղրամյան փողոց), or when the name
    alone finds nothing and the way was found by its name or an alias, inside the district the
-   name is («ԴԱՎԹԱՇԵՆ թաղ. 5 փող.»); else both are candidates, the street with the way in its
+   name is («ԴԱՎԹԱՇԵՆ թաղ. 5 փող.»; so too where the name alone is only another name of a block,
+   «ՀԱՂԹԱՆԱԿԻ փող. 5 փող.»); else both are candidates, the street with the way in its
    house text. The street alone when the way finds nothing («2 հատված» is no street). A name with
    a settlement word («Դավթաշեն գյուղ») is that settlement, or its district. A district's name
    with no type word or a block's («ԴԱՎԹԱՇԵՆ թաղ.») and no house is the whole district, but not
@@ -519,7 +520,11 @@ class Resolver:
         ways, way_sure = self._choose(settlement, on_way, hint, f"{street} {address.houses.way}")
         district = self._district(settlement, _settlement_name(street) or street)
         alone = self._of_district(settlement, self._match(settlement, street), district)
-        if _by_number(alone):  # «ԴԱՎԹԱՇԵՆ թաղ. 5 փող.» means none of the four numbered blocks
+        how = next(m.how for m in on_way if m.street_id == ways[0]) if way_sure else None
+        if _by_number(alone) or (  # «ԴԱՎԹԱՇԵՆ թաղ. 5 փող.» means none of the four numbered blocks
+            how is How.NAME
+            and all(m.how is How.ALIAS and settlement.matcher.is_block(m.street_id) for m in alone)
+        ):  # «ՀԱՂԹԱՆԱԿԻ փող.» is the block, «ՀԱՂԹԱՆԱԿԻ փող. 5 փող.» its 5th street
             alone = ()
         streets: tuple[int, ...] = ()
         street_sure = False
@@ -529,7 +534,6 @@ class Resolver:
             way = ways[0]
             if street_sure and (way == streets[0] or settlement.matcher.is_way_of(way, streets[0])):
                 return _targets(settlement, [(way, True)], True, address, text)
-            how = next(m.how for m in on_way if m.street_id == way)
             if (
                 not alone
                 and how in (How.NAME, How.ALIAS)
