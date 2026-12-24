@@ -1675,11 +1675,11 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
     announced district chooses (ENA's name for Avan's Varuzhan block, D-061)."""
     former = {name for item in streets.read_overrides().streets for name in item.former}
     assert former == {
-        "Սարալանջի փողոց",  # OSM's highway in Kentron, and a way in Malatia-Sebastia (D-069)
         "Դանիել Վարուժանի փողոց",  # D-061
         "Նորքի փողոց 1-ին նրբանցք",  # Հ. Ադամյան was it until 2026-11-17 (D-062)
         "Ներքին Շենգավիթի 9-րդ փողոց",  # Շահամիրյանների since 2021-06-22 (D-066)
         "Հովհաննիսյան փողոց",  # Աշոտ Հովհաննիսյան in Nor Nork, another in Shengavit (D-067)
+        "Նորագավիթ 13-րդ փողոց 1-ին նրբանցք",  # OSM's lane, the 15th street since 2026 (D-072)
     }
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():

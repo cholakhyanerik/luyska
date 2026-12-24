@@ -95,7 +95,11 @@ addresses resolved correctly on 30 real announcements
     <year>/<month>/`, `?page=N`; official documents, free to use): cite number and date in
     `why`; the new name is an alias (`former` only when another entry has it, else
     the build drops it), OSM's stays the entry's own. Newer ones are PDFs `pdftotext` cannot read
-    (no Unicode map): open them with the Read tool. The city's toponym register
+    (no Unicode map): open them with the Read tool. A street named for the first time may be a
+    road OSM has under another name, which neither the names nor a look at the map show: measure
+    the register's line (one name) against OSM's ways. All of the OSM street → an alias, or
+    `merge` / `merge_in` when OSM borrowed the name; a part → its own entry, no alias (D-072). A
+    way at the city's edge may be a village's street: look where its houses are. The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
     (the database maker's right, D-068); a previous name there is an alias of the
     street at its place. ENA's archived logs (Wayback Machine, since June 2019; read in memory, they

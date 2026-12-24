@@ -431,12 +431,29 @@ def test_the_district_chooses_between_several_matches(directory: SQLAlchemy) -> 
             [("davtashen-9th-street", True), ("khanjyan-street", True)],
         ),
         ("Կենտրոն", "Խանջյան փ.", [("khanjyan-street", False)]),
-        # The highway has the name only as `former`, so Kentron cannot choose it alone (D-069).
+        # Kentron's Saralanj is the highway; since 2026 all of the New Highway, which crosses
+        # Kentron too, is Nork-Marash's Saralanj Street (LUY-145).
+        ("Կենտրոն", "Սարալանջի փողոց", [("new-highway", True), ("saralanj-highway", True)]),
+        ("Նորք-Մարաշ", "Սարալանջի փողոց", [("new-highway", False)]),
+        ("Էրեբունի", "Սարալանջի փողոց", [("new-highway", False)]),
+        ("Արաբկիր", "Սարալանջի փողոց", [("saralanj-highway", False)]),
+        ("Նորք-Մարաշ", "Սարալանջի", [("new-highway", True), ("saralanj-highway", True)]),
+        # Two blocks of a gorge: Kharberd's, and Կորեայի ձոր (LUY-145).
+        ("Շենգավիթ", "Ձորի թաղամաս", [("kharberd-dzor-block", False)]),
+        ("Արաբկիր", "Ձորի թաղամաս", [("korean-gorge-block", False)]),
+        # Four Hambardzumyans since 2026, one or two in a district (LUY-145).
+        ("Դավթաշեն", "Համբարձումյան փ.", [("ofelya-hambardzumyan-street", False)]),
+        ("Քանաքեռ-Զեյթուն", "Համբարձումյան փ.", [("ulnetsi-rubinyants-highway", False)]),
         (
-            "Կենտրոն",
-            "Սարալանջի փողոց",
-            [("saralanj-highway", True), ("saralanj-street", True)],
+            "Արաբկիր",
+            "Համբարձումյան փ.",
+            [("sergey-hambardzumyan-street", True), ("victor-hambardzumyan-street", True)],
         ),
+        ("Կենտրոն", "Մ. Գրիգորյան փ.", [("mark-grigoryan-street", False)]),
+        ("Նորք-Մարաշ", "Մ. Գրիգորյան փ.", [("markos-grigoryan-street", False)]),
+        # A lane the directory lacks is its street, possibly (D-067).
+        ("Արաբկիր", "Կամո Ուդումյան փողոց 5-րդ նրբանցք", [("kamo-udumyan-street", True)]),
+        ("Շենգավիթ", "Նորագավիթի 15-րդ փողոց 2-րդ նրբանցք", [("noragavit-15th-street", True)]),
     ],
 )
 def test_the_district_and_the_renamed_streets(

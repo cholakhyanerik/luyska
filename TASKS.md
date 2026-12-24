@@ -8,18 +8,16 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-145, LUY-147, LUY-150, LUY-133
+- **Next up:** LUY-147, LUY-150, LUY-133, LUY-151
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
-- **Next free ID:** LUY-151
+- **Next free ID:** LUY-153
 
 ---
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-145** `chore` `S` — Streets named in 2025–2026 that OSM lacks
-  - Done when: the streets that decisions 372, 489, 576, 584 and 675 name for the first time (14 after people: Էդուարդ Ավագյան, Բորիս Մեհրաբյան, Կամո Ուդումյան, …; Լուկաշինի 4-րդ and 5-րդ, Ներքին Չարբախի 16-րդ to 26-րդ, Նոր Խարբերդի Ձորի թաղամասի 7-րդ to 10-րդ, Նուբարաշենի 21-րդ, Նորագավիթի 15-րդ, and Սարալանջի փողոց of Nork-Marash, whose name a way in Malatia-Sebastia has: one entry per name, so it takes the district; read each decision to its end) are entries with the decision's district, ru and en names in the directory's wording and the decision in `why`, unless OSM has the way under another name (compare the ends the decision gives); lanes only where ENA lists houses on them, else their street is reached, possibly (D-067).
 - **LUY-146** `chore` `S` — The council's street namings of 2022–2024 against the directory
-  - Done when: the 54 decisions of these years whose titles name streets (16, 32 and 6; listed by LUY-147's script) are read and each new name is found surely, or settled as in D-069 and LUY-145; split by year when it takes over 2 h.
+  - Done when: the 54 decisions of these years whose titles name streets (16, 32 and 6; listed by LUY-147's script) are read and each new name is found surely, or settled as in D-069 and D-072 (a new street may be a road OSM has under another name); split by year when it takes over 2 h.
   - Depends: LUY-147
 - **LUY-149** `chore` `S` — The council's street namings of 2010–2021 against the directory
   - Done when: as LUY-146, for the 24 decisions of these years, and the ones that name blocks (2011's «Վահագնի», 2022's 654-Ա).
@@ -30,8 +28,12 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-150** `research` `S` — ENA's names around Haghtanak and Nor Shengavit that reach no street
   - Done when: each name is an alias or entry with its evidence, or is under `unidentified` with what was tried (labels in `yerevan-street-names.json`): «ՀԱՂԹԱՆԱԿԻ ԱՄԱՌԱՆՈՑԱՅԻՆ 1 / 2 տար.» (the block's summer houses; in the log of 2026-12-24), the bare lanes «ՀԱՂԹԱՆԱԿԻ 1–4, 6, 8 նրբ.» and «ՀԱՂԹԱՆԱԿԻ ՆՈՐԻԿԻ / ՎԱՐԴԱՆՅԱՆ / ԴԵՂՈՅԱՆ / ԱՇՈՏԻ փող.» (all in the outage of 2025-03-18 12:08, Wayback captures of 2025-03-18 and 2025-03-21; the city's page of renamed streets lists the block's new lanes, D-070), and from the announcement of 2026-12-24 «Գրիբոյեդովի 1-ին նրբանցք» (beside Komitas Avenue) and «Նոր Շենգավիթ» 1st, 2nd and 10th.
-- **LUY-133** `chore` `XS` — One Russian form of Nork in the numbered streets' names
-  - Done when: the numbered Nork streets and their lanes write the place one way in `name_ru` (today «2-я улица Норк», «15-я улица Норк» beside «3-я улица Норка», «1-й переулок 7-й улицы Норка», «1-й переулок 17-й улицы Норка»; Kanaker's series is undeclined), chosen in `docs/decisions.md` and set through `data/street_overrides.json`, the directory rebuilt; «массив Нор Норка» and «проезд Старого и Нового Норка» are other phrases and may stay; the hand-made «улица Норка» and «1-й переулок улицы Норка» (D-062) follow the choice (the wording rules leave hand-made names alone).
+- **LUY-151** `research` `S` — Streets of villages in Yerevan's directory
+  - Done when: each entry whose ways lie at the city's edge and whose houses stand outside it is dropped with its reason or kept with its evidence (`Սարալանջի փողոց` was Argavand's, D-072): «Կենտրոնական 1-ին փողոց» (54 m in Malatia-Sebastia; Argavand has a Կենտրոնական series) and «Կենտրոնական փողոց» first, then every entry whose ways inside the city are short beside the whole way; the boundary from OSM (relation 364087); no planned place or log row of the fixtures loses its street.
+- **LUY-152** `chore` `XS` — The older streets of Nor Kharberd's Dzor and Ajapnyak blocks
+  - Done when: the Dzor block's 1st to 6th streets, whose 4th council decision 489-Ն names as existing (the block and its 7th to 10th are there since D-072; «Ձորի թաղամասի 4-րդ փողոց» finds nothing), and the Ajapnyak block's are entries with the register's line looked up one name at a time, or aliases where OSM has the road (D-072: measure), and «Նոր Խարբերդ 4 փողոց» still means Kharberd's 4th.
+- **LUY-133** `chore` `XS` — One Russian form of Nork and Nerkin Charbakh in the numbered streets' names
+  - Done when: the numbered Nork streets and their lanes write the place one way in `name_ru` (today «2-я улица Норк», «15-я улица Норк» beside «3-я улица Норка», «1-й переулок 7-й улицы Норка», «1-й переулок 17-й улицы Норка»; Kanaker's series is undeclined), chosen in `docs/decisions.md` and set through `data/street_overrides.json`, the directory rebuilt; «массив Нор Норка» and «проезд Старого и Нового Норка» are other phrases and may stay; the hand-made «улица Норка» and «1-й переулок улицы Норка» (D-062) follow the choice (the wording rules leave hand-made names alone); so too Nerkin Charbakh's («11-я улица Неркин Чарбаха» and some lanes, beside «16-я улица Неркин Чарбах»).
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `S` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)

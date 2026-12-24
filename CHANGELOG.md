@@ -3,6 +3,31 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.24] - 2026-12-24
+
+### Added
+- The streets Yerevan's council named for the first time in 2025–2026 are found by their new
+  names in ENA's texts and in the search (hy, ru, en): 14 after people (Էդուարդ Ավագյան, Կամո
+  Ուդումյան, …) and 20 others in Ajapnyak, Nork-Marash, Nubarashen and Shengavit. Four are new
+  names of streets the directory had (the Ulnetsi–Rubinyants and New highways, Kharberd's Dzor
+  Street, a lane in Noragavit), so followers of either name get the same alerts (LUY-145, D-072).
+- «Ս. Լուկաշինի 1-ին փողոց», as the council writes the Lukashin streets, is a sure match.
+- Kharberd's Dzor block, for the outages of its streets the directory lacks.
+
+### Changed
+- An outage on «Սարալանջի փողոց» surely reaches the New Highway under Nork-Marash or Erebuni and the
+  Saralanj highway under Arabkir; under Kentron it is possibly either.
+- «Համբարձումյան փ.» and «Մ. Գրիգորյան փ.» alert each street of that name, possibly, unless the
+  announced district holds only one.
+- Noragavit's 13th street lane is now its 15th street; the lane's old name still reaches it.
+
+### Fixed
+- Argavand village's Saralanj Street was listed as a street of Malatia-Sebastia (the slug
+  `saralanj-street` goes), and OSM's road beside Pirumyanner Street as a part of that street.
+- «Ձորի թաղամաս» in Shengavit alerted the Korean Gorge block of Arabkir.
+- A street name without a type word («Սարալանջի 5») that is one street's own name and another's old
+  one alerts both, possibly.
+
 ## [0.3.23] - 2026-12-24
 
 ### Added

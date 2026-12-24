@@ -151,9 +151,13 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("ԱՄԻՐՅԱՆ փող.", [("king-pap-street", How.ALIAS)]),
         ("ԱՄԻՐՅԱՆ", [("king-pap-street", How.ALIAS)]),
         ("ՀՐԱԶԴԱՆԻ կիրճ", [("nikita-simonyan-street", How.ALIAS)]),
-        # OSM calls one road of Kentron a highway and a street; a way in Malatia-Sebastia has the
-        # street's name too. The avenue got a part of it, which must not make the avenue unsure.
-        ("ՍԱՐԱԼԱՆՋԻ փող.", [("saralanj-street", How.NAME), ("saralanj-highway", How.ALIAS)]),
+        # OSM calls one road of Kentron a highway and a street; the New Highway is officially the
+        # street too (LUY-145). The avenue got a part of the first, which must not make it unsure.
+        ("ՍԱՐԱԼԱՆՋԻ փող.", [("new-highway", How.ALIAS), ("saralanj-highway", How.ALIAS)]),
+        ("ՆՈՐ խճ.", [("new-highway", How.NAME)]),
+        # Without a type word the highway's own name hides no street of the name.
+        ("ՍԱՐԱԼԱՆՋԻ", [("saralanj-highway", How.NAME), ("new-highway", How.ALIAS)]),
+        ("ՍԱՐԱԼԱՆՋԻ խճ.", [("saralanj-highway", How.NAME)]),
         ("ՏԻԳՐԱՆ ԻԶՄԻՐԼՅԱՆ փող.", [("saralanj-highway", How.ALIAS)]),
         ("ԱԶԱՏՈՒԹՅԱՆ պող.", [("azatutyan-avenue", How.NAME)]),
         # An own name beats another street's alias («Դավթաշենի 2-րդ փողոց» is now Պարիս Հերունու).
@@ -770,6 +774,80 @@ def test_the_lanes_of_a_renamed_street_are_found_by_its_new_name(
     directory: Directory, name: str, slugs: list[str]
 ) -> None:
     assert [street for street, _ in directory.match(name)] == slugs
+
+
+@pytest.mark.parametrize(
+    ("decision", "name", "slug", "district"),
+    [
+        (372, "Օֆելյա Համբարձումյան", "ofelya-hambardzumyan-street", "davtashen"),
+        (489, "Էդուարդ Ավագյան", "eduard-avagyan-street", "avan"),
+        (489, "Բորիս Մեհրաբյան", "boris-mehrabyan-street", "avan"),
+        (489, "Տաթևիկ Սազանդարյան", "tatevik-sazandaryan-street", "davtashen"),
+        (489, "Վարդգես Պետրոսյան", "vardges-petrosyan-street", "malatia-sebastia"),
+        (489, "Դավիթ Համբարձումյան", "ulnetsi-rubinyants-highway", "kanaker-zeytun"),
+        (576, "Համլետ Թամազյան", "hamlet-tamazyan-street", "kanaker-zeytun"),
+        (675, "Սերգեյ Համբարձումյան", "sergey-hambardzumyan-street", "arabkir"),
+        (675, "Կամո Ուդումյան", "kamo-udumyan-street", "arabkir"),
+        (675, "Հովհաննես Զանազանյան", "hovhannes-zanazanyan-street", "arabkir"),
+        (675, "Սերգեյ Աղաջանյան", "sergey-aghajanyan-street", "nor-nork"),
+        (675, "Ռեգինա Ղազարյան", "regina-ghazaryan-street", "nork-marash"),
+        (675, "Մարկոս Գրիգորյան", "markos-grigoryan-street", "nork-marash"),
+        (675, "Վլադիմիր Մսրյան", "vladimir-msryan-street", "nork-marash"),
+        (489, "Ս. Լուկաշինի 4-րդ", "lukashin-4th-street", "ajapnyak"),
+        (489, "Լուկաշինի 5-րդ", "lukashin-5th-street", "ajapnyak"),
+        (489, "Ս. Լուկաշինի 1-ին", "lukashin-1st-street", "ajapnyak"),
+        (489, "Ներքին Չարբախի 16-րդ", "nerkin-charbakh-16th-street", "shengavit"),
+        (489, "Ներքին Չարբախի 20-րդ", "nerkin-charbakh-20th-street", "shengavit"),
+        (489, "Ներքին Չարբախի 21-րդ", "nerkin-charbakh-21st-street", "shengavit"),
+        (489, "Ներքին Չարբախի 26-րդ", "nerkin-charbakh-26th-street", "shengavit"),
+        (584, "Նուբարաշենի 21-րդ", "nubarashen-21st-street", "nubarashen"),
+        (675, "Նորագավիթի 15-րդ", "noragavit-15th-street", "shengavit"),
+    ],
+)
+def test_a_street_the_council_named_for_the_first_time_is_found(
+    directory: Directory, decision: int, name: str, slug: str, district: str
+) -> None:
+    """LUY-145, D-072: an entry, or an alias where OSM has all of the road by another name."""
+    assert directory.sure(f"{name} փողոց") == slug
+    assert directory.sure(f"{name.upper()} փող.") == slug
+    assert ("yerevan", district) in read_directory().links["yerevan", slug]
+
+
+def test_the_dzor_blocks_streets_are_not_kharberds_of_the_same_number(
+    directory: Directory,
+) -> None:
+    """LUY-145: the council's name, the register's and ENA's likely one; the 8th is OSM's way."""
+    for n, slug in {
+        7: "kharberd-dzor-block-7th-street",
+        8: "kharberd-dzor-street",
+        9: "kharberd-dzor-block-9th-street",
+        10: "kharberd-dzor-block-10th-street",
+    }.items():
+        for name in (
+            f"Նոր Խարբերդի այգեգործական տարածքի Ձորի թաղամասի {n}-րդ փողոց",
+            f"Նոր Խարբերդ այգեգործական տարածքի Ձոր թաղամասի {n}-րդ փողոց",
+            f"ՆՈՐ ԽԱՐԲԵՐԴ ՁՈՐԻ թաղ. {n} փող.",
+        ):
+            assert directory.sure(name) == slug, name
+        assert directory.sure(f"Նոր Խարբերդ {n} փողոց") == f"kharberd-{n}th-street"
+    assert directory.sure("Նոր Խարբերդի այգեգործական տարածքի Ձորի թաղամաս") == "kharberd-dzor-block"
+
+
+def test_the_way_osm_calls_a_lane_of_noragavits_13th_street(directory: Directory) -> None:
+    """LUY-145: it is the 15th street, and the lane's name now another road's: until ENA writes
+    the new names, the lane's means either of them, never surely."""
+    both = ["noragavit-13th-street-1st-lane", "noragavit-15th-street"]
+    for name in ("Նորագավիթի 13-րդ փողոց, 1-ին նրբանցք", "ՆՈՐԱԳԱՎԻԹ 13 փող. նրբ."):
+        assert [street for street, _ in directory.match(name)] == both, name
+        assert directory.sure(name) is None
+    assert directory.sure("Նորագավիթ 13-րդ փողոց") == "noragavit-13th-street"
+
+
+def test_the_misspelt_neighbour_of_pirumyanner_street(directory: Directory) -> None:
+    """LUY-145: OSM's way «Պիրումյանների» is Ofelya Hambardzumyan Street, but the misspelling
+    still means Pirumyanner Street."""
+    for name in ("Պիրումյանների փողոց", "Փիրումյաններ փողոց", "ՓԻՐՈՒՄՅԱՆՆԵՐԻ փող."):
+        assert directory.sure(name) == "pirumyanner-street"
 
 
 # --- Database -----------------------------------------------------------------------------------

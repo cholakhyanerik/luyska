@@ -1938,3 +1938,49 @@ Format: `D-NNN · date · decision` — why; alternatives.
   that Ctrl+C on Linux would kill pytest before it drops its test databases (the script waits), and
   that `sslpassword` in `TEST_DATABASE_URL` was accepted and could be printed; the app's log masking
   missed it too. A lone surrogate in a warning still ends the run (exit 3, never a false pass).
+- **D-072 · 2026-12-24 · The streets the council named for the first time in 2025–2026 (LUY-145): 35
+  names in five decisions (372, 489, 576, 584, 675), 14 of them after people. Kharberd's 33rd was
+  an entry already (D-063); 29 are new ones, with the decision's district. Five are roads OSM has
+  whole under another name, so no second entry: Davit Hambardzumyan is an alias of the
+  Ulnetsi–Rubinyants highway, «Սարալանջի փողոց» of Nork-Marash one of «Նոր խճուղի», the Dzor
+  block's 8th street one of Kharberd's Dzor Street; Ofelya Hambardzumyan takes OSM's way
+  «Պիրումյանների» out of Pirumyanner Street (it was merged there as a misspelling; the spelling
+  stays Pirumyanner's), and Noragavit's 15th street is the way OSM calls a lane of the 13th, whose
+  name the same decision gives to another road. A new street that covers only a part of an OSM
+  street is its own entry, without an alias (D-068): Avagyan, Mehrabyan, Sazandaryan, Vardges
+  Petrosyan, Aghajanyan, Regina Ghazaryan. «Սարալանջի փողոց» of Malatia-Sebastia is dropped: it is
+  Argavand's (Ararat marz), of which 12 m without a house lie inside the city.** Why: a second
+  entry for a road OSM has would split its followers, and an alias on a part would alert the whole
+  old street. The names alone did not show this: no new name is in OSM (all of today's 38 353 ways
+  searched), and a look at the map missed «Նոր խճուղի», the Dzor street and most of the six. What
+  decides is the length: the register's line of the street, looked up by its one name (D-068; some
+  45 names, about 3 % of its lines), against OSM's ways, both ways round. The five cover 95 to 100
+  % of their OSM street, the six 22 to 84 % (Suren Safaryan: see the limits). Of the 220 addresses
+  of the six's old streets 18 stand within 60 m of the new ones, so few followers have an old name
+  there. Noragavit's lane is both roads', possibly: OSM has 24 addresses on the 15th by the lane's
+  name, and ENA keeps old names for years; so the new 1st lane is an entry although lanes are not
+  (D-067), or its outages would surely be the 15th's. The council's lanes and dead ends else reach
+  their street, possibly: ENA lists houses on none yet. «Ս. Լուկաշինի N-րդ», as the council writes
+  the series, was unsure for the initial: an alias on all five. Dropping Argavand's street makes
+  «Սարալանջի փողոց» sure under Nork-Marash, Erebuni and Arabkir; under Kentron, where both roads
+  lie, it is possibly either. This corrects D-069, which took the way for a street of
+  Malatia-Sebastia. Measured: of the fixtures' 3 147 places none moved, of 1 293 log rows one
+  (Saralanj, 2019), of 7 724 generated names 22, all intended. The price of a shared surname
+  (D-066): «Համբարձումյան փ.» was surely Victor's and is now possibly any of four, and «Մ.
+  Գրիգորյան» Mark's or Markos's, but a heading whose district holds one chooses it, surely. So a
+  bare «Համբարձումյան փ.» that ENA files under Kanaker-Zeytun reaches the Ulnetsi–Rubinyants
+  highway and not Victor's street in Arabkir, although ENA has filed streets of Arabkir there
+  (2026-10-11). Kept: ENA writes «Վ. Համբարձումյան», and a heading chose among streets of one
+  surname in 8 of the 3 147 places, plausibly each time; asking all of them instead would blur the
+  8 and mend none. A database seeded before keeps the rows of `noragavit-13th-street-lane` and
+  `saralanj-street`: delete them there (D-062). Limits: OSM's secondary way from Isabekyan to Nork
+  2nd Street is Regina Ghazaryan by the register, while OSM and three addresses call it Suren
+  Safaryan, whose own place is the old Nork 10th: an outage on either name does not reach the
+  other's followers. Alternatives: entries for all the names, as the task had it; `former` on the
+  six old streets (their new names would never be sure); lanes as entries (over a hundred names
+  nobody has written yet). Review: the reviewer agent showed that «Սարալանջի 5» without a type
+  word had become surely the highway, also under Nork-Marash: the matcher let an alias join an own
+  name of the same type only; for a text without a type word any street type counts now (one of
+  the 7 724 names moves). It also showed that «Ձորի թաղամաս» under Shengavit was surely Կորեայի
+  ձոր of Arabkir, before this task too: the Dzor block is an entry; and the heading's cost above,
+  which this entry had passed over.
