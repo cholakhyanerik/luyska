@@ -198,6 +198,7 @@ def test_any_worded_name_is_a_fixed_point(language: Language) -> None:
         worded(name, language, chance.choice([STREET, "Աբելյան թաղամաս", "Բ-1 միկրոշրջան"]))
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize("language", [Language.RU, Language.EN])
 @pytest.mark.parametrize(
     "piece",

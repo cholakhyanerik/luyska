@@ -7,8 +7,9 @@ description: Close a completed Luyska task — checks, review, TASKS.md, version
 
 Run every step; skip none. All docs in English (rule 7).
 
-1. **Checks (rule 4).** `uv run ruff format .`, `uv run ruff check .`, `uv run pytest`.
-   Changed models, migrations or SQL: run `uv run pytest` on PostgreSQL too
+1. **Checks (rule 4).** `uv run ruff format .`, `uv run ruff check .`,
+   `uv run python scripts/run_tests.py` (every test; its last line is the result).
+   Changed models, migrations or SQL: run it on PostgreSQL too
    (`TEST_DATABASE_URL`, `.claude/rules/python.md` → Tests); CI runs SQLite only.
    Everything green. A failure is fixed now, not deferred.
 2. **Review.** Spawn the `reviewer` agent on the change. Also spawn `security-auditor` if the

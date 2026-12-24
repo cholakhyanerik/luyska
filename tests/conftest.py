@@ -16,9 +16,14 @@ Database: in-memory SQLite by default. `TEST_DATABASE_URL` (a PostgreSQL URL) ru
 tests on that PostgreSQL server instead: the run creates its own `luyska_test_*` databases there
 and drops them at the end; the database the URL names is only connected to, never changed.
 Tests about SQLite itself (pragmas, batch mode) build SQLite apps of their own either way.
+
+Parallel runs (`scripts/run_tests.py`, pytest-xdist): each worker process has its own `app` and
+database, and which tests share a worker changes from run to run, so a test must leave nothing
+behind in its process; logging, which is process-wide, is put back here after every test.
 """
 
 import functools
+import logging
 import os
 import re
 import secrets
@@ -39,6 +44,7 @@ from sqlalchemy.sql.util import find_tables
 from luyska import create_app
 from luyska.config import ENV_VAR, OPTIONAL_SETTINGS, POSTGRES_SCHEME, Environment, database_uri
 from luyska.extensions import db as _db
+from luyska.logs import QUIET_LOGGERS, ConsoleHandler
 from luyska.models import City, District, Marz, SettlementKind, Street
 
 os.environ[ENV_VAR] = Environment.TESTING
@@ -73,7 +79,7 @@ TEST_DATABASE_PROBLEM: Final = (
     "(see .claude/rules/python.md, Tests)."
 )
 TEST_DATABASE_PASSWORD: Final = (
-    f"{TEST_DATABASE_VAR} must not hold a password (tracebacks would print it): set "
+    f"{TEST_DATABASE_VAR} must not hold a password or secret (tracebacks would print it): set "
     "PGPASSWORD or use ~/.pgpass, which the PostgreSQL client reads itself."
 )
 
@@ -95,7 +101,9 @@ def postgres_url() -> sa.URL | None:
         url = sa.make_url(uri)
     except sa.exc.ArgumentError, ValueError:  # ValueError: a port that is not a number
         raise pytest.UsageError(TEST_DATABASE_PROBLEM) from None
-    if url.password is not None or "password" in url.query:
+    # libpq knows more than `password`: `sslpassword`, `oauth_client_secret`
+    named = any(word in key.lower() for key in url.query for word in ("password", "secret"))
+    if url.password is not None or named:
         raise pytest.UsageError(TEST_DATABASE_PASSWORD)
     return url
 
@@ -106,6 +114,38 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_report_header(config: pytest.Config) -> str:
     return "database: " + ("in-memory SQLite" if postgres_url() is None else "PostgreSQL")
+
+
+@pytest.hookimpl(tryfirst=True)  # before pytest-xdist starts its workers
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """A parallel run checks the server once, here: a worker that stops the run loses the line
+    that says why, and would count the other workers' databases as left by earlier runs."""
+    url = postgres_url()
+    if url is not None and session.config.getoption("numprocesses", None):
+        server = PostgresServer(url)
+        server.check()
+        server.close()
+
+
+def _encodable(value: Any) -> Any:
+    """`value` with every lone surrogate in its strings escaped (`\\ud800`)."""
+    match value:
+        case str():
+            return value.encode("utf-8", "backslashreplace").decode("utf-8")
+        case dict():
+            return {_encodable(key): _encodable(item) for key, item in value.items()}
+        case list() | tuple():
+            return type(value)(map(_encodable, value))
+        case _:
+            return value
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_report_to_serializable() -> Iterator[None]:
+    """A worker sends each report, captured output included, to the main process as UTF-8. A
+    lone surrogate in it (tests log them) would end the whole run with an internal error; one
+    in a warning's text, which goes another way, still does."""
+    return _encodable((yield))
 
 
 class PostgresServer:
@@ -182,7 +222,7 @@ class PostgresServer:
 
 
 @pytest.fixture(scope="session")
-def postgres() -> Iterator[PostgresServer | None]:
+def postgres(request: pytest.FixtureRequest) -> Iterator[PostgresServer | None]:
     """The server `TEST_DATABASE_URL` names (every database made on it dropped at the end of
     the run), or None for a SQLite run."""
     url = postgres_url()
@@ -190,7 +230,8 @@ def postgres() -> Iterator[PostgresServer | None]:
         yield None
         return
     server = PostgresServer(url)
-    server.check()
+    if not hasattr(request.config, "workerinput"):  # a worker's was checked at session start
+        server.check()
     try:
         yield server
     finally:
@@ -210,6 +251,27 @@ def _dispose_engines_of_test_apps() -> Iterator[None]:
         if not any(application is kept for kept in _SESSION_APPS):
             for engine in engines.values():
                 engine.dispose()
+
+
+# Loggers whose level `configure_logging()` or a test sets.
+_LOGGERS: Final = tuple(
+    map(logging.getLogger, ("", "luyska", "luyska.request", "werkzeug", *QUIET_LOGGERS))
+)
+
+
+@pytest.fixture(autouse=True)
+def _restore_logging() -> Iterator[None]:
+    """Logging is process-wide: put back the levels a test changes and the console handler's
+    stream. `production_app()` switches it to stdout; the next test of a CLI command would find
+    log lines in the command's output."""
+    levels = [logger.level for logger in _LOGGERS]
+    yield
+    for logger, level in zip(_LOGGERS, levels, strict=True):
+        if logger.level != level:
+            logger.setLevel(level)
+    for handler in logging.getLogger().handlers:
+        if isinstance(handler, ConsoleHandler):
+            handler.stream_name = "stderr"
 
 
 @pytest.fixture(scope="session")

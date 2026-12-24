@@ -330,6 +330,7 @@ def test_any_other_error_leaves_as_a_fetch_error_without_its_text(
     assert HOSTILE not in caplog.text
 
 
+@pytest.mark.timed
 def test_a_stalled_attempt_ends_at_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fetch, "ATTEMPT_DEADLINE", 0.05)
 
@@ -405,6 +406,7 @@ def endless(piece: bytes, *, stop_after: float = 10.0) -> Iterator[bytes]:
         yield piece
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     ("piece", "pause"),
     [

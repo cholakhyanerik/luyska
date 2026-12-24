@@ -298,6 +298,7 @@ def test_a_page_without_one_whole_table_is_refused(html: str, message: str) -> N
         parse_emergency(html, Language.HY)
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     ("rows", "message"),
     [
@@ -321,6 +322,7 @@ def test_a_table_too_large_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         parse_emergency(html, Language.HY)
 
 
+@pytest.mark.timed
 def test_a_table_of_too_many_rows_is_refused_quickly() -> None:
     """LUY-029's security review: 20 000 distinct rows fit in `TABLE_LENGTH`; each is an outage
     or a line, every run."""
@@ -331,6 +333,7 @@ def test_a_table_of_too_many_rows_is_refused_quickly() -> None:
     assert perf_counter() - started < 3
 
 
+@pytest.mark.timed
 def test_a_page_of_unclosed_table_tags_is_searched_quickly() -> None:
     started = perf_counter()
     with pytest.raises(ParseError, match="no emergency table"):
@@ -338,6 +341,7 @@ def test_a_page_of_unclosed_table_tags_is_searched_quickly() -> None:
     assert perf_counter() - started < 2
 
 
+@pytest.mark.timed
 def test_a_hostile_cell_is_malformed_quickly() -> None:
     """Compatibility characters NFKC is slow on: the address is capped before any text work."""
     started = perf_counter()

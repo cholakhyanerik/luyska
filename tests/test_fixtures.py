@@ -1,5 +1,6 @@
 """Shared fixtures (LUY-004): `app`, `client` and `db` with a rollback after every test."""
 
+import logging
 import os
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from luyska.extensions import db as extension
+from luyska.logs import ConsoleHandler, configure_logging
 
 HERE = Path(__file__).resolve().parent
 PASSWORD = "Hunter2" + "Kx9q"  # split: a fake value, not a secret for the commit hook
@@ -129,6 +131,11 @@ def test_db_fixture_restores_the_engine(app: Flask) -> None:
             "must not hold a password",
             id="password-parameter",
         ),
+        pytest.param(
+            "postgresql://luyska@127.0.0.1:55432/postgres?sslpassword=" + PASSWORD,
+            "must not hold a password",
+            id="client-key-password",
+        ),
     ],  # ids, not URLs: test ids are printed and cached
 )
 def test_a_bad_test_database_url_stops_the_run_without_echoing_it(url: str, problem: str) -> None:
@@ -149,6 +156,38 @@ def test_a_bad_test_database_url_stops_the_run_without_echoing_it(url: str, prob
     assert result.returncode == pytest.ExitCode.USAGE_ERROR, output
     assert f"TEST_DATABASE_URL {problem}" in output
     assert PASSWORD not in output
+
+
+@pytest.mark.parametrize("run", ["first", "second"])
+def test_logging_is_put_back_after_the_test(app: Flask, run: str) -> None:
+    """Runs twice: whichever runs second fails if the other's changes survived. A test of
+    `production_app()` left the log on stdout, in the output of the next test's command.
+    The session `app`, not one built here: `create_app()` itself sets stream and level."""
+    (console,) = [h for h in logging.getLogger().handlers if isinstance(h, ConsoleHandler)]
+    assert console.stream_name == "stderr"
+    assert logging.getLogger("luyska.request").level == logging.NOTSET
+    configure_logging("ERROR", stream="stdout")
+    logging.getLogger("luyska.request").setLevel(logging.CRITICAL)
+
+
+def test_the_tests_that_run_twice_pass_in_one_process() -> None:
+    """The pairs above watch each other through their process, and a parallel run may give the
+    two halves to different workers: here they share one."""
+    pairs = (
+        "test_committed_rows_are_gone_after_the_test",
+        "test_logging_is_put_back_after_the_test",
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-n", "0", "-p", "no:cacheprovider"]
+        + [f"{Path(__file__).resolve()}::{name}" for name in pairs],
+        cwd=HERE.parent,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "4 passed" in result.stdout
 
 
 def test_client_runs_inside_db(app: Flask, client: FlaskClient) -> None:

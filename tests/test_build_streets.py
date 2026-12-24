@@ -1370,6 +1370,7 @@ def test_names_of_type_words_or_initials_only_break_nothing() -> None:
     assert all(len(item.ref) < 200 for item in built.review)
 
 
+@pytest.mark.timed
 def test_many_invented_names_take_no_quadratic_time_or_memory() -> None:
     """Regression (the security-auditor agent): 2 000 address-only names took 15 s, and clash
     notes kept every entry they named."""

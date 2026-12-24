@@ -88,6 +88,11 @@ def _mask_pg_key(match: re.Match[str]) -> str:
     return f"{match[1]}(…){ending[0] if ending else ''}"
 
 
+# The value of `password=`, `sslpassword=`, `oauth_client_secret=`: a URL's query, or libpq's
+# connection text, where quotes hold a value with spaces and a backslash escapes a quote. An
+# unquoted value there may hold `&` and quotes, so all up to the next space goes.
+_VALUE: Final = r"(?:'(?:[^'\\\n]|\\.)*'?|\S+)"
+
 type Replacement = str | Callable[[re.Match[str]], str]
 
 # (marker, pattern, replacement): the cheap `marker in text` check skips most lines. Each
@@ -95,6 +100,8 @@ type Replacement = str | Callable[[re.Match[str]], str]
 _REDACTIONS: Final[tuple[tuple[str, re.Pattern[str], Replacement], ...]] = (
     # scheme://user:password@host
     ("://", re.compile(r"(?<=://)[^\s/@]+@"), "<userinfo>@"),
+    ("password=", re.compile(rf"(password=){_VALUE}"), r"\1…"),
+    ("secret=", re.compile(rf"(secret=){_VALUE}"), r"\1…"),
     # Telegram bot token <bot id>:<secret>, also inside /bot<token>/sendMessage
     (":", re.compile(r"(?<!\d)\d{5,}:[\w-]{30,}"), "<bot-token>"),
     # the lookbehind starts each try at the beginning of a run: linear, also for long runs

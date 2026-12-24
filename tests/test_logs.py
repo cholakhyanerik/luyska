@@ -14,7 +14,6 @@ import string
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 
 import pytest
 import sqlalchemy as sa
@@ -53,7 +52,6 @@ TERMINAL = "\x1b]0;pwned\x07\x1b[2J"  # set the window title, clear the screen
 
 TIMESTAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"
 REQUEST_LINE = re.compile(rf"^{TIMESTAMP} INFO luyska\.request: GET /no-such-page 404 \d+\.\dms$")
-LOGGERS = ("", "luyska", "luyska.request", "werkzeug", *QUIET_LOGGERS)
 
 
 def console() -> ConsoleHandler:
@@ -63,15 +61,10 @@ def console() -> ConsoleHandler:
 
 
 @pytest.fixture(autouse=True)
-def restore_logging() -> Iterator[None]:
-    """Logging is process-wide: put back every level and the stream a test changes."""
-    create_app()  # the console handler exists from here on
-    levels = {name: logging.getLogger(name).level for name in LOGGERS}
-    stream = console().stream_name
-    yield
-    for name, level in levels.items():
-        logging.getLogger(name).setLevel(level)
-    console().stream_name = stream
+def console_handler() -> None:
+    """The console handler exists from here on; `tests/conftest.py` puts back what a test
+    changes about it and about the levels."""
+    create_app()
 
 
 @pytest.fixture
@@ -457,6 +450,13 @@ def test_lone_surrogates_are_printed_as_escapes(capsys: pytest.CaptureFixture[st
     ("text", "expected"),
     [
         (f"sent to {EMAIL}", "sent to <email>"),
+        # credentials outside `user:password@` (LUY-143, security audit)
+        (f"postgresql://db/x?sslpassword={DB_PASSWORD}&a=1", "postgresql://db/x?sslpassword=…"),
+        (f"conninfo = 'user=u password={DB_PASSWORD}'", "conninfo = 'user=u password=…"),
+        (f"password={DB_PASSWORD}&\"'{DB_PASSWORD} host=db", "password=… host=db"),
+        (rf"password='{DB_PASSWORD} it\'s' host=db", "password=… host=db"),
+        (f"password='{DB_PASSWORD} never closed", "password=…"),
+        (f"oauth_client_secret={DB_PASSWORD} host=db", "oauth_client_secret=… host=db"),
         ("Ani.P+alerts@mail.example.am, ok", "<email>, ok"),
         (f"mailto:{EMAIL}", "mailto:<email>"),
         ("to session_" + "f" * 56 + ".anush@example.com", "to <email>"),  # long local part
@@ -605,6 +605,7 @@ def test_single_line_server_details_keep_their_wording(
     assert "anna" not in output
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     "hostile",
     [
@@ -616,6 +617,8 @@ def test_single_line_server_details_keep_their_wording(
         "invalid input syntax for " * 8_000,
         "://" + "a" * 200_000,
         "1" * 200_000 + ":",
+        "password='" * 20_000,
+        "password='" + "\\" * 200_000,
     ],
 )
 def test_redaction_runs_in_linear_time(hostile: str) -> None:

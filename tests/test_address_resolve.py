@@ -610,6 +610,7 @@ def test_each_settlement_is_read_once_per_run(
     assert len(calls) == len(set(calls)) == 2
 
 
+@pytest.mark.timed
 def test_a_hostile_name_is_not_normalised(directory: SQLAlchemy) -> None:
     """NFKC is quadratic on long runs of U+FDFA (D-040): names longer than any are not read."""
     hostile = "\ufdfa" * 50_000
@@ -625,6 +626,7 @@ def test_a_hostile_name_is_not_normalised(directory: SQLAlchemy) -> None:
     assert perf_counter() - started < 0.5
 
 
+@pytest.mark.timed
 def test_names_no_directory_holds_are_never_normalised(directory: SQLAlchemy) -> None:
     """LUY-027's security review: 4 areas of 195 U+FDFA before each of 1 000 places took 51 s;
     an area recurs for every item of a list, and its characters are in no name."""

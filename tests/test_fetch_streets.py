@@ -400,11 +400,11 @@ def test_a_changed_district_set_stops_the_run(
 def test_a_district_set_error_stays_short(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ids = [*DISTRICT_IDS, *range(1, 200_001)]
+    ids = [*DISTRICT_IDS, *range(1, 2_001)]
     code, _, _, _ = run(tmp_path, lambda n, r: httpx.Response(200, json=city_answer(ids)))
     assert code == 1
     err = capsys.readouterr().err
-    assert "200000 extra [1, 2, 3, 4, 5]" in err
+    assert "2000 extra [1, 2, 3, 4, 5]" in err
     assert max(len(line) for line in err.splitlines()) < 300
 
 

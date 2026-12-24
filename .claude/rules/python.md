@@ -69,7 +69,7 @@ paths:
 - New redaction patterns must run in linear time (anchor or bound every repeat) and get a case
   in `test_redaction_runs_in_linear_time`.
 - Tests read log output from `capsys` (`.err`; `.out` after `production_app()`); `caplog` sees
-  records before the formatter. Restore any level a test changes (logging is process-wide).
+  records before the formatter. Levels and the stream a test changes are put back after it.
 
 ## Database and migrations
 - `luyska/extensions.py`: `db` (models subclass `db.Model`, typed `Mapped[...]` columns) and
@@ -135,6 +135,15 @@ paths:
   sort by time (`YYYYMMDD_HHMM_<rev>_<slug>.py`).
 
 ## Tests
+- **Every test: `uv run python scripts/run_tests.py`** (D-071): pytest-xdist on up to 8 processes,
+  then the tests marked `timed` alone; its last line is the result of both. `uv run pytest <path>`
+  for one file or test; options for the whole suite go in `PYTEST_ADDOPTS`.
+- A test that measures time against a limit is marked `@pytest.mark.timed` (a test finds the ones
+  that read a clock); keep limits several times the measured time.
+- Which tests share a process changes from run to run: a test leaves nothing behind in it (use
+  `monkeypatch`) and shares no file, port or database name with others. Logging is put back
+  after every test (`tests/conftest.py`). A failure that comes and goes is such a leak: rerun
+  the tests its worker ran before it (`PYTEST_ADDOPTS=-vv` prints the worker of each).
 - Fixtures in `tests/conftest.py`: `app` (one per run; never change its config — build your
   own with `create_app(overrides)`), `db` (every change rolled back after the test, commits
   included; foreign keys on), `client` (always inside `db`), `flask_cli` (a fresh `flask`
@@ -161,7 +170,7 @@ paths:
   ```bash
   docker run --rm -d --name luyska-pg -p 127.0.0.1:55432:5432 \
     -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18     # loopback only: no password needed
-  TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest
+  TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run python scripts/run_tests.py
   docker stop luyska-pg                                 # --rm: container and data go
   ```
   Port 55432 avoids a PostgreSQL installed on 5432. Each run creates `luyska_test_*` databases
@@ -170,7 +179,8 @@ paths:
   not hold a password (tracebacks print psycopg's arguments): use `PGPASSWORD` or
   `~/.pgpass`. A bad URL, an unreachable server or a role without CREATEDB stops the run with
   one line that never echoes the URL; databases left by a killed run raise a warning.
-  `uv run pytest -v` prints which database a run uses.
+  `uv run pytest -v` prints which database a run uses. Each worker of a parallel run makes
+  databases of its own; the server is checked once, before the workers start.
 
 ## Optimised code (rule 3)
 - Compile regexes once at module level. Reuse one `httpx.Client` per job, with timeouts.

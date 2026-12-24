@@ -1916,3 +1916,25 @@ Format: `D-NNN · date · decision` — why; alternatives.
   no lane's); that the block's alias made «ՀԱՂԹԱՆԱԿԻ փող. 5 փող. 48», surely the 5th street before, a
   "possibly" (the resolver sets aside a block found by such an alias when the numbered street is found
   by its own name); and the risk of the 4th, the heading's choice and Yaghubyan's reach left unsaid.
+- **D-071 · 2026-12-24 · The test suite runs in parallel with pytest-xdist, the tests that measure
+  time alone after it (LUY-143): `scripts/run_tests.py`.** Why: 3 916 tests took 120 s in one process
+  on the owner's computer (16 threads); 8 workers and then the timed tests take 43 s (24 + 16 s and the
+  start), on PostgreSQL 62 s; 12 workers save 3 s more. xdist spreads single tests, so no file is the
+  longest part, replaces a crashed worker and supports Python 3.15; it adds two packages to the
+  dev group only. Two pytest runs, `-m "not timed"` and `-m timed`, are the whole suite by
+  construction; the script ends with one line for both, as the second run's «passed» would hide a
+  failure of the first. A test finds every test that reads a clock and is not marked. `uv run pytest`
+  stays serial: one file starts faster without workers, and `--pdb` and `-s` work. Found on the way:
+  the order of tests was hiding a leak (`production_app()` leaves the log on stdout), so logging is put
+  back after each test, and the suite was run in two random orders besides; a lone surrogate in a
+  captured log ended the parallel run with an internal error (execnet sends UTF-8), so reports are
+  escaped; a worker that finds no PostgreSQL server stops the run without the reason, so the main
+  process checks it first. Alternatives: an own runner by file (no new package, but the same
+  leaks, and splitting, output and crashes to handle ourselves); xdist switched on in `addopts` (the
+  timed tests would run beside others); wider time limits (they would stop finding slow code); CPU time instead
+  of wall time (15.6 ms steps on Windows, and shared cores still slow it). Reviews: the reviewer agent
+  found no way to a false «passed», and that the tests that run twice to watch each other could be
+  given to two workers (one test now runs both pairs in one process); the security audit found
+  that Ctrl+C on Linux would kill pytest before it drops its test databases (the script waits), and
+  that `sslpassword` in `TEST_DATABASE_URL` was accepted and could be printed; the app's log masking
+  missed it too. A lone surrogate in a warning still ends the run (exit 3, never a false pass).

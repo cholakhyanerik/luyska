@@ -230,6 +230,7 @@ def test_transliterations_keep_the_key_of_random_words() -> None:
                 assert translit_key(to_cyrillic(word)) == key, word
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     "hostile",
     [

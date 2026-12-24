@@ -421,6 +421,7 @@ def test_a_mark_after_a_folded_letter_keeps_the_norm_stable(name: str) -> None:
     assert street_key(once) == street_key(name)
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     "hostile",
     [

@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.23] - 2026-12-24
+
+### Added
+- `uv run python scripts/run_tests.py` runs every test in 43 s instead of 120 s (62 s on
+  PostgreSQL): on up to 8 processes with pytest-xdist, then the 26 tests that measure time, marked
+  `timed`, alone. CI uses it too (LUY-143, D-071). `uv run pytest` works as before.
+
+### Fixed
+- Tests: one that builds the production app left the log on stdout, so four tests of
+  `parse-outages` failed when they ran after it; logging is now put back after every test.
+
+### Security
+- Logs mask the value of `password=`, `sslpassword=` and `oauth_client_secret=` in a connection
+  text or URL; only `user:password@` was masked.
+- `TEST_DATABASE_URL` refuses every password or secret in its query, not only `password`: a
+  traceback of a connection error would print it.
+
 ## [0.3.22] - 2026-12-24
 
 ### Added

@@ -679,6 +679,7 @@ def test_sure_match_needs_one_match_above_the_threshold() -> None:
     assert sure_match((unsure,)) is sure_match((sure, unsure)) is sure_match(()) is None
 
 
+@pytest.mark.timed
 def test_matching_is_fast(directory: Directory) -> None:
     """A lookup must not walk the directory (rule 3), nor grow with a hostile text."""
     texts = [

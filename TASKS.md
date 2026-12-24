@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-143, LUY-145, LUY-147, LUY-150
+- **Next up:** LUY-145, LUY-147, LUY-150, LUY-133
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-151
 
@@ -28,8 +28,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: `uv run python scripts/council_namings.py --since 2026-12` prints number, date, link and title of the decisions that name or rename a street (archive pages of yerevan.am, all `?page=`s, one connection, page text shown escaped and bounded as in `osm_snapshot.show()`), tested on a saved list page; `.claude/rules/parsers.md` says to run it with every `fetch_streets.py` (the council names streets nearly every month).
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
-- **LUY-143** `chore` `XS` — Run the test suite in parallel
-  - Done when: one command runs every test in under a minute on the owner's computer (157 s in one process on 2026-12-22; by hand on 2026-12-24, 8 processes by file with a `--basetemp` each: 39–59 s, on PostgreSQL 54 s), pytest-xdist or an own runner chosen in `docs/decisions.md`; tests with a tight time limit (`test_a_search_takes_less_than_20_ms` fails beside seven other processes; 26 tests read `perf_counter`) run alone; the PostgreSQL run works the same way or is documented as serial; the command is in `CLAUDE.md`, and CI uses it if it saves minutes.
 - **LUY-150** `research` `S` — ENA's names around Haghtanak and Nor Shengavit that reach no street
   - Done when: each name is an alias or entry with its evidence, or is under `unidentified` with what was tried (labels in `yerevan-street-names.json`): «ՀԱՂԹԱՆԱԿԻ ԱՄԱՌԱՆՈՑԱՅԻՆ 1 / 2 տար.» (the block's summer houses; in the log of 2026-12-24), the bare lanes «ՀԱՂԹԱՆԱԿԻ 1–4, 6, 8 նրբ.» and «ՀԱՂԹԱՆԱԿԻ ՆՈՐԻԿԻ / ՎԱՐԴԱՆՅԱՆ / ԴԵՂՈՅԱՆ / ԱՇՈՏԻ փող.» (all in the outage of 2025-03-18 12:08, Wayback captures of 2025-03-18 and 2025-03-21; the city's page of renamed streets lists the block's new lanes, D-070), and from the announcement of 2026-12-24 «Գրիբոյեդովի 1-ին նրբանցք» (beside Komitas Avenue) and «Նոր Շենգավիթ» 1st, 2nd and 10th.
 - **LUY-133** `chore` `XS` — One Russian form of Nork in the numbered streets' names

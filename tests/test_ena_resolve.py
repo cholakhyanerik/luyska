@@ -683,6 +683,7 @@ def test_people_are_never_stored(resolver: Resolver, region: str, item: str) -> 
     assert not any("Օրինակյան" in str(t["house_text"]) for t in resolved.targets)
 
 
+@pytest.mark.timed
 def test_a_slot_of_many_people_and_places_resolves_quickly(resolver: Resolver) -> None:
     """LUY-027's reviews: masking took places times notes (23 s: 3 600 places, 22 000 notes)."""
     items = ", ".join(f"Կորի փողոց {i}, «Ա{i}» ԱՁ" for i in range(1, 2_001))
@@ -694,6 +695,7 @@ def test_a_slot_of_many_people_and_places_resolves_quickly(resolver: Resolver) -
     assert len(resolved.targets) == 2_000
 
 
+@pytest.mark.timed
 def test_a_slot_of_many_distinct_people_resolves_quickly(resolver: Resolver) -> None:
     """LUY-027's second security review: 15 000 distinct notes took seconds per text."""
     names = [chr(0x0531 + i % 38) + "ա" * (1 + i // 38 % 9) + chr(0x0531 + i // 342 % 38) + "ի"
@@ -710,6 +712,7 @@ def test_a_slot_of_many_distinct_people_resolves_quickly(resolver: Resolver) -> 
     assert perf_counter() - started < 2.0
 
 
+@pytest.mark.timed
 def test_a_hostile_log_resolves_quickly(resolver: Resolver) -> None:
     """LUY-027's security review: areas and streets of U+FDFA cost 9.6 ms a row (60 s a page)."""
     rows = [

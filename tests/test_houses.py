@@ -312,6 +312,7 @@ def test_a_strict_type_word_needs_its_period(word: str, street_type: StreetType 
     assert type_word(word, strict=True) is street_type
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     "piece",
     [
@@ -347,6 +348,7 @@ def test_hostile_text_is_read_fast(piece: str) -> None:
     assert perf_counter() - started < 0.3  # ~5 ms measured
 
 
+@pytest.mark.timed
 def test_a_long_list_of_numbers_before_a_part_word_is_read_fast() -> None:
     """Security audit of LUY-026: the planned announcement hands over 2 000 characters, and
     an unbounded list of numbers before «մուտք» was tried at every word (94 ms each)."""

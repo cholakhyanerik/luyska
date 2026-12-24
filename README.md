@@ -2,7 +2,7 @@
 
 Per-address alerts about **power, water and gas outages in Armenia** — a website and a Telegram bot.
 
-> Status: **0.3.22 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
+> Status: **0.3.23 — address directory of Yerevan done; ENA parser under way.** App, `/healthz`,
 > logging and migrations (SQLite, PostgreSQL 18) work. ENA's log and planned announcement parse
 > and resolve to streets and houses (97 % of the places in 35 real announcements reach exactly
 > the right streets), and `flask parse-outages` stores a run (moved, ended and withdrawn outages
@@ -38,8 +38,8 @@ uv run flask --app luyska seed-addresses   # districts and streets → database 
 uv run flask --app luyska parse-outages    # fetch ENA's page, store its outages (every 30 min)
 uv run flask --app luyska run --debug   # local site, http://127.0.0.1:5000
 curl http://127.0.0.1:5000/healthz      # {"status": "ok", "version": …}
-uv run pytest           # tests
-TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  # on PostgreSQL 18
+uv run python scripts/run_tests.py      # every test, in parallel (`uv run pytest <file>` for one)
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run python scripts/run_tests.py  # on PostgreSQL 18
 uv run ruff check .     # lint
 uv run python scripts/fetch_streets.py  # raw OSM street snapshot → data/raw/ (by hand, rarely)
 uv run python scripts/osm_snapshot.py   # check the snapshot: summary + review list of odd names

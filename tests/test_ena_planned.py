@@ -694,6 +694,7 @@ def test_unread_lines_and_leads_are_cut_to_a_line() -> None:
 RANGES_ITEM = ("ա " + "1-31, " * 99 + "1-31 փողոցներ " + " ".join(map(str, range(200))))[:1_999]
 
 
+@pytest.mark.timed
 @pytest.mark.parametrize(
     "body",
     [
@@ -1193,6 +1194,7 @@ def test_the_day_of_every_unread_time_line_is_kept() -> None:
     assert read(DISTRICT, "10:00–13:00 Կորի փողոց 12").unread_days == ()
 
 
+@pytest.mark.timed
 def test_a_long_list_is_matched_quickly() -> None:
     """20 000 spans against 20 000 stored outages, half of them withdrawn: two sorts."""
     start = datetime(2026, 12, 21, 6, tzinfo=UTC)
@@ -1206,6 +1208,7 @@ def test_a_long_list_is_matched_quickly() -> None:
     assert len(set(orders)) == len(spans)
 
 
+@pytest.mark.timed
 def test_the_outages_of_a_hostile_announcement_are_keyed_quickly() -> None:
     """One list at 20 000 times, a list of 280 000 characters: linear, no NFKC."""
     region = Region(RegionKind.CITY, "Երևան")
@@ -1250,6 +1253,7 @@ def test_a_slot_holds_a_few_spans_at_most() -> None:
     assert one_by_one.unread == (*ranges, "Կորի փողոց 12")  # nothing lost
 
 
+@pytest.mark.timed
 def test_a_page_of_too_many_outages_is_refused_quickly() -> None:
     lines = [f"10:00–13:00 Կորի փողոց {i}" for i in range(MAX_OUTAGES + 1)]
     started = perf_counter()
@@ -1259,6 +1263,7 @@ def test_a_page_of_too_many_outages_is_refused_quickly() -> None:
     assert len(read(DISTRICT, *lines[:-1]).by_outage()) == MAX_OUTAGES
 
 
+@pytest.mark.timed
 def test_the_raw_texts_of_many_slots_are_made_quickly() -> None:
     """LUY-028's security review: the lead was masked again for every slot (17 s)."""
     lead = LEAD + " ա," * 600  # a long lead, as many pieces as the mask may cut

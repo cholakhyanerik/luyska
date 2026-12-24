@@ -12,7 +12,8 @@ Python 3.15, uv). You do not edit files; you report.
 
 1. See the change: `git status --short`, `git diff HEAD` (or `git diff --cached` + untracked files
    on a repo without commits). Read every changed file in full, plus the code it calls.
-2. Run the checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest`.
+2. Run the checks: `uv run ruff check .`, `uv run ruff format --check .`,
+   `uv run python scripts/run_tests.py`.
 3. Review against the checklist below. Verify each suspicion by reading the code or running a
    small command; drop anything you cannot back with a concrete scenario.
 

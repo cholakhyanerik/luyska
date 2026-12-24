@@ -59,6 +59,6 @@ description: Update Luyska's toolchain and dependencies (uv, Python packages, Gi
    moved upstream (how the tj-actions compromise worked): keep our SHA, never re-pin to the
    moved tag, tell the owner, record a D-NNN, and move to a newer release only after checking
    it the same way.
-7. **Verify.** `uv run ruff check .`, `uv run pytest`. Fix every break (rule 4).
+7. **Verify.** `uv run ruff check .`, `uv run python scripts/run_tests.py`. Fix every break (rule 4).
 8. **Finish** with `/finish-task` (CHANGELOG `Changed` / `Security`, PATCH bump, commit
    `chore(deps): …`, push).

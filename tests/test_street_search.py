@@ -188,6 +188,7 @@ def test_every_beginning_finds_its_street(directory: Directory) -> None:
     assert missing == []
 
 
+@pytest.mark.timed
 def test_a_search_takes_less_than_20_ms(directory: Directory) -> None:
     """The fastest of three runs: a busy machine must not fail the test."""
     letters = (
@@ -298,6 +299,7 @@ def test_a_hyphen_with_a_period_is_no_word(query: str) -> None:
                                     if "ул" in query else [])  # fmt: skip
 
 
+@pytest.mark.timed
 def test_a_name_of_many_words_is_searched_fast() -> None:
     """Security audit of LUY-021: trying every order took 2 s for ten words, and for ever beyond."""
     names = ["ա " * 60, " ".join(f"ա{letter}" for letter in "բգդեզէթժիլխծ") + " փողոց"]

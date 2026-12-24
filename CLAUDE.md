@@ -103,8 +103,9 @@ uv run flask --app luyska db upgrade      # apply migrations
 uv run flask --app luyska seed-addresses  # street directory → database (safe to repeat)
 uv run flask --app luyska parse-outages   # run parsers once
 uv run ruff format . && uv run ruff check .
-uv run pytest
-TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run pytest  # on PostgreSQL (python rules)
+uv run python scripts/run_tests.py        # every test, in parallel (under a minute)
+uv run pytest tests/test_houses.py        # one file or test
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres uv run python scripts/run_tests.py  # on PostgreSQL (python rules)
 uv run python scripts/clean.py            # remove junk (rule 10)
 ```
 
