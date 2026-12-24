@@ -112,6 +112,11 @@ def test_changelog_has_current_version() -> None:
     assert f"## [{version}]" in read(ROOT / "CHANGELOG.md"), f"CHANGELOG lacks [{version}]"
 
 
+def test_readme_status_has_the_current_version() -> None:
+    version = tomllib.loads(read(ROOT / "pyproject.toml"))["project"]["version"]
+    assert f"> Status: **{version} " in read(ROOT / "README.md"), f"README is not at {version}"
+
+
 def test_readme_exists_and_is_short_form() -> None:
     text = read(ROOT / "README.md")
     assert text.strip()

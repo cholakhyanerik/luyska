@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.21] - 2026-12-24
+
+### Changed
+- psycopg 3.3.11 (bug fixes: closed cursors release their results, malformed binary values raise
+  `DataError`) and Pygments 2.21.1.
+
+### Fixed
+- The README's status line could lag behind the version (0.3.9, 0.3.15): a test compares them.
+
 ## [0.3.20] - 2026-12-23
 
 ### Added
