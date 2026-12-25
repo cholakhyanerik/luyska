@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.32] - 2026-12-25
+
+### Added
+- `scripts/edge_streets.py` lists the streets of villages at the city's edge that a fetch of
+  OpenStreetMap brought into the directory; the overrides' new `at_edge` keeps one that is Yerevan's
+  all the same (LUY-155, D-080).
+
+### Fixed
+- Gevorg Chaush Street is Ajapnyak's alone: Davtashen had it through a street of the village of
+  Kasakh.
+
 ## [0.3.31] - 2026-12-25
 
 ### Changed

@@ -2173,3 +2173,31 @@ Format: `D-NNN · date · decision` — why; alternatives.
   hyphen that joins nothing moved on a second pass, fixed) and that the test's place could be two
   people («Есаян» is a woman's street, «Есаяна» would be a man's): such a pair is no place and never
   joins `_RU_PLACES`.
+- **D-080 · 2026-12-25 · `scripts/edge_streets.py` finds villages' streets after a fetch (LUY-155), and
+  an override's `at_edge` keeps the ones that are Yerevan's.** One Overpass query (4 MB, a second)
+  reads the boundary, the named roads within 400 m of it and the addresses within 700 m, as in
+  D-076; the build's own `Builder` says which roads are an entry's, so merges, `drop` and `outside`
+  mean the same in both. The unit is an entry in one district, with the roads of its name beyond the
+  edge that join it: a road the answer lacks lies far inside and settles the district as the
+  street's own. Listed: more metres outside than inside, or houses along the road outside and none
+  inside. A lane or dead end goes with its street, where that is dropped, `outside` or listed: one of
+  Arinj's met neither rule. The whole entry is listed only when nothing in its other districts speaks
+  for the city (a house of the name, a road far inside, a district given by hand), as "all" invites a
+  `drop`.
+  `at_edge` takes districts, not a yes: a village's road that later brings the street another
+  district is listed again. Measured: without LUY-151's overrides the script finds all its 32 dropped
+  streets and both `outside` districts, and nothing that D-076 had not settled but one: Gevorg Chaush
+  Street had Davtashen through a way of Kasakh whose name has no type word (6 m of 420 inside, 11
+  houses outside); now `outside`. Kept by `at_edge`: four highways and the Petros Duryan block's 12th and
+  15th streets, for D-076's reasons; the rest of D-076's kept streets have more road inside than outside,
+  or roads far inside. Alternatives: areas on the server (no lengths); a geometry library (a dependency for 60 lines); a
+  baseline file of known findings (a second place for what the overrides say, without a reason).
+  Limits: blocks are not looked at, and the snapshot and the answer must be of about one time (roads
+  of the edge the answer lacks are named). Review: the reviewer agent showed that the first version
+  said "all" of a street with its own houses in another district, passed over lanes spelt with a
+  genitive («… փողոցի 1-ին փակուղի») or in an `outside` district, and let one address anywhere in the
+  district hide a street whose houses are all outside. The security-auditor agent showed that text of
+  a hostile server which no check reads reached the terminal through the traceback of writing the
+  file, that names of shops stayed on disk, and that a zigzag boundary within the caps would run for hours:
+  the parser now rebuilds the answer of the fields that are read, points must lie near Yerevan, and
+  reading ends after a minute.

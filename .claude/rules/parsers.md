@@ -105,7 +105,8 @@ addresses resolved correctly on 30 real announcements
     (Վերին Անտառային, D-077). A name that is found may stand on the wrong road: compare a way's
     earlier names (`openstreetmap.org/api/0.6/way/<id>/history.json`) with the decision's old one
     (OSM had shifted Aygestan's 1st and 2nd, D-077). A way at the city's edge may be a village's street: look where its houses are; `drop` it, or name the
-    district in `outside` when only that district's way is the village's (D-076). The city's toponym register
+    district in `outside` when only that district's way is the village's (D-076), or in `at_edge` when
+    the street is Yerevan's all the same (D-080; `edge_streets.py` below lists them). The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
     (the database maker's right, D-068); a previous name there is an alias of the
     street at its place. ENA's archived logs (Wayback Machine, since June 2019; read in memory, they
@@ -123,6 +124,11 @@ addresses resolved correctly on 30 real announcements
     nearly every month. Open each and settle its names as above. The site has slips (584-Ն twice):
     compare number and link. It stops at a list that may have lost items: never loosen a check to
     get past it, look at the page. A new type word in the directory's names joins its `STREET`.
+  - With every `fetch_streets.py`, right after it: `uv run python scripts/edge_streets.py` (D-080)
+    lists the entries, and the districts of entries, that look a village's: most of the road or all
+    houses beyond the city's boundary. Settle each as above and run it again with `--saved` (no
+    request) until it lists nothing. "Not in the answer" on stderr: OSM has changed since the
+    snapshot; fetch again, or such a road counts as one far inside. Blocks are not looked at.
   - After a fetch or an override: `--dry-run --limit 0`, read the review list and the diff,
     settle what can be settled in the overrides, then build and commit both files.
   - An old name is an alias only when the whole street carries it and no other entry has the

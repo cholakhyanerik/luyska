@@ -72,6 +72,7 @@ RETRY_AFTER_MAX: Final = 300.0
 RETRY_STATUSES: Final = frozenset({429, 500, 502, 503, 504})
 ENCODINGS: Final = ((), ("identity",), ("gzip",), ("deflate",))  # one layer at most
 TIMESTAMP: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+STAMPS: Final = ("timestamp_osm_base", "timestamp_areas_base")  # the second: a query of areas
 # What our `out` statements produce; any other key means a different or hostile server.
 ELEMENT_KEYS: Final = frozenset({"type", "id", "tags", "center", "lat", "lon"})
 RANGES: Final = {"lat": 90, "lon": 180}
@@ -107,6 +108,7 @@ for.p (t["addr:place"]) {{ make addr_place name=_.val, count=count(nwr); out; }}
 
 Answer = dict[str, Any]
 Check = Callable[[Answer], None]
+Parse = Callable[[bytes], Answer]
 
 
 class FetchError(RuntimeError):
@@ -164,7 +166,7 @@ def _refuse_constant(name: str) -> float:
     raise ValueError(name)  # NaN / Infinity: not JSON, and not a coordinate
 
 
-def _is_text(value: object) -> bool:
+def is_text(value: object) -> bool:
     if not isinstance(value, str):
         return False
     try:
@@ -174,7 +176,7 @@ def _is_text(value: object) -> bool:
     return True
 
 
-def _coordinates_ok(point: Mapping[str, object]) -> bool:
+def coordinates_ok(point: Mapping[str, object]) -> bool:
     return all(
         type(value) in (int, float) and -RANGES[key] <= value <= RANGES[key]  # type: ignore[operator]
         for key, value in point.items()
@@ -182,21 +184,26 @@ def _coordinates_ok(point: Mapping[str, object]) -> bool:
     )
 
 
-def _element_ok(e: object) -> bool:
+def element_ok(e: object) -> bool:
     if not (isinstance(e, dict) and e.keys() <= ELEMENT_KEYS):
         return False
-    if not (_is_text(e.get("type")) and type(e.get("id")) is int):
+    if not (is_text(e.get("type")) and type(e.get("id")) is int):
         return False
     tags = e.get("tags", {})
-    if not (isinstance(tags, dict) and all(_is_text(k) and _is_text(v) for k, v in tags.items())):
+    if not (isinstance(tags, dict) and all(is_text(k) and is_text(v) for k, v in tags.items())):
         return False
     center = e.get("center", {})
     if not (isinstance(center, dict) and center.keys() <= RANGES.keys()):
         return False
-    return _coordinates_ok(e) and _coordinates_ok(center)
+    return coordinates_ok(e) and coordinates_ok(center)
 
 
-def parse_answer(body: bytes) -> Answer:
+def parse_answer(
+    body: bytes,
+    *,
+    well_formed: Callable[[object], bool] = element_ok,
+    stamps: Sequence[str] = STAMPS,
+) -> Answer:
     """Overpass JSON: checked elements and strict timestamps; a `remark` means a failed run."""
     try:
         data = json.loads(body, parse_constant=_refuse_constant)
@@ -209,19 +216,26 @@ def parse_answer(body: bytes) -> Answer:
     elements = data.get("elements")
     if not isinstance(elements, list):
         raise RetryableError("answer has no element list")
-    if not all(_element_ok(e) for e in elements):
+    if not all(well_formed(e) for e in elements):
         raise RetryableError("answer has a malformed element")
     osm3s = data.get("osm3s")
     if not isinstance(osm3s, dict):
         raise RetryableError("answer has no data timestamps")
-    for key in ("timestamp_osm_base", "timestamp_areas_base"):  # every query uses areas
+    for key in stamps:
         value = osm3s.get(key)
         if not (isinstance(value, str) and TIMESTAMP.fullmatch(value)):
             raise RetryableError(f"answer has no valid {key}")
     return data
 
 
-def post_once(client: httpx.Client, endpoint: str, query: str, *, limit: int) -> tuple[Answer, int]:
+def post_once(
+    client: httpx.Client,
+    endpoint: str,
+    query: str,
+    *,
+    limit: int,
+    parse: Parse = parse_answer,
+) -> tuple[Answer, int]:
     """One attempt; return the checked answer and its size in bytes."""
     deadline = time.monotonic() + ATTEMPT_DEADLINE
     try:
@@ -241,7 +255,7 @@ def post_once(client: httpx.Client, endpoint: str, query: str, *, limit: int) ->
             body = read_capped(response, limit=limit, deadline=deadline)
     except httpx.RequestError as exc:  # network errors and undecodable bodies
         raise RetryableError(type(exc).__name__) from None
-    return parse_answer(body), len(body)
+    return parse(body), len(body)
 
 
 class Fetcher:
@@ -254,8 +268,10 @@ class Fetcher:
         attempts: int = ATTEMPTS,
         sleep: Callable[[float], None] = time.sleep,
         log: Callable[[str], None] = print,
+        parse: Parse = parse_answer,
     ) -> None:
         self.client = client
+        self.parse = parse
         self.attempts = attempts
         self.sleep = sleep
         self.log = log
@@ -269,7 +285,11 @@ class Fetcher:
             endpoint = ENDPOINTS[index]
             try:
                 answer, size = post_once(
-                    self.client, endpoint, query, limit=min(MAX_ANSWER, self.budget)
+                    self.client,
+                    endpoint,
+                    query,
+                    limit=min(MAX_ANSWER, self.budget),
+                    parse=self.parse,
                 )
                 check(answer)
             except RetryableError as exc:

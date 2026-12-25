@@ -339,7 +339,7 @@
     "general-nver-safaryan-street": {"name_hy": "Գեներալ Նվեր Սաֆարյանի փողոց", "name_ru": "улица Генерала Нвера Сафаряна", "name_en": "General Nver Safaryan Street", "districts": ["avan"], "aliases_hy": ["Գեներալ Սաֆարյանի փողոց", "Նվեր Սաֆարյան փողոց"]},
     "getar-street": {"name_hy": "Գետառի փողոց", "name_ru": "улица Гетар", "name_en": "Getar Street", "districts": ["kentron"]},
     "gevorg-chaush-square": {"name_hy": "Գևորգ Չաուշի հրապարակ", "name_ru": "площадь Геворга Чауша", "name_en": "Gevorg Chaush Square", "districts": ["ajapnyak"]},
-    "gevorg-chaush-street": {"name_hy": "Գևորգ Չաուշի փողոց", "name_ru": "улица Геворга Чауша", "name_en": "Gevorg Chaush Street", "districts": ["ajapnyak", "davtashen"], "aliases_hy": ["Գևորգ Չաուշ"]},
+    "gevorg-chaush-street": {"name_hy": "Գևորգ Չաուշի փողոց", "name_ru": "улица Геворга Чауша", "name_en": "Gevorg Chaush Street", "districts": ["ajapnyak"], "aliases_hy": ["Գևորգ Չաուշ"]},
     "gevorg-emin-street": {"name_hy": "Գևորգ Էմին փողոց", "name_ru": "улица Геворга Эмина", "name_en": "Gevorg Emin Street", "districts": ["kentron"]},
     "gevorg-jahukyan-street": {"name_hy": "Գևորգ Ջահուկյան փողոց", "name_ru": "улица Геворга Джаукяна", "name_en": "Gevorg Jahukyan Street", "districts": ["kentron", "nork-marash"], "aliases_hy": ["Այգեստան 11-րդ փողոց"], "aliases_ru": ["11-я улица Айгестана"], "aliases_en": ["Aygestan 11th street"]},
     "gevorg-kochar-street": {"name_hy": "Գևորգ Քոչարի փողոց", "name_ru": "улица Геворга Кочара", "name_en": "Gevorg Kochar Street", "districts": ["kentron"]},

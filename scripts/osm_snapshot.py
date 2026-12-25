@@ -493,6 +493,16 @@ class _Loader:
         )
 
 
+def clean_tags(raw: Mapping[str, str], ref: str) -> dict[str, str]:
+    """An element's tags as the snapshot's loader keeps them, for another answer of Overpass."""
+    return _Loader().tags(raw, ref)
+
+
+def clean_name(value: str) -> str | None:
+    """A name as the loader keeps it, or None when it drops it."""
+    return _Loader().name(value, "", "")
+
+
 def parse(data: object) -> Snapshot:
     """Check and clean a decoded snapshot (see the module docstring)."""
     return _Loader().snapshot(data)

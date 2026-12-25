@@ -1183,6 +1183,8 @@ def test_a_malformed_overrides_file_is_refused(tmp_path: Path, text: str, messag
         ("Ա", {"why": "x", "districts": ["centre"]}, "districts are not slugs of"),
         ("Ա", {"why": "x", "outside": ["centre"]}, "outside are not slugs of"),
         ("Ա", {"why": "x", "districts": ["avan"], "outside": ["avan"]}, "both in districts and in"),
+        ("Ա", {"why": "x", "at_edge": ["centre"]}, "at_edge are not slugs of"),
+        ("Ա", {"why": "x", "at_edge": ["avan"], "outside": ["avan"]}, "both in at_edge and in"),
         ("Ա", {"why": "x", "drop": "no"}, "drop is not true or false"),
     ],
 )
@@ -1785,3 +1787,5 @@ def test_the_directory_was_built_with_the_committed_overrides(
         assert linked <= set(entry["districts"])
         outside = {fetch_streets.DISTRICT_SLUGS[district] for district in item.outside}
         assert outside.isdisjoint(entry["districts"]), item.name
+        at_edge = {fetch_streets.DISTRICT_SLUGS[district] for district in item.at_edge}
+        assert at_edge <= set(entry["districts"]), item.name

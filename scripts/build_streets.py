@@ -48,7 +48,9 @@ Their fields:
   none), in the directory's wording (a test checks), `slug`, `merge` (names in the snapshot that
   mean this entry: their elements join it, the spellings become aliases), `aliases`, `districts`
   (slugs, added), `outside` (slugs of districts at whose edge the name is a neighbouring village's
-  street: its elements and addresses there do not count), `drop` (true: no entry), `merge_in`
+  street: its elements and addresses there do not count), `at_edge` (slugs of districts at whose
+  edge the street leaves the city and is Yerevan's all the same: `edge_streets.py` lists it no
+  more; the build makes nothing of it), `drop` (true: no entry), `merge_in`
   (`{"<district slug>": [names]}`: as `merge`, but only the elements and addresses in that
   district, for a name that is another street's
   elsewhere: Nor Nork's «Հովհաննիսյան փողոց» is a way of Աշոտ Հովհաննիսյանի; the name is no alias
@@ -207,6 +209,7 @@ class Override:
     former: tuple[str, ...] = ()
     districts: frozenset[int] = frozenset()  # relation ids
     outside: frozenset[int] = frozenset()  # the same
+    at_edge: frozenset[int] = frozenset()  # the same
     drop: bool = False
 
 
@@ -228,7 +231,8 @@ class Overrides(NamedTuple):
 _NAME_FIELDS: Final = {"name_ru": RU, "name_en": EN}
 _DISTRICT_FIELDS: Final = {"name_hy": HY, **_NAME_FIELDS}
 _FIELDS: Final = frozenset(
-    {"why", "slug", "merge", "merge_in", "aliases", "former", "districts", "outside", "drop"}
+    {"why", "slug", "merge", "merge_in", "aliases", "former", "districts", "outside", "at_edge"}
+    | {"drop"}
     | _NAME_FIELDS.keys()
 )
 
@@ -331,7 +335,8 @@ def _override(name: str, value: object) -> Override:
     if slug is not None and not _is_slug(slug):
         raise BuildError(f"{where}: slug is not lower-case Latin words joined by hyphens")
     districts, outside = raw.get("districts", []), raw.get("outside", [])
-    for key, slugs in (("districts", districts), ("outside", outside)):
+    at_edge = raw.get("at_edge", [])
+    for key, slugs in (("districts", districts), ("outside", outside), ("at_edge", at_edge)):
         if not (
             isinstance(slugs, list)
             and all(isinstance(slug, str) and slug in DISTRICT_OF for slug in slugs)
@@ -339,6 +344,8 @@ def _override(name: str, value: object) -> Override:
             raise BuildError(f"{where}: {key} are not slugs of pinned districts")
     if not set(districts).isdisjoint(outside):
         raise BuildError(f"{where}: a district is both in districts and in outside")
+    if not set(at_edge).isdisjoint(outside):
+        raise BuildError(f"{where}: a district is both in at_edge and in outside")
     merge_in = raw.get("merge_in", {})
     if not (isinstance(merge_in, dict) and merge_in.keys() <= DISTRICT_OF.keys()):
         raise BuildError(f"{where}: merge_in is not names by slugs of pinned districts")
@@ -363,6 +370,7 @@ def _override(name: str, value: object) -> Override:
         former=_name_list(raw.get("former", []), f"{where}, former"),
         districts=frozenset(DISTRICT_OF[slug] for slug in districts),
         outside=frozenset(DISTRICT_OF[slug] for slug in outside),
+        at_edge=frozenset(DISTRICT_OF[slug] for slug in at_edge),
         drop=drop,
     )
 
