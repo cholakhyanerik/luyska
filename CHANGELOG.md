@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.27] - 2026-12-25
+
+### Changed
+- The current Russian names of Nork's and Nerkin Charbakh's streets and lanes write the place one way,
+  undeclined: «3-я улица Норк», «1-й переулок 10-й улицы Неркин Чарбах» (15 names). The search
+  finds either form, and «улица Норк» now finds Nork Street first (LUY-133, D-075).
+
+### Fixed
+- An old name with a number, typed in full, finds its street first: «8-я улица Норк» listed a
+  street of Nor Nork's 8th block before Eduard Isabekyan Street.
+
 ## [0.3.26] - 2026-12-25
 
 ### Added

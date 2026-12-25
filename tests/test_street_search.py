@@ -356,3 +356,16 @@ def test_load_search_reads_one_citys_names(db: SQLAlchemy) -> None:
     assert index.search("Leninakan")[0].name == "Leninakan street"  # the old name, to show
     (hit,) = load_search(db.session, village.id).search("Abov")
     assert db.session.get(Street, hit.street_id).city_id == village.id
+
+
+def test_an_old_numbered_name_typed_in_full_comes_before_a_longer_name() -> None:
+    """LUY-133's review: «8-я улица Норк», now Eduard Isabekyan Street, was listed after the 2nd
+    street of Nor Nork's 8th block, whose name holds the same words among others."""
+    longer = SearchName(1, "2-я улица Шрджадардзаин 8-го массива Нор Норка")
+    renamed = SearchName(2, "8-я улица Норк", alias=True)
+    index = StreetSearch([longer, SearchName(2, "улица Эдуарда Исабекяна"), renamed])
+    for query in ("8-я улица Норк", "8-я улица Норка", "Норк 8-я"):
+        assert [hit.street_id for hit in index.search(query)] == [2, 1], query
+    # A present name typed in full still comes first.
+    present = StreetSearch([longer, renamed, SearchName(3, "8-я улица Норка")])
+    assert [hit.street_id for hit in present.search("8-я улица Норк")] == [3, 2, 1]

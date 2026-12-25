@@ -2041,3 +2041,18 @@ Format: `D-NNN · date · decision` — why; alternatives.
   found that a surname in small letters, glued to a house number, was shown in the house text, before
   this task too: small letters are shown only when they are a house word of a short list. None of the
   4 449 rows and places of the fixtures moved with these fixes.
+- **D-075 · 2026-12-25 · Nork and Nerkin Charbakh stay undeclined in the Russian names of their
+  streets and lanes (LUY-133): «3-я улица Норк», «улица Норк», «11-я улица Неркин Чарбах».** Why:
+  D-044 leaves place names undeclined, 25 of Nerkin Charbakh's 26 streets were so already, and
+  «улица Норка» also reads as the mink's street. Other phrases keep their case: «массив Нор Норка»,
+  «проезд Старого и Нового Норка», «шоссе Чарбаха». Set name by name in the overrides, held by a test: a
+  spelling in `words` («Норка» → «Норк») would rewrite those phrases too. Measured: 15 names
+  changed; of 181 searches in both forms all find their own street first (177 before). Haghtanak's
+  1st street went the other way in LUY-150, as all of its series is declined; the series still
+  mixed are LUY-154. Alternatives: declining both (12 of 16 lanes were, but 27 streets were not).
+  Old names (`aliases_ru`) keep the form of their source («17-я улица Норка»): they are there to
+  match what is written, and the search takes both forms alike. Review: the reviewer agent showed
+  that the test passed over lanes of the place itself («8-й переулок Неркин Чарбах»), and that «8-я
+  улица Норк», an old name typed in full, was found after a longer name with the same words: with an
+  ordinal typed, own names that hold more words come later (8 of 14 341 first hits moved, each to
+  the street or block typed in full).

@@ -372,7 +372,7 @@ wheels = [
 
 [[package]]
 name = "luyska"
-version = "0.3.26"
+version = "0.3.27"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },

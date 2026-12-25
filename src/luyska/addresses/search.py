@@ -27,11 +27,12 @@ People type addresses, so not every word has to be in the name:
 
 The order: guesses last; the query's type; numbers that only begin like the typed one («11» for
 «1») later; own names before aliases, but for an alias typed in full («Հաղթանակի փողոց»); how the
-words match (whole, beginnings, sounds); numbered streets and lanes nobody asked for later («Баг» is
-Marshal Baghramyan Avenue before Bagrevand 17th Street); own names before the aliases typed in full;
-a name's first word before its later ones; names with the number before those without; the
-same order of words; streets, then blocks, squares and stations, then lanes and dead ends; a word
-as typed before another ending of it; shorter names; the alphabet.
+words match (whole, beginnings, sounds); numbered streets and lanes nobody asked for later («Баг»
+is Marshal Baghramyan Avenue before Bagrevand 17th Street); own names before the aliases typed in
+full, unless an ordinal is typed and they hold more words; a name's first word before its later
+ones; names with the number before those without; the same order of words; streets, then blocks,
+squares and stations, then lanes and dead ends; a word as typed before another ending of it;
+shorter names; the alphabet.
 """
 
 from bisect import bisect_left
@@ -280,7 +281,8 @@ class StreetSearch:
                 aside = _GROUP.get(name.type) == _PARTS and name.type is not street_type
                 other = sum(word not in name.words for word, *_ in asked if not _is_number(word))
                 in_full = named and match[0] == _WHOLE and len(found) == name.length
-                in_full = in_full and not aside and not other
+                # Word for word, but for an ordinal's place: «8-я улица Норка» is «… Норк» too.
+                in_full = in_full and not aside and (ordinal or not other)
                 rank = (
                     match[0] == _GUESS,
                     street_type is not None and name.type is not street_type,
@@ -290,7 +292,9 @@ class StreetSearch:
                     name.alias and not in_full,
                     match[0],
                     (name.numbered and not numbers) or aside,
-                    name.alias,
+                    # An own name that holds the ordinal typed among other words comes after an
+                    # old name typed in full: «8-я улица Норк».
+                    1 if name.alias else 2 * (ordinal and len(found) < name.length),
                     *match[:3],
                     without_number,
                     match[3],

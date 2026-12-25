@@ -5,6 +5,7 @@ import dataclasses
 import importlib.util
 import json
 import random
+import re
 import sys
 import time
 from collections import defaultdict
@@ -1714,6 +1715,19 @@ def test_the_directory_holds_the_cases_the_rules_came_from(
     assert "Լենինականի փողոց" in by_name["Սեբաստիայի փողոց"]["aliases_hy"]
     assert "Լենինգրադյան փողոց" in by_name["Քըրք Քըրքորյանի փողոց"]["aliases_hy"]
     assert directory["streets"]["marshal-baghramyan-avenue"]["name_hy"] == "Մարշալ Բաղրամյան պողոտա"
+
+
+@pytest.mark.parametrize("place", ["Норк", "Неркин Чарбах"])
+def test_a_series_writes_its_place_one_way_in_russian(
+    directory: dict[str, Any], place: str
+) -> None:
+    """LUY-133, D-075: undeclined in the streets and the lanes of both. OSM has both forms, so a new
+    name after a fetch may need its override."""
+    names = [entry["name_ru"] for entry in directory["streets"].values()]
+    of_the_series = re.compile(rf"(?:.* )?(?:улиц[аы]|переулок|тупик) {place}(а?)")
+    found = {name: match[1] for name in names if (match := of_the_series.fullmatch(name))}
+    assert len(found) > 5
+    assert [name for name, ending in found.items() if ending] == []
 
 
 def test_the_directory_was_built_with_the_committed_overrides(
