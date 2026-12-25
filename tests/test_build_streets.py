@@ -874,6 +874,25 @@ def test_a_name_merges_into_another_entry_in_one_district_only() -> None:
     assert (bare,) in [(text,) for _, text in reviewed(built, streets.STALE)]
 
 
+def test_a_villages_street_at_a_districts_edge_does_not_count() -> None:
+    """LUY-151: Overpass gives a district each way that touches it, so a street of Kasakh made
+    Andranik Street one of Davtashen too."""
+    name = "Անդրանիկի փողոց"
+    edge = [way(2, name), street_address(name, 5)]
+    assert len(entry(build(way(1, name), next_door=edge), name)["districts"]) == 2
+    outside = override(name, outside=[fetch_streets.DISTRICT_SLUGS[NEXT_DOOR]])
+    built = build(way(1, name), next_door=edge, overrides=[outside])
+    assert entry(built, name)["districts"] == [KENTRON]
+    assert reviewed(built, streets.STALE) == []
+    # A way of both districts does not bring the village's back (review).
+    both = way(3, name)
+    built = build(both, next_door=[both, *edge], overrides=[outside])
+    assert entry(built, name)["districts"] == [KENTRON]
+    # One that leaves nothing out is stale.
+    ((_, text),) = reviewed(build(way(1, name), overrides=[outside]), streets.STALE)
+    assert text == fetch_streets.DISTRICT_SLUGS[NEXT_DOOR]
+
+
 def test_a_merge_in_needs_pinned_districts_and_one_target() -> None:
     with pytest.raises(streets.BuildError, match="merge_in is not names by slugs"):
         override("Աշոտ Հովհաննիսյան փողոց", merge_in={"nowhere": ["Հովհաննիսյան փողոց"]})
@@ -1162,6 +1181,8 @@ def test_a_malformed_overrides_file_is_refused(tmp_path: Path, text: str, messag
         ("Ա", {"why": "x", "districts": [13404218]}, "districts are not slugs of"),
         ("Ա", {"why": "x", "districts": [[]]}, "districts are not slugs of"),
         ("Ա", {"why": "x", "districts": ["centre"]}, "districts are not slugs of"),
+        ("Ա", {"why": "x", "outside": ["centre"]}, "outside are not slugs of"),
+        ("Ա", {"why": "x", "districts": ["avan"], "outside": ["avan"]}, "both in districts and in"),
         ("Ա", {"why": "x", "drop": "no"}, "drop is not true or false"),
     ],
 )
@@ -1754,3 +1775,5 @@ def test_the_directory_was_built_with_the_committed_overrides(
         assert {*item.merge, *item.aliases, *item.former} <= aliases, item.name
         linked = {fetch_streets.DISTRICT_SLUGS[district] for district in item.districts}
         assert linked <= set(entry["districts"])
+        outside = {fetch_streets.DISTRICT_SLUGS[district] for district in item.outside}
+        assert outside.isdisjoint(entry["districts"]), item.name

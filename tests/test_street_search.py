@@ -61,12 +61,13 @@ def search(names: Iterable[str], query: str) -> list[str]:
 @pytest.mark.parametrize(
     ("query", "first"),
     [
-        ("Баг", "baghramyan-street"),
-        ("Bagh", "baghramyan-street"),
-        ("Bagramian", "baghramyan-street"),
-        ("Baghrami", "baghramyan-street"),
-        ("БАГРАМЯНА", "baghramyan-street"),
-        ("ул. Баг", "baghramyan-street"),
+        ("Баг", "bagratunyats-avenue"),  # a first word, before Marshal Baghramyan's
+        ("ул. Баг", "bagrevand-street"),
+        ("Baghr", "marshal-baghramyan-avenue"),  # Parakar's street was first (LUY-151)
+        ("Bagramian", "marshal-baghramyan-avenue"),
+        ("Baghrami", "marshal-baghramyan-avenue"),
+        ("БАГРАМЯНА", "marshal-baghramyan-avenue"),
+        ("улица Баграмяна", "marshal-baghramyan-avenue"),
         ("Baghramyan poxota", "marshal-baghramyan-avenue"),  # the type chooses
         ("проспект Баграмяна", "marshal-baghramyan-avenue"),
         ("улица Комитаса", "komitas-avenue"),  # a wrong type hides nothing
@@ -90,7 +91,8 @@ def search(names: Iterable[str], query: str) -> list[str]:
         ("Nork 9th street", "sargis-baghdasaryan-street"),  # an ordinal: the old numbered name
         ("1-я улица Неркин Шенгавит", "hovhannes-grigoryan-street"),  # not the 11th
         # Addresses, not names (review of LUY-021).
-        ("Абовяна 2", "abovyan-street"),  # though another street is numbered 2
+        ("Абовяна 2", "abovyan-street"),
+        ("Чарбах 2", "charbakh-highway"),  # though Nerkin Charbakh has a 2nd street
         ("пр. Баграмяна 2", "marshal-baghramyan-avenue"),
         ("5 Abovyan St", "abovyan-street"),
         ("Абовяна д. 5", "abovyan-street"),
@@ -120,7 +122,7 @@ def test_the_best_street_is_first(directory: Directory, query: str, first: str |
 @pytest.mark.parametrize("query", ["Bagh", "Баг", "Բաղ", "Bagramian", "բաղրամյան", "Bagrami"])
 def test_baghramyan_in_every_script(directory: Directory, query: str) -> None:
     found = directory.search(query)
-    assert {"baghramyan-street", "marshal-baghramyan-avenue"} <= set(found)
+    assert "marshal-baghramyan-avenue" in found
 
 
 @pytest.mark.parametrize(
@@ -350,7 +352,10 @@ def test_load_search_reads_one_citys_names(db: SQLAlchemy) -> None:
     db.session.flush()
     yerevan_id = db.session.scalar(sa.select(City.id).where(City.slug == "yerevan"))
     index = load_search(db.session, yerevan_id)
-    for query, slug in (("Баграмяна", "baghramyan-street"), ("Leninakan", "sebastia-street")):
+    for query, slug in (
+        ("Баграмяна", "marshal-baghramyan-avenue"),
+        ("Leninakan", "sebastia-street"),
+    ):
         hit = index.search(query)[0]
         assert db.session.get(Street, hit.street_id).slug == slug
     assert index.search("Leninakan")[0].name == "Leninakan street"  # the old name, to show

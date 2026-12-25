@@ -28,11 +28,11 @@ People type addresses, so not every word has to be in the name:
 The order: guesses last; the query's type; numbers that only begin like the typed one («11» for
 «1») later; own names before aliases, but for an alias typed in full («Հաղթանակի փողոց»); how the
 words match (whole, beginnings, sounds); numbered streets and lanes nobody asked for later («Баг»
-is Marshal Baghramyan Avenue before Bagrevand 17th Street); own names before the aliases typed in
-full, unless an ordinal is typed and they hold more words; a name's first word before its later
-ones; names with the number before those without; the same order of words; streets, then blocks,
-squares and stations, then lanes and dead ends; a word as typed before another ending of it;
-shorter names; the alphabet.
+is Marshal Baghramyan Avenue before Bagratunyats Avenue 1st Lane); own names before the aliases
+typed in full, unless an ordinal is typed and they hold more words; a name's first word before its
+later ones; names with the number before those without; the same order of words; streets, then
+blocks, squares and stations, then lanes and dead ends; a word as typed before another ending of
+it; shorter names; the alphabet.
 """
 
 from bisect import bisect_left

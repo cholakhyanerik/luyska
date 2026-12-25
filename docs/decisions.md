@@ -2056,3 +2056,32 @@ Format: `D-NNN · date · decision` — why; alternatives.
   улица Норк», an old name typed in full, was found after a longer name with the same words: with an
   ordinal typed, own names that hold more words come later (8 of 14 341 first hits moved, each to
   the street or block typed in full).
+- **D-076 · 2026-12-25 · Villages' streets at the city's edge leave the directory (LUY-151): 33
+  entries are dropped: no house on them stands in Yerevan, and less than a fifth of their road lies
+  inside (but for Jrvezh's 3rd, which runs along the edge, and a dead end of Arinj's Abovyan block). Zoravar Andranik Street loses Davtashen and Paruyr Sevak
+  Street Ajapnyak, which they had through a village's way only: a new override field, `outside`.**
+  Why: Overpass gives a district every way that touches it, so 10 m of a Parakar street were
+  Yerevan's «Բաղրամյան փողոց», which took ENA's «ԲԱՂՐԱՄՅԱՆ փող.», surely, and the search's first place
+  from Marshal Baghramyan Avenue; so too Mashtots and Melkonyan. Method: one Overpass query (the
+  boundary, relation 364087, with the named ways within 400 m and the addresses within 700 m of it),
+  each entry's road and houses split at the boundary. For the 38 found, three checks: none of the
+  4 449 rows and places of the fixtures reaches one; the city's toponym register has none, looked up
+  by its one name, but for Siamanto; ENA's archived pages (29 of 2019–2026) list such names under the
+  villages («գ.ԱՐԳԱՎԱՆԴ, ԿԵՆՏՐՈՆԱԿԱՆ», «գ.ՔԱՍԱԽ, ՈՒՌԵՆԻՆԵՐԻ», «Ջրվեժ՝ Բագրևանդ թաղամաս»), never under
+  Yerevan. OSM's `addr:city` was no help: it says Yerevan for Jrvezh's Bagrevand houses.
+  The snapshot counts one address in the city for three of the names: two buildings that cross the
+  line, and «Մելքոնյան 11/4», 300 m from that street beside Tevosyan Street 73/3. Kept, though
+  long parts or houses lie outside: the highways (Yerevan–Meghri, –Dilijan, –Kanakeravan, –Gyumri,
+  Masis–Yerevan, Bardzrashen–Nubarashen, Artashat–Sevan, Lanjazat–Nubarashen: no other street has
+  their names, and they are the city's roads up to its edge); the 12th and 15th streets of the Petros
+  Duryan block, a third of whose road lies in Avan beside the block's houses; Siamanto Street, which
+  the register has in the Vahagni block, 23 m from OSM's way; the Bagrevand block, partly in Nor Nork;
+  and every street with houses on both sides. With Jrvezh's Melkonyan gone and the register's «Մ.
+  Մելքոնյան փողոց» on the avenue's line, «Մոնթե Մելքոնյան փողոց» is the avenue's alias (D-058 had no
+  room for it). Measured: one fixture row moved, that name's, from possibly to surely. Cost: whoever
+  lives in Jrvezh's Bagrevand and calls it Yerevan finds no street until «Regions»; ENA lists their
+  outages under Jrvezh, which we store as lines. A database seeded before keeps the 33 rows: delete
+  them there (D-062). Alternatives: keeping them as "possibly" (the search would still offer them);
+  dropping by length alone (Vahan Teryan Street has 18 houses inside and 1.2 km outside).
+  Review: the reviewer agent showed that a way touching an `outside` district and another one
+  brought the first back, and that a test of the search had lost its rival street with the drop.

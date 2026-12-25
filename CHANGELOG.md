@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.28] - 2026-12-25
+
+### Removed
+- 33 streets of villages around Yerevan (Argavand, Parakar, Kasakh, Arinj, Jrvezh, Aynthap …) that
+  only touch the city's edge, their houses outside it: «Կենտրոնական փողոց», «1-ին փողոց», nine
+  streets of Jrvezh's Bagrevand block and others. They come back with «Regions», as the villages'
+  (LUY-151, D-076).
+
+### Fixed
+- «Բաղրամյան փողոց», «Մաշտոցի փողոց» and «Մելքոնյան փողոց» in Yerevan reach the avenues: each surely
+  meant a village's street before, which the search listed first, too.
+- «ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.» surely is Monte Melkonyan Avenue.
+- Zoravar Andranik Street is no longer in Davtashen, nor Paruyr Sevak Street in Ajapnyak.
+
 ## [0.3.27] - 2026-12-25
 
 ### Changed

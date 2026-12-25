@@ -345,7 +345,8 @@ class StreetMatcher:
                 text, typed = _parent_name(name)
                 matches = self.match(text) if text else ()
                 if typed:  # the street's type is named: it must be sure
-                    found.update(filter(None, (sure_match(matches),)))
+                    if (sure := sure_match(matches)) is not None:
+                        found.add(sure)
                 else:  # «Բաղրամյան 1-ին փակուղի»: any street of that name
                     found.update(m.street_id for m in matches)
             found.discard(way_id)

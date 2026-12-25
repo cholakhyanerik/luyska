@@ -8,9 +8,9 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-151, LUY-146, LUY-153, LUY-154
+- **Next up:** LUY-146, LUY-153, LUY-154, LUY-155
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
-- **Next free ID:** LUY-155
+- **Next free ID:** LUY-156
 
 ---
 
@@ -23,14 +23,14 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Depends: LUY-146
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
-- **LUY-151** `research` `S` — Streets of villages in Yerevan's directory
-  - Done when: each entry whose ways lie at the city's edge and whose houses stand outside it is dropped with its reason or kept with its evidence (`Սարալանջի փողոց` was Argavand's, D-072): «Կենտրոնական 1-ին փողոց» (54 m in Malatia-Sebastia; Argavand has a Կենտրոնական series) and «Կենտրոնական փողոց» first, then every entry whose ways inside the city are short beside the whole way; the boundary from OSM (relation 364087); no planned place or log row of the fixtures loses its street.
 - **LUY-152** `chore` `XS` — The older streets of Nor Kharberd's Dzor and Ajapnyak blocks
   - Done when: the Dzor block's 1st to 6th streets, whose 4th council decision 489-Ն names as existing (the block and its 7th to 10th are there since D-072; «Ձորի թաղամասի 4-րդ փողոց» finds nothing), and the Ajapnyak block's are entries with the register's line looked up one name at a time, or aliases where OSM has the road (D-072: measure), and «Նոր Խարբերդ 4 փողոց» still means Kharberd's 4th.
 - **LUY-153** `research` `XS` — ENA's names of 2026-12-25 that reach no street
   - Done when: each is an entry or alias with its evidence, or under `unidentified` with what was tried: «ՀԱՂԹԱՆԱԿ զբոսայգի», alone, with house 2 and with «հարակից» (the log's outage of 12:58: Victory Park in Kanaker-Zeytun; parks have no type word in `_TYPE_WORDS` or the build), and «ՆՈՐ ՄԱՐԱՇ թաղ. 95» (13:31; in neither the city's register nor OSM: read the rows of its start).
+- **LUY-155** `chore` `S` — A script that finds villages' streets after a fetch
+  - Done when: a script beside `fetch_streets.py` reads the city's boundary and the named ways and addresses along it from Overpass (one query, its answer checked and capped as the snapshot's) and lists each directory entry with most of its road or all of its houses outside, and each district an entry has only through such a way; entries dropped, kept with a reason or `outside` in the overrides are left out, so a list after a fetch holds only new ones (D-076 has the method); `parsers.md` names it beside `council_namings.py`.
 - **LUY-154** `chore` `S` — One Russian form of the place in the other numbered series
-  - Done when: the series that write their place both ways in `name_ru` have one form in streets and lanes, chosen as in D-075 (undeclined, unless nearly all of the series is declined) and held by `test_a_series_writes_its_place_one_way_in_russian`: Noragavit (8 streets «Норагавита», as «10-я улица Норагавита», and 7 «Норагавит»; its lanes «Норагавита»), Nor Aresh (38 streets «Нор Ареш», 2 «Нор Ареша», its lanes mostly «Нор Ареша»), Nerkin Shengavit's lanes, Jrashen's lanes, Mushavan (10 «Мушавана», 1 «Мушаван»), one lane of Kanaker, Aygestan's two lanes, and the ways of Arin Berd Street, Artsakh Avenue and Sevan Street; Haghtanak, Kharberd, Vardashen and Bagrevand are declined throughout and may stay. By a rule in `street_wording.py` if that is less than some 30 overrides.
+  - Done when: the series that write their place both ways in `name_ru` have one form in streets and lanes, chosen as in D-075 (undeclined, unless nearly all of the series is declined) and held by `test_a_series_writes_its_place_one_way_in_russian`: Noragavit (8 streets «Норагавита», as «10-я улица Норагавита», and 7 «Норагавит»; its lanes «Норагавита»), Nor Aresh (38 streets «Нор Ареш», 2 «Нор Ареша», its lanes mostly «Нор Ареша»), Nerkin Shengavit's lanes, Jrashen's lanes, Mushavan (10 «Мушавана», 1 «Мушаван»), one lane of Kanaker, Aygestan's two lanes, and the ways of Arin Berd Street, Artsakh Avenue and Sevan Street; Haghtanak, Kharberd and Vardashen are declined throughout and may stay. By a rule in `street_wording.py` if that is less than some 30 overrides.
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `S` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)

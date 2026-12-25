@@ -101,7 +101,8 @@ addresses resolved correctly on 30 real announcements
     road OSM has under another name, which neither the names nor a look at the map show: measure
     the register's line (one name) against OSM's ways. All of the OSM street → an alias, or
     `merge` / `merge_in` when OSM borrowed the name; a part → its own entry, no alias (D-072). A
-    way at the city's edge may be a village's street: look where its houses are. The city's toponym register
+    way at the city's edge may be a village's street: look where its houses are; `drop` it, or name the
+    district in `outside` when only that district's way is the village's (D-076). The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
     (the database maker's right, D-068); a previous name there is an alias of the
     street at its place. ENA's archived logs (Wayback Machine, since June 2019; read in memory, they
@@ -134,7 +135,7 @@ addresses resolved correctly on 30 real announcements
     overrides' `words` hold one spelling per word. Hand-made names are not rewritten: write them
     so already (a test checks every name and that none is missing), people's names declined in
     Russian; a place in a numbered series as the rest of the series: undeclined in Nork and Nerkin
-    Charbakh («3-я улица Норк», D-075), declined in Haghtanak, Kharberd, Vardashen, Bagrevand. After a fetch, read the new names: the rules fix wording, not wrong words. English follows the Armenian
+    Charbakh («3-я улица Норк», D-075), declined in Haghtanak, Kharberd, Vardashen. After a fetch, read the new names: the rules fix wording, not wrong words. English follows the Armenian
     type word: B-1 Block (թաղամաս) and B-1 Microdistrict (միկրոշրջան) are two places.
   - Slugs stay: an entry keeps its committed slug whatever OSM's English says (URLs; the seed
     updates by slug). To change one, set `slug` in the overrides.
@@ -213,7 +214,7 @@ addresses resolved correctly on 30 real announcements
   register disagree on a renaming, compare the lines (OSM swapped two of one day, D-067). A
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
-  փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058); one with
+  փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from another Մելքոնյան while the directory had one (D-058, D-076); one with
   an area's name is written as an address, with a comma («Վարդանյան փողոց, Հաղթանակ թաղամաս»): the
   matcher finds it whole only, else either word is taken for a first name (D-074). A name without a type
   word is found only whole, never shortened (it fits every type). A text without a type word or

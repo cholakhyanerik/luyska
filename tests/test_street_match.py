@@ -190,10 +190,14 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("Մ. ԱՄԻՐՅԱՆ փող.", [("king-pap-street", How.SURNAME)]),
         # An alias without a type word («Կոնդ») has its street's type.
         ("ԿՈՆԴԻ նրբ.", []),
-        # Review of LUY-123: an alias «Մոնթե Մելքոնյան փողոց» took the initials of any
-        # Մելքոնյան from the street of Nor Nork; the avenue stays a candidate by its type.
-        ("Մ. ՄԵԼՔՈՆՅԱՆ փող.", [("melkonyan-street", How.SURNAME)]),
-        ("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.NAME)]),
+        # LUY-151: villages' streets at the city's edge took these names from the avenues.
+        ("ԲԱՂՐԱՄՅԱՆ փող.", [("marshal-baghramyan-avenue", How.SHORTENED)]),
+        ("Մ. ՄԱՇՏՈՑԻ փող.", [("mesrop-mashtots-avenue", How.INITIALS)]),
+        ("Կենտրոնական փողոց", []),
+        ("1-ին փողոց", []),
+        # The register's street is the avenue, and the other Մելքոնյան was Jrvezh's.
+        ("Մ. ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.INITIALS)]),
+        ("ՄՈՆԹԵ ՄԵԼՔՈՆՅԱՆ փող.", [("monte-melkonyan-avenue", How.ALIAS)]),
         # LUY-136: Yerevan's own «Նոր Խարբերդ» (its horticultural area), as ENA and the city write
         # it; OSM lacks the 29th to 33rd streets.
         ("Նոր Խարբերդ այգեգործական 30 փողոց", [("kharberd-30th-street", How.ALIAS)]),
@@ -333,8 +337,7 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         ("Բ թաղամաս", []),
         ("Գ-3 թաղ.", [("nazarbekyan-block", How.SHORTENED)]),
         ("Վ. I փող.", [("vazgen-i-street", How.INITIALS)]),  # the letter rule is for blocks
-        # Review of LUY-140: the streets of Avan's blocks are no streets of these people.
-        ("Խաչատուր Աբովյանի փողոց", []),
+        # Review of LUY-140: the streets of Avan's block are no streets of this person.
         ("Պետրոս Դուրյան փողոց", []),
         ("Նոր Արեշի նրբ.", []),  # lanes of its 11th, 20th and 50th streets
         # LUY-138: without a type word or a number, a street's own unnumbered lane is not meant;
@@ -669,7 +672,10 @@ def test_a_way_is_of_the_street_its_names_mean(directory: Directory) -> None:
 
     assert way_of("hrachya-acharyan-street-2nd-dead-end", "hrachya-acharyan-street")
     assert way_of("marshal-baghramyan-avenue-2nd-lane", "marshal-baghramyan-avenue")
-    assert not way_of("marshal-baghramyan-avenue-2nd-lane", "baghramyan-street")
+    avenue = "Մարշալ Բաղրամյան պողոտա"
+    made_up = matcher(avenue, f"{avenue} 2-րդ նրբանցք", "Բաղրամյան փողոց")
+    assert made_up.is_way_of(1, 0)
+    assert not made_up.is_way_of(1, 2)
     assert way_of("raphael-lemkin-street", "marshal-baghramyan-avenue")  # «Բաղրամյան 1-ին փակուղի»
     assert not way_of("raphael-lemkin-street", "kor-street")
     # «Ռուբինյանց փողոց նրբ»: «նրբ» without its period names no type, so no parent is known.

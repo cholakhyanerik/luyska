@@ -150,7 +150,12 @@ def test_a_way_that_is_a_street_is_the_target_street(directory: SQLAlchemy) -> N
 
 def test_a_way_of_another_street_is_only_possibly_meant(directory: SQLAlchemy) -> None:
     """LUY-027's review: "<street> <way>" alone loses the street's type and first names, and
-    found the avenue's 2nd lane for Բաղրամյան փողոց, sure; that street's residents got nothing."""
+    found the avenue's 2nd lane for Բաղրամյան փողոց, sure; that street's residents got nothing.
+    (The street was Parakar's and left the directory, LUY-151: a made-up one stands in.)"""
+    yerevan_id = directory.session.scalar(sa.select(City.id).where(City.slug == "yerevan"))
+    street = Street(city_id=yerevan_id, slug="baghramyan-street", name_hy="Բաղրամյան փողոց")
+    directory.session.add(street)
+    directory.session.flush()
     assert found(directory, yerevan("ԲԱՂՐԱՄՅԱՆ փող.", "2 նրբ. 5")) == (
         [
             ("yerevan", None, "marshal-baghramyan-avenue-2nd-lane", "5", True),
