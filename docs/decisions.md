@@ -2239,3 +2239,42 @@ Format: `D-NNN · date · decision` — why; alternatives.
   two of whose seven ways are that lane, sent it sure alerts of others (the measure had listed only
   the ways on the line); the price of Heratsi Square; the former name of Vardanyan Street; and a
   Russian name changed by the way (Hrazdan Street).
+- **D-082 · 2026-12-25 · Nor Kharberd's Dzor and Ajapnyak blocks (LUY-152): the Dzor block's 1st to
+  4th streets, the Ajapnyak block and its 2nd street are entries; the Ajapnyak block's 1st is an alias
+  of OSM's «Աջափնյակ փողոց Խարբերդ». There is no 5th or 6th Dzor street, against the task's wording.
+  «Աջափնյակի 1-ին» and «7-րդ փողոց» are aliases of Arzumanyan and Sisakyan streets, the 1st of
+  Kharberd's too. An area's name found shortened outside the address's district is "possibly"; an
+  area and its street are looked up as one name first.** Why: the register's lines (one name at a
+  time, D-068) were laid over OSM's roads. The Ajapnyak 1st covers all three ways of OSM's street,
+  both ways round, so an entry would split its followers; the others run along roads without a name
+  (91 to 100 % of each line). All lie in Shengavit. A 5th and 6th Dzor street are in no source: the
+  register (names and previous names, several spellings), decision 489-Ն, which names the 4th alone
+  as existing, the city's page of renamed streets, a web search; OSM's 24 houses on a bare «5-րդ» and
+  «6-րդ փողոց» near by are the village's. An outage ENA lists there gets a line for review. Short
+  names are the risk: «Աջափնյակ» is a district too, whose 1st and 7th streets were renamed in 1966;
+  what the 2nd to 6th are called today no source says. So the short 1st is both streets', and the
+  district chooses; the 2nd outside Shengavit is Kharberd's only possibly.
+  Found on the way: D-063 gave «Նոր Խարբերդ» to the numbered streets only, so «Նոր Խարբերդի
+  այգեգործական տարածքի Կենտրոնական փողոց», as the city writes it, reached no one: aliases on the
+  named ones, with a comma where the bare name may be another street's (D-074). And «1-4-րդ
+  փողոցներ» was one street of no name: ordinals now make a range before a plural word. Before a
+  singular one they stay one number, a line for review.
+  Measured: none of the 2 024 rows and slots of the fixtures moved; of 12 295 generated names 128,
+  all intended; of 960 made-up lists 280, all with an ordinal range before a plural. Limits: without
+  a heading «ՁՈՐ-3» in the log is surely Kharberd's, as nothing says where it lies; under Shengavit
+  «Աջափնյակ թաղամաս» without «Նոր Խարբերդ» stays the district; and a list that names the area once
+  («Նոր Խարբերդի Կենտրոնական, Նալբանդյան փողոցներ») gives it to the first street only. ENA has
+  written none of them in the fixtures. Alternatives: entries for a 5th and 6th by the series alone
+  (a guess; nothing says where they are); refusing a shortened match outside the district (a missed
+  outage instead of a needless alert, D-063); «Նոր Խարբերդ Նալբանդյան փողոց» without the comma,
+  which helps in that list (tried: «Նալբանդյան 34-59» of 2020-09-21, among Kentron's streets, was
+  possibly Kharberd's). Review: the reviewer agent showed that the 1966 name, given to Arzumanyan
+  Street alone, took the block's 1st street for sure; that names without a type word («ԱՋԱՓՆՅԱԿ-2»)
+  passed the new rule by; that it made «Ավետիսյան 2 փողոց» unsure under Nor Nork, where ENA files
+  it (a surname is no area's name); and that Kharberd's streets were still Kentron's, or a whole
+  district, where the area stands apart. My own check found that the rule, for blocks too, made
+  ENA's «Գ-3 թաղ.» under Davtashen (2024-02-24), rightly Nazarbekyan's, unsure. The security audit
+  found what plain ranges did before and ordinal ones now did too: no cap on streets times houses
+  (333 000 targets and 600 MB from one page: `MAX_ROWS`, 20 000 with the spans, 606 seen), lanes after
+  a list read long after the item was too long (up to 9 s, now 0.8), and an unread item of too many
+  streets stored with the name after it; and that `_in_area` kept every joined text of a long area.

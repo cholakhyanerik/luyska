@@ -18,7 +18,9 @@ Steps for one `Address`:
    the rest lies; a block or a street gives the districts it lies in; a settlement the directory
    lacks («Առինջ գյուղ») is `UNKNOWN_SETTLEMENT`; the settlement itself, or anything else, is
    ignored («ՋՐՎԵԺ»). A part that is only a number takes the name of the one around it («Նոր
-   Նորք», then «7-րդ զանգ.»). An address without a street is its innermost area.
+   Նորք», then «7-րդ զանգ.»). An address without a street is its innermost area. The area and
+   the street together may be one street's name, which goes first (`_in_area`: «Նոր Խարբերդ»,
+   then «Նալբանդյան փողոց» is not Kentron's).
 3. The street. With a `way` (D-048), "<street> <way>" first: the street's lane or dead end is
    the target street (`Houses.target_columns(way_found=True)`). It is sure when it is the street
    itself or a way of the street the name alone surely means (`StreetMatcher.is_way_of`:
@@ -48,7 +50,10 @@ Steps for one `Address`:
    Հովհաննիսյան's by a `former` one: both, possibly, D-067). A match is never dropped when none
    lies in the district (ENA files Մինաս Ավետիսյան under Nor Nork, OSM has it in Kanaker-Zeytun),
    but it is only possibly meant when a street of a fuller name lies there (a bare «ՎԱՐԴԱՆՅԱՆ
-   փող.» is Վարդանյան, unless the district has Գևորգ Վարդանյան): all are candidates.
+   փող.» is Վարդանյան, unless the district has Գևորգ Վարդանյան): all are candidates. So is one
+   found without the first words of its name when what is left is an area's, a district's name
+   or a block's with a number (`_elsewhere`): «Աջափնյակի 2-րդ փողոց» may be a lost name in
+   Ajapnyak, not Kharberd's.
 5. Targets: a sure street gets its houses' rows; every candidate gets them `partial`, which is
    "possibly your address" (no other column says so), and the address an `AMBIGUOUS_STREET` line
    for review. A street target names no district: streets cross districts, `street_district`
@@ -447,7 +452,10 @@ class Resolver:
             elif found:
                 hint = (hint & found) or found  # an inner area narrows, or else wins
             outer = area
-        resolved = self._street(settlement, hint, _named(outer, street), address, text)
+        street = _named(outer, street)
+        if outer and street:
+            street = self._in_area(settlement, hint, outer, street)
+        resolved = self._street(settlement, hint, street, address, text)
         unknown = {UnparsedReason.UNKNOWN_SETTLEMENT, UnparsedReason.UNKNOWN_STREET}
         if (address.houses.unread or address.review) and not any(
             line.reason in unknown for line in resolved.lines
@@ -506,6 +514,8 @@ class Resolver:
                     return _targets(settlement, [(s, False) for s in of], False, on_way, text)
             return _line(UnparsedReason.UNKNOWN_STREET, text)
         chosen, sure = self._choose(settlement, matches, hint, street)
+        if sure and self._elsewhere(settlement, matches, hint, street, chosen[0]):
+            sure = False
         streets = [(street_id, False) for street_id in chosen]
         return _targets(settlement, streets, sure, address, text)
 
@@ -580,6 +590,59 @@ class Resolver:
             if m.how is not How.SHORTENED
             or district in settlement.lies_in.get(m.street_id, _NOWHERE)
         )
+
+    def _elsewhere(
+        self,
+        settlement: _Settlement,
+        matches: tuple[Match, ...],
+        hint: frozenset[int],
+        street: str,
+        street_id: int,
+    ) -> bool:
+        """Whether `street_id`, found without the first words of its name, lies outside the
+        address's district (none given: the one the text names), and what is left of its name is
+        an area's: a district's name, or a district's or block's with a number. Areas share words:
+        «Աջափնյակի 2-րդ փողոց» is Kharberd's Ajapnyak block's, or a street of the district, whose
+        1st and 7th have had other names since 1966 (LUY-152). A surname is no area's («Ավետիսյան 2
+        փողոց»), and a block is one place wherever it is filed («Գ-3 թաղ.» under Davtashen is
+        Ajapnyak's)."""
+        if settlement.matcher.is_block(street_id) or all(
+            m.how is not How.SHORTENED for m in matches if m.street_id == street_id
+        ):
+            return False
+        if (key := _key(street)) is None or not (key.type is None or key.type in STREET_TYPES):
+            return False
+        words = key.key.split()
+        name = " ".join(word for word in words if not any(map(str.isdigit, word)))
+        district = settlement.districts.get(name)
+        if district is None and (
+            name == key.key
+            or not any(
+                settlement.matcher.is_block(m.street_id) for m in self._match(settlement, name)
+            )
+        ):
+            return False
+        if not hint and district is not None:
+            hint = frozenset({district})
+        return bool(hint) and hint.isdisjoint(settlement.lies_in.get(street_id, _NOWHERE))
+
+    def _in_area(
+        self, settlement: _Settlement, hint: frozenset[int], area: str, street: str
+    ) -> str:
+        """`street` with the name of the area around it when the two together are surely one
+        street's name, in the area's districts: «Նոր Խարբերդ» and «Նալբանդյան փողոց» are not
+        Kentron's street, nor «Նոր Խարբերդ» and «Աջափնյակ թաղամաս» the district (LUY-152)."""
+        joined = f"{area} {street}"
+        if not _readable(joined):  # nor kept: an area may be long, and stand before every street
+            return street
+        matches = self._match(settlement, joined)
+        if (
+            sure_match(matches) is None
+            or matches[0].how not in (How.NAME, How.ALIAS)
+            or (hint and hint.isdisjoint(settlement.districts_of(matches)))
+        ):
+            return street
+        return joined
 
     @staticmethod
     def _choose(

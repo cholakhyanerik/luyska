@@ -364,6 +364,14 @@ def test_a_place_and_its_houses(text: str, expected: list[Place]) -> None:
           (("Ավան",), "Ավան 6-րդ փողոց 2-րդ նրբանցք", [], True)]),
         ("Սարի Թաղ 13–15 փողոցներ մասնակի",
          [((), f"Սարի Թաղ {n} փողոց", [], True) for n in (13, 14, 15)]),
+        # Ordinals make a range too: it was one street «13-15-րդ փողոց» of no name (LUY-152).
+        ("Սարի Թաղ 13-15-րդ փողոցներ",
+         [((), f"Սարի Թաղ {n} փողոց", [], False) for n in (13, 14, 15)]),
+        ("Սարի Թաղ 1-ին – 3-րդ, 7-րդ փողոցների առանձնատներ",
+         [((), f"Սարի Թաղ {n} փողոց", [], True) for n in ("1", "2", "3", "7-րդ")]),
+        # Before a singular word it names no street: a line for review, never the block's houses.
+        ("Նորագավիթ թաղ. 7-9-րդ փողոց 5", [((), "Նորագավիթ թաղ. 7-9-րդ փողոց", ["5"], False)]),
+        ("Դավիթաշեն, 3-5-րդ թաղամաս 13", [((), "Դավիթաշեն 3-5-րդ թաղամաս", ["13"], False)]),
         ("Արեշ 4փ. 69-100; 15փ. 1-34, 3",
          [((), "Արեշ 4 փ.", ["69-100"], False), ((), "Արեշ 15 փ.", ["1-34", "3"], False)]),
         ("Վարդաշեն 2 փողոց 11-35, 4 փողոց 14-46 առանձնատներ",
@@ -665,6 +673,18 @@ def test_a_page_of_too_many_places_is_refused(monkeypatch: pytest.MonkeyPatch) -
         read(DISTRICT, "10:00–13:00 Կորի փողոց 12, Գրողների փողոց 1", "11:00–13:00 Ա փողոց 1")
 
 
+def test_a_page_of_too_many_houses_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LUY-152's security audit: 5 000 places of 60 streets an item with 390 houses each made
+    333 000 targets. A slot's rows count for each of its spans: every one is an outage."""
+    monkeypatch.setattr(planned, "MAX_ROWS", 6)
+    item = "Նոր Արեշի 1-2-րդ փողոցներ 5, 7, 9"
+    assert len(read(DISTRICT, f"10:00–13:00 {item}").days) == 1
+    with pytest.raises(ParseError, match="too many houses"):
+        read(DISTRICT, f"10:00–13:00, 14:00–16:00 {item}")
+    with pytest.raises(ParseError, match="too many houses"):
+        read(DISTRICT, f"10:00–13:00 {item}", "14:00–16:00 Կորի փողոց 12")
+
+
 def test_only_the_armenian_page_is_read() -> None:
     with pytest.raises(ValueError, match="not read"):
         parse_planned(page(), Language.RU, now=NOW)
@@ -753,11 +773,15 @@ RANGES_ITEM = ("ա " + "1-31, " * 99 + "1-31 փողոցներ " + " ".join(map(s
         + ", ".join("աբ " * 320 + "1-31, " * 165 + f"1-31 փողոցներ {i}" for i in range(75))
         + "</p>",
         "<p>10:00–13:00 " + ", ".join(["5" * 1_900 + " «Ա» փողոց"] * 100) + "</p>",
+        # Security audit of LUY-152: lanes after a list of streets, again and again.
+        "<p>10:00–13:00 "
+        + ", ".join(["ա 1-6-րդ փողոցներ" + ", 1-31-րդ,1-31-րդ նրբանցքներ" * 69] * 149)
+        + "</p>",
     ],
     ids=["siblings", "nested", "spans", "settlements", "ways", "quotes", "numbers", "bare",
          "fan-out", "ranges", "area", "and", "parts", "areas", "segments", "area-rank",
          "long-piece", "lookahead", "feeders", "cells", "remarks", "ordinals", "series",
-         "own-numbers", "own-ranges", "long-name", "digits"],
+         "own-numbers", "own-ranges", "long-name", "digits", "lanes"],
 )  # fmt: skip
 def test_a_hostile_announcement_is_read_quickly(body: str) -> None:
     html = f'<span id="{SPAN_ID}"><p>{LEAD}</p><p>{DISTRICT}</p>{body}</span>'

@@ -59,7 +59,8 @@ markup, by a streaming `HTMLParser` that follows HTML for comments, scripts and 
 stops where the span closes; its text may hold `TEXT_LENGTH`. A list item longer than
 `LINE_LENGTH` is unread, a piece of one (between «և»s or ENA's feeders) may name at most
 `MAX_ITEM_STREETS` streets and the page
-`MAX_PLACES` places (more raise `ParseError`); the houses of one text are read once per slot.
+`MAX_PLACES` places and, with their houses and over the slots' spans, `MAX_ROWS` rows of targets
+(more raise `ParseError`); the houses of one text are read once per slot.
 `ParseError` when the page lacks one whole span. Only the Armenian page is read (D-037).
 """
 
@@ -94,6 +95,7 @@ __all__ = [
     "MAX_ITEM_STREETS",
     "MAX_OUTAGES",
     "MAX_PLACES",
+    "MAX_ROWS",
     "MAX_SPANS",
     "PEOPLE",
     "SPAN_ID",
@@ -122,6 +124,7 @@ MAX_SPANS: Final = (
     8  # time ranges of one slot; 2 seen: each is an outage holding all the slot's rows
 )
 MAX_OUTAGES: Final = 1_000  # slots times their spans on one page; 129 seen
+MAX_ROWS: Final = 20_000  # houses of the places, for each span of their slot; 606 seen on a page
 MAX_ITEM_STREETS: Final = 60  # streets one list item may name («Սարի Թաղ 13-28 փողոցներ»: 16)
 _MAX_LANE_STREETS: Final = 6  # listed streets a lane after them is possibly each one's
 
@@ -659,9 +662,11 @@ def _name_of(area: str) -> str:
 
 
 # --- Streets of one item ------------------------------------------------------------------------
-def _numbers(text: str) -> tuple[str, list[str]] | None:
-    """A name and the street numbers after it («Ավանեսովի 1, 2», «3-րդ, 5-րդ», «13-28»), no more
-    than show that the item names too many; None when `text` ends in no number."""
+def _numbers(text: str, *, plural: bool = True) -> tuple[str, list[str]] | None:
+    """A name and the street numbers after it («Ավանեսովի 1, 2», «3-րդ, 5-րդ», «13-28»,
+    «1-4-րդ»), no more than show that the item names too many; None when `text` ends in no
+    number. Before a singular type word (`plural` false) an ordinal range stays one number: it
+    is no range of houses, and one street has no such name (a line for review)."""
     tokens = list(_NUMBER_LIST_TOKEN.finditer(text))
     first = len(tokens)
     while first > 0 and (tokens[first - 1][0][0].isdigit() or tokens[first - 1][0] in {",", *_AND}):
@@ -673,7 +678,8 @@ def _numbers(text: str) -> tuple[str, list[str]] | None:
         if not token[0][0].isdigit():
             continue
         found = _NUMBER.fullmatch(token[0])
-        if found is not None and found[2] is not None and not {"ր", "ի"} & set(found[0]):
+        ordinal = not {"ր", "ի"}.isdisjoint(token[0])
+        if found is not None and found[2] is not None and (plural or not ordinal):
             low, high = int(found[1]), int(found[2])
             if 0 < high - low <= _MAX_RANGE:
                 numbers += map(str, range(low, high + 1))
@@ -818,6 +824,8 @@ def _streets(prefix: str, text: str) -> list[_Named]:
         houses, ways = _split_ways(after)
         result = [_Named(street, houses) for street in streets if street != found.stem]
         for _, way in ways:
+            if len(result) > MAX_ITEM_STREETS:  # too many already: the item stays unread
+                break
             own = _first_type(way, settlement=False)
             if own is not None and own.kind in _LANES and found.kind not in _LANES:
                 # A lane after several streets does not say whose it is: possibly each one's.
@@ -841,7 +849,7 @@ def _streets(prefix: str, text: str) -> list[_Named]:
         and found.kind is StreetType.BLOCK
         and following.kind not in _LANES | {StreetType.BLOCK}
     ):
-        listed = _numbers(after[: following.start])
+        listed = _numbers(after[: following.start], plural=False)
         if listed is not None and not listed[0] and len(listed[1]) == 1:
             return _streets(street, after)  # «Նորագավիթ թաղ. 9 փողոց 5, 2-րդ նրբ. 3»: its lane
     houses, ways = _split_ways(after)
@@ -1599,7 +1607,7 @@ class _List:
             self.note(item)
             return
         prefix = self.prefix
-        listed = None if found is None else _numbers(item[: found.start])
+        listed = None if found is None else _numbers(item[: found.start], plural=found.plural)
         if (
             found is not None
             and found.kind is StreetType.BLOCK
@@ -1638,7 +1646,9 @@ class _List:
                 continue
             streets += _streets(prefix, segment)
         if len(streets) > MAX_ITEM_STREETS:
-            self.unread.append(self.written)
+            # Up to its type word: what follows may name people, and only the next items say so.
+            kind = _first_type(self.written, settlement=False)
+            self.unread.append(self.written if kind is None else self.written[: kind.end])
             return
         for street, houses, part, series, way in streets:
             self.place(area, street, houses, partial or part, self.written, series, way)
@@ -1680,6 +1690,7 @@ class _Reader:
         self.unread: list[str] = []
         self.unread_days: list[date | None] = []  # of the unread lines holding a time
         self.places = 0
+        self.rows = 0  # of targets, over the spans
         self.outages = 0
         self.preliminary = False
         self.footer = False
@@ -1708,6 +1719,10 @@ class _Reader:
             raise ParseError("the planned announcement has too many time slots")
         reading = _read_list("".join(slot.text), slot.region, MAX_PLACES - self.places)
         self.places += len(reading.places)
+        rows = sum(max(1, len(place.houses.ranges)) for place in reading.places)
+        self.rows += len(slot.spans) * rows
+        if self.rows > MAX_ROWS:
+            raise ParseError("the planned announcement names too many houses")
         self.day.slots.append(
             PlannedSlot(slot.region, tuple(slot.spans), tuple(reading.places),
                         (*slot.notes, *reading.notes), tuple(reading.people),

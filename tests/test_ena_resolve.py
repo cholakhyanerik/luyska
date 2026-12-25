@@ -677,6 +677,9 @@ def one_slot(region: str, item: str) -> PlannedSlot:
         (DISTRICT, "ՆՈՒՇ բջ 14 Դավիթաշեն Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
         (DISTRICT, "բջ. 3 5 Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ"),
         (DISTRICT, "Կորի փողոց 12 Օրինակյան-Գուրզադյան ընտանիքներ"),
+        # LUY-152's security audit: an item of too many streets, unread, was kept to its end.
+        (DISTRICT, "Արեշ 1-31-րդ, 1-31-րդ փողոցներ 12 Ա. Օրինակյանի, Բ. Օրինակյանի ընտանիքներ"),
+        (DISTRICT, "Արեշ 1-31, 1-31 փողոցներ 12 Ա. Օրինակյանի և Բ. Օրինակյանի ընտանիքներ"),
     ],
 )
 def test_people_are_never_stored(resolver: Resolver, region: str, item: str) -> None:

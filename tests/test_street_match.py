@@ -1066,21 +1066,76 @@ def test_norks_first_street_has_two_roads(directory: Directory) -> None:
 def test_the_dzor_blocks_streets_are_not_kharberds_of_the_same_number(
     directory: Directory,
 ) -> None:
-    """LUY-145: the council's name, the register's and ENA's likely one; the 8th is OSM's way."""
+    """LUY-145, LUY-152: the council's name, the register's and ENA's likely one; the 8th is OSM's
+    way, and no source has a 5th or 6th."""
     for n, slug in {
+        1: "kharberd-dzor-block-1st-street",
+        2: "kharberd-dzor-block-2nd-street",
+        3: "kharberd-dzor-block-3rd-street",
+        4: "kharberd-dzor-block-4th-street",
         7: "kharberd-dzor-block-7th-street",
         8: "kharberd-dzor-street",
         9: "kharberd-dzor-block-9th-street",
         10: "kharberd-dzor-block-10th-street",
     }.items():
+        ordinal = f"{n}-{'ին' if n == 1 else 'րդ'}"
         for name in (
-            f"Նոր Խարբերդի այգեգործական տարածքի Ձորի թաղամասի {n}-րդ փողոց",
-            f"Նոր Խարբերդ այգեգործական տարածքի Ձոր թաղամասի {n}-րդ փողոց",
+            f"Նոր Խարբերդի այգեգործական տարածքի Ձորի թաղամասի {ordinal} փողոց",
+            f"Նոր Խարբերդ այգեգործական տարածքի Ձոր թաղամասի {ordinal} փողոց",
             f"ՆՈՐ ԽԱՐԲԵՐԴ ՁՈՐԻ թաղ. {n} փող.",
+            f"Ձորի թաղամասի {ordinal} փողոց",
         ):
             assert directory.sure(name) == slug, name
-        assert directory.sure(f"Նոր Խարբերդ {n} փողոց") == f"kharberd-{n}th-street"
+        ending = {1: "st", 2: "nd", 3: "rd"}.get(n, "th")
+        assert directory.sure(f"Նոր Խարբերդ {n} փողոց") == f"kharberd-{n}{ending}-street"
+    for n in (5, 6):
+        assert directory.match(f"Նոր Խարբերդ Ձորի թաղամասի {n}-րդ փողոց") == []
     assert directory.sure("Նոր Խարբերդի այգեգործական տարածքի Ձորի թաղամաս") == "kharberd-dzor-block"
+
+
+def test_kharberds_ajapnyak_block_and_the_districts_old_streets(directory: Directory) -> None:
+    """LUY-152: the 1st street is all of OSM's «Աջափնյակ փողոց Խարբերդ». The district of that name
+    had a 1st and a 7th street of its own until 1966: the short name of the 1st is both's."""
+    for area in ("Նոր Խարբերդ", "Նոր Խարբերդի այգեգործական տարածքի"):
+        for name, slug in {
+            "Աջափնյակ թաղամաս": "kharberd-ajapnyak-block",
+            "Աջափնյակ թաղամասի 1-ին փողոց": "ajapnyak-street-kharberd",
+            "Աջափնյակ փողոց": "ajapnyak-street-kharberd",
+            "Աջափնյակ թաղամասի 2-րդ փողոց": "kharberd-ajapnyak-block-2nd-street",
+        }.items():
+            assert directory.sure(f"{area} {name}") == slug, (area, name)
+    for name in ("ԱՋԱՓՆՅԱԿԻ 1 փող.", "Աջափնյակ թաղամասի 1-ին փողոց"):
+        assert directory.match(name) == [
+            ("ajapnyak-street-kharberd", How.ALIAS),
+            ("arzumanyan-street", How.ALIAS),
+        ]
+    assert directory.sure("Աջափնյակի 7-րդ փողոց") == "sisakyan-street"
+
+
+def test_kharberds_named_streets_answer_to_every_form_of_nor_kharberd(
+    directory: Directory,
+) -> None:
+    """LUY-152: only the numbered ones did (D-063); the city writes «Նոր Խարբերդի այգեգործական
+    տարածքի Կենտրոնական փողոց». A bare name stays the street's elsewhere."""
+    for name, slug in {
+        "Կենտրոնական": "kentronakan-street-kharberd",
+        "Անտառային": "kharberd-antarayin-street",
+        "Եղբայրության": "yeghbayrutyan-street",
+        "Միքայել Նալբանդյան": "mikayel-nalbandyan-street-kharberd",
+        "Նալբանդյան": "mikayel-nalbandyan-street-kharberd",
+        "Ձորի": "kharberd-dzor-street",
+    }.items():
+        for area in (
+            "Նոր Խարբերդ",
+            "Նոր Խարբերդ այգեգործական",
+            "Նոր Խարբերդի այգեգործական տարածքի",
+        ):
+            assert directory.sure(f"{area} {name} փողոց") == slug, (area, name)
+            assert directory.sure(f"{area} {name} փող.".upper().replace("ՓՈՂ.", "փող.")) == slug
+    assert directory.sure("ՆԱԼԲԱՆԴՅԱՆ փող.") == "nalbandyan-street"
+    assert directory.sure("ԱՆՏԱՌԱՅԻՆ փող.") == "antarayin-street"
+    assert directory.match("Մ. ՆԱԼԲԱՆԴՅԱՆ փող.") == [("nalbandyan-street", How.SURNAME)]
+    assert directory.match("ԿԵՆՏՐՈՆԱԿԱՆ փող.") == []
 
 
 def test_the_way_osm_calls_a_lane_of_noragavits_13th_street(directory: Directory) -> None:

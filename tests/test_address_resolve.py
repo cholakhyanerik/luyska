@@ -474,6 +474,34 @@ def test_the_district_chooses_between_several_matches(directory: SQLAlchemy) -> 
         # A lane the directory lacks is its street, possibly (D-067).
         ("Արաբկիր", "Կամո Ուդումյան փողոց 5-րդ նրբանցք", [("kamo-udumyan-street", True)]),
         ("Շենգավիթ", "Նորագավիթի 15-րդ փողոց 2-րդ նրբանցք", [("noragavit-15th-street", True)]),
+        # Kharberd's blocks of Dzor and Ajapnyak, in Shengavit (LUY-152). Outside it a numbered
+        # street without the area's name is only possibly theirs: Davtashen has blocks Ձոր 1 and
+        # 2, Ajapnyak had numbered streets of its own name until 1966.
+        ("Շենգավիթ", "Ձորի թաղամասի 4-րդ փողոց", [("kharberd-dzor-block-4th-street", False)]),
+        ("Դավթաշեն", "Ձոր 1 փողոց", [("kharberd-dzor-block-1st-street", True)]),
+        ("", "ՁՈՐԻ 4 փող.", [("kharberd-dzor-block-4th-street", False)]),
+        (
+            "Շենգավիթ",
+            "Աջափնյակ թաղամասի 2-րդ փողոց",
+            [("kharberd-ajapnyak-block-2nd-street", False)],
+        ),
+        ("Աջափնյակ", "Աջափնյակի 2-րդ փողոց", [("kharberd-ajapnyak-block-2nd-street", True)]),
+        ("", "ԱՋԱՓՆՅԱԿԻ 2 փող.", [("kharberd-ajapnyak-block-2nd-street", True)]),
+        ("", "ԱՋԱՓՆՅԱԿ փող.", [("ajapnyak-street-kharberd", True)]),
+        # The short name of the block's 1st street is the district's old 1st too.
+        ("Աջափնյակ", "Աջափնյակի 1-ին փողոց", [("arzumanyan-street", False)]),
+        ("Շենգավիթ", "Աջափնյակ թաղամասի 1-ին փողոց", [("ajapnyak-street-kharberd", False)]),
+        ("", "ԱՋԱՓՆՅԱԿԻ 1 փող.", [("ajapnyak-street-kharberd", True), ("arzumanyan-street", True)]),
+        # So too without a type word, as ENA writes blocks (review).
+        ("Աջափնյակ", "Աջափնյակ-2", [("kharberd-ajapnyak-block-2nd-street", True)]),
+        ("", "ԱՋԱՓՆՅԱԿ-2", [("kharberd-ajapnyak-block-2nd-street", True)]),
+        ("Դավթաշեն", "Ձոր-3", [("kharberd-dzor-block-3rd-street", True)]),
+        ("Դավթաշեն", "Ձոր-1", [("dzor-1-block", False)]),
+        # A surname with a number is no area's name (ENA files the Avetisyans under Nor Nork).
+        ("Նոր Նորք", "Ավետիսյան 2 փողոց", [("minas-avetisyan-2nd-street", False)]),
+        ("Աջափնյակ", "Նոր Խարբերդ Կենտրոնական փողոց", [("kentronakan-street-kharberd", False)]),
+        # A block is one place wherever ENA files it (2024-02-24).
+        ("Դավթաշեն", "Գ-3 թաղ.", [("nazarbekyan-block", False)]),
     ],
 )
 def test_the_district_and_the_renamed_streets(
@@ -482,6 +510,50 @@ def test_the_district_and_the_renamed_streets(
     address = Address("Երևան", street, kind=CITY, street=street, district=district)
     targets, _ = found(directory, address)
     assert sorted((slug, partial) for _, _, slug, _, partial in targets) == reached
+
+
+def test_kharberds_ajapnyak_block_is_not_the_district(directory: SQLAlchemy) -> None:
+    """LUY-152: the block's short name is the district's, which the district keeps."""
+    whole = ([("yerevan", "ajapnyak", None, None, False)], [])
+    for street in ("ԱՋԱՓՆՅԱԿ", "ԱՋԱՓՆՅԱԿ թաղ."):
+        assert found(directory, yerevan(street)) == whole
+        assert found(directory, yerevan(street, "12")) == ([], [UNKNOWN_STREET])
+    assert found(directory, yerevan("Նոր Խարբերդ Աջափնյակ թաղ.", "12")) == (
+        [("yerevan", None, "kharberd-ajapnyak-block", "12", False)],
+        [],
+    )
+
+
+@pytest.mark.parametrize(
+    ("area", "street", "houses", "slug"),
+    [
+        ("Նոր Խարբերդ", "Նալբանդյան փողոց", "5", "mikayel-nalbandyan-street-kharberd"),
+        ("ՆՈՐ ԽԱՐԲԵՐԴ", "ԿԵՆՏՐՈՆԱԿԱՆ փող.", "3", "kentronakan-street-kharberd"),
+        ("Նոր Խարբերդ", "Աջափնյակ թաղամաս", "", "kharberd-ajapnyak-block"),
+        ("Նոր Խարբերդ", "Աջափնյակ թաղամասի 1-ին փողոց", "5", "ajapnyak-street-kharberd"),
+        ("ՆՈՐ ԽԱՐԲԵՐԴ", "ԱՋԱՓՆՅԱԿ թաղ.", "1 փող. 5", "ajapnyak-street-kharberd"),
+        ("ՆՈՐ ԽԱՐԲԵՐԴ", "ՁՈՐԻ թաղ.", "2 փող. 5", "kharberd-dzor-block-2nd-street"),
+        # The area adds nothing to a name that is not its own.
+        ("Նոր Նորք", "Գալշոյան փ.", "18", "mushegh-galshoyan-street"),
+    ],
+)
+def test_an_area_and_its_street_are_one_name_first(
+    directory: SQLAlchemy, area: str, street: str, houses: str, slug: str
+) -> None:
+    """LUY-152: apart, «Նոր Խարբերդ» and «Նալբանդյան փողոց» were Kentron's street for sure, and
+    «Նոր Խարբերդ» and «Աջափնյակ թաղամաս» the whole district of Ajapnyak."""
+    house = houses.split()[-1] if houses else None
+    expected = ([("yerevan", None, slug, house, False)], [])
+    assert found(directory, yerevan(street, houses, areas=(area,))) == expected
+
+
+def test_an_area_no_name_holds_is_not_joined_to_its_streets(directory: SQLAlchemy) -> None:
+    """LUY-152's security audit: the joined texts were kept for the run, 2 000 characters each."""
+    resolver = Resolver(directory.session)
+    for house in range(3):
+        resolver.resolve(yerevan(f"ԿՈՐԻ {house} փող.", "1", areas=("ա" * 1_900,)))
+    assert max(len(text) for _, text in resolver._matches) < 1_950
+    assert sum(len(text) > 1_000 for _, text in resolver._matches) == 1  # the area alone
 
 
 def test_an_area_chooses_as_a_district_does(directory: SQLAlchemy) -> None:

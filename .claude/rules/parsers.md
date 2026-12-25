@@ -232,7 +232,8 @@ addresses resolved correctly on 30 real announcements
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from another Մելքոնյան while the directory had one (D-058, D-076); one with
   an area's name is written as an address, with a comma («Վարդանյան փողոց, Հաղթանակ թաղամաս»): the
-  matcher finds it whole only, else either word is taken for a first name (D-074). A name without a type
+  matcher finds it whole only, else either word is taken for a first name (D-074). An area's new
+  form («Նոր Խարբերդ») goes on its named streets too, not only the numbered ones (D-082). A name without a type
   word is found only whole, never shortened (it fits every type). A text without a type word or
   a number is a street, not its unnumbered lane of the same name («Շարուրի. 12»). A district's
   name with a house reaches a longer name only inside the district («ԱՎԱՆ թաղ. 12» is no Հույսի
@@ -336,7 +337,7 @@ addresses resolved correctly on 30 real announcements
   and `TEXT_LENGTH` of text; never BeautifulSoup tree edits (they search siblings, quadratic).
   Per item `LINE_LENGTH` characters, per piece of one `MAX_ITEM_STREETS` streets (each keeps the
   shared houses text, its own part goes in `_Named.way`: a copy of the tail per street took 25 s), `_MAX_AREAS` areas, settlement
-  nesting capped; per page `MAX_PLACES` and `MAX_OUTAGES`; per slot `MAX_SPANS`; one houses
+  nesting capped; per page `MAX_PLACES`, `MAX_ROWS` (houses times spans) and `MAX_OUTAGES`; per slot `MAX_SPANS`; one houses
   text is read once per slot (memo); quotes
   and brackets get separate stand-in ranges and never leave the module. New guards get a case
   in `test_a_hostile_announcement_is_read_quickly`; keep every loop linear.
@@ -350,7 +351,7 @@ addresses resolved correctly on 30 real announcements
   `type_word(strict=True)` with Armenian articles and plurals; settlements («գյուղ», «քաղաք»,
   «համայնք», «բնակավայր», «տարածաշրջան») make the `area`, a smaller one inside a larger.
 - Lists of streets: a plural type word gives one street per number («Ավանեսովի 1, 2
-  փողոցները»), per name waiting before it («Ծերենցի, Միքայելյան, Ջիվանի փողոցներ»), or per way
+  փողոցները», ranges «7-31» and «1-4-րդ»; before a singular word an ordinal range stays unread), per name waiting before it («Ծերենցի, Միքայելյան, Ջիվանի փողոցներ»), or per way
   of the street before it («Սիլիկյան թաղ. 1, 3 փողոցների»); a street opening with its number
   takes the area's name («Ավան 3-րդ փողոց»); a way takes the street's name when it is its lane
   or the street is numbered, else the area's; a lane after a way that is a street is that
@@ -394,7 +395,11 @@ addresses resolved correctly on 30 real announcements
   and no house is the district; then the matcher. A district or area narrows several matches,
   keeps a surer one elsewhere (a present name beats another street's `former` one: both,
   possibly, D-067), never drops them all; when none lies inside, `fuller()`'s that do join them,
-  all "possibly".
+  all "possibly". A street found shortened outside the address's district by an area's name (a
+  district's, or a district's or block's with a number) is "possibly" too (`_elsewhere`, D-082:
+  «Աջափնյակի 2-րդ փողոց» is Kharberd's, or a lost name of Ajapnyak); a block («Գ-3 թաղ.») and a
+  surname («Ավետիսյան 2 փողոց») are not. Before all of it "<area> <street>" goes first when it
+  surely is one street's name or alias (`_in_area`: «Նոր Խարբերդ», «Նալբանդյան փողոց»).
 - A lane the directory lacks of a street it has is that street, possibly, with the lane in the
   house text (`_lane`, behind `_readable`).
 - A name joining two streets by a dash («Բագրևանդ-Մոլդովական փողոց») that the matcher does not find is

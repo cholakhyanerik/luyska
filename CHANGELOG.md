@@ -3,6 +3,32 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.34] - 2026-12-25
+
+### Added
+- The 1st to 4th streets of the Dzor block in Kharberd, its Ajapnyak block and that block's 2nd
+  street are in the directory; the Ajapnyak block's 1st street is found as OSM's «Աջափնյակ փողոց
+  Խարբերդ» (LUY-152, D-082).
+- «Աջափնյակի 1-ին փողոց» and «7-րդ», names of Ajapnyak until 1966, find Arzumanyan and Sisakyan
+  streets; the 1st is possibly Kharberd's too, unless the district says which.
+
+### Changed
+- A numbered street of a block or district, found by the end of its name only, is "possibly" yours
+  when it lies outside the district ENA files it under («Ձոր-3» under Davtashen: Kharberd's).
+
+### Fixed
+- Outages on Kharberd's named streets as the city writes them («Նոր Խարբերդ… Կենտրոնական
+  փողոց», Antarayin, Nalbandyan, Yeghbayrutyan) reached no one: only the numbered streets had «Նոր».
+- A street listed under its area («Նոր Խարբերդ՝ Նալբանդյան փողոց») was a street of that name
+  elsewhere, for sure, and «Նոր Խարբերդ՝ Աջափնյակ թաղամաս» the whole district of Ajapnyak.
+- A range of streets with an ordinal («1-4-րդ փողոցներ») in ENA's announcement was read as one
+  street of no name and reached no one; it is each street of the range, as «1-4 փողոցներ» was.
+
+### Security
+- A hostile announcement can no longer make hundreds of thousands of rows (`MAX_ROWS`: 20 000 on a
+  page; the largest real one has 606) or slow the parser with lanes after a list of streets; an item
+  of too many streets is stored up to its type word, so that no name after it is.
+
 ## [0.3.33] - 2026-12-25
 
 ### Added
