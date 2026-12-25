@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.26] - 2026-12-25
+
+### Added
+- ENA's names around Haghtanak reach their streets: «ՀԱՂԹԱՆԱԿԻ 1–4 նրբ.» (lanes of the block's 1st
+  street), «ՀԱՂԹԱՆԱԿԻ ՆՈՐԻԿԻ / ՎԱՐԴԱՆՅԱՆ / ԴԵՂՈՅԱՆ փող.» and the summer houses «ՀԱՂԹԱՆԱԿԻ
+  ԱՄԱՌԱՆՈՑԱՅԻՆ 1 / 2 տար.». New in the directory: the 1st street's 4th and 5th lanes, the 1st
+  Dacha Block and Griboyedov Street's 1st lane (LUY-150, D-074).
+- «Նոր Շենգավիթ» in ENA's announcements is Nerkin Shengavit, all 16 streets.
+- Old names of two more streets: Zeytun's 2nd (Aram Cholakyan) and Nerkin Shengavit's 5th
+  (Mkrtich Sedrakyan); ENA's «Պ. Սաֆարյան անցուղի» is Pavel Safyan Passage.
+
+### Fixed
+- A house word after the number of an address without a type word («… 1 տար. 322 տուն») hid the
+  house, and the outage reached no one.
+- A lane listed after several streets («3, 18 փողոցներ, 1-ին նրբանցք») is possibly each one's; it
+  was looked for under the area's name alone.
+- Haghtanak's 1st street in Russian: «1-я улица Ахтанака», as its neighbours.
+
+### Security
+- A surname in small letters after a house number («41-օրինակյանի») is no longer shown in the
+  house text of an outage; the house stays, as "possibly".
+
 ## [0.3.25] - 2026-12-24
 
 ### Added

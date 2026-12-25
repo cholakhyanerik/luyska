@@ -139,6 +139,16 @@ _WAY_NAME: Final = re.compile(
     "[A-Z\u0410-\u042f\u0401\u0531-\u0556][A-Za-z\u0400-\u04ff\u0531-\u0556\u0561-\u0587\\d-]{2,}"
 )
 _WAY_NAME_WORDS: Final = 3
+# The words in small letters a house text may show beside type words: kinds and parts of houses
+# with their endings, ordinals («2-րդ»); the last two are ENA's misspellings. Any other may be a
+# surname («41-օրինակյանի»: review of LUY-150).
+_LETTERS: Final = re.compile(r"[^\W\d_]{2,}")
+_HOUSE_LETTERS: Final = re.compile(
+    "(?:(?:մասնա)?շենք|մուտք|հարկ|տուն|տան|տն(?:եր|ակ)|ավտոտնակ|առանձնատ(?:ուն|ն)|բնակարան|բն"
+    "|հատված|հասցե|կրպակ|կորպուս|շեք|միկրորջան)(?:ն?եր)?(?:ի|ից|ին|ում)?[ըն]?"
+    "|րդ|րդից|ին|ից|որ|եւ|մինչեւ"
+    "|корп(?:ус)?|стр(?:оение)?|дом|кв|подъезд|этаж|bldg|apt"
+)
 _LINE_SOURCE: Final = "resolved"  # opens every line hash: no parser's own line can share one
 _NOWHERE: Final[frozenset[int]] = frozenset()
 
@@ -605,11 +615,19 @@ class Resolver:
 
 
 def _house_word(word: str) -> bool:
-    """Whether `word` may stand in a house text shown to everyone (`_NAME_START`)."""
+    """Whether `word` may stand in a house text shown to everyone (`_NAME_START`,
+    `_HOUSE_LETTERS`)."""
     if type_word(word.strip(",.;:()")) is not None:
         return True
-    return _NAME_START.search(word) is None and all(
-        not c.isalpha() or _THREE_SCRIPTS.match(c) for c in word
+    return (
+        _NAME_START.search(word) is None
+        and all(not c.isalpha() or _THREE_SCRIPTS.match(c) for c in word)
+        and all(
+            _HOUSE_LETTERS.fullmatch(run := letters[0].replace("և", "եւ")) is not None
+            or type_word(run) is not None
+            or type_word(run + ".") is not None  # an abbreviation glued to its number
+            for letters in _LETTERS.finditer(word)
+        )
     )
 
 

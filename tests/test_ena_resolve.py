@@ -590,7 +590,7 @@ def test_a_lane_the_directory_lacks_is_its_street_possibly(
     assert [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in renamed.targets] == [
         ("nerkin-shengavit-13th-street", "2-րդ փակուղի 3", True)
     ]
-    unknown = resolved("Նոր Շենգավիթ 11-րդ փողոցի 1-ին նրբանցք")
+    unknown = resolved("Նոր Ուղի կոլտնտեսություն 13-րդ փողոցի 1-ին նրբանցք")
     assert [line.reason for line in unknown.lines] == [UnparsedReason.UNKNOWN_STREET]
     assert unknown.targets == ()
 

@@ -850,6 +850,35 @@ def test_the_misspelt_neighbour_of_pirumyanner_street(directory: Directory) -> N
         assert directory.sure(name) == "pirumyanner-street"
 
 
+@pytest.mark.parametrize("number", range(1, 17))
+def test_nor_shengavit_is_nerkin_shengavit(directory: Directory, number: int) -> None:
+    """LUY-150: ENA's name since December 2026, whatever the street is called today."""
+    ordinal = "1-ին" if number == 1 else f"{number}-րդ"
+    meant = directory.match(f"Ներքին Շենգավիթ {ordinal} փողոց")
+    assert meant
+    for name in (f"Նոր Շենգավիթ {ordinal} փողոց", f"ՆՈՐ ՇԵՆԳԱՎԻԹԻ {number} փող."):
+        assert {s for s, _ in directory.match(name)} == {s for s, _ in meant}, name
+
+
+def test_haghtanaks_vardanyan_street_takes_no_initial(directory: Directory) -> None:
+    """LUY-150: an alias that began with the block's name made «Հ. Վարդանյան» this street too."""
+    assert directory.sure("ՀԱՂԹԱՆԱԿԻ ՎԱՐԴԱՆՅԱՆ փող.") == "vardanyan-street"
+    assert directory.sure("Հ. Վարդանյան փողոց") == "hrant-vardanyan-street"
+    assert directory.sure("ՀԱՂԹԱՆԱԿԻ փող.") == "haghtanak-block"
+    # Nor is the block its surname (review): these are the block, possibly, as before.
+    for name in ("Վ. ՀԱՂԹԱՆԱԿԻ փող.", "Ն.ՀԱՂԹԱՆԱԿ", "Դ.ՀԱՂԹԱՆԱԿԻ փող."):
+        assert directory.sure(name) is None, name
+        assert "haghtanak-block" in [slug for slug, _ in directory.match(name)], name
+
+
+def test_a_numbered_area_alone_is_no_summer_houses(directory: Directory) -> None:
+    """LUY-150's review: «տար.» ends ENA's name of the summer houses, and «ՆՈՐ ԱՐԵՇ, 2 տար. 7»
+    was surely theirs."""
+    assert directory.match("1 տար.") == directory.match("2 տար.") == []
+    assert directory.sure("ՀԱՂԹԱՆԱԿԻ ԱՄԱՌԱՆՈՑԱՅԻՆ 1 տար.") == "1st-dacha-block"
+    assert directory.sure("ՀԱՂԹԱՆԱԿԻ ԱՄԱՌԱՆՈՑԱՅԻՆ 2 տար.") == "2nd-dacha-block"
+
+
 # --- Database -----------------------------------------------------------------------------------
 def test_load_matcher_reads_one_citys_armenian_names(db: SQLAlchemy) -> None:
     seed_addresses(db.session)

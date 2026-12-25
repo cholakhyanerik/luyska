@@ -1022,6 +1022,12 @@ FOUND_IN_REVIEW: list[tuple[str, str, list[Place]]] = [
      [((), "Արեշ 4 փ.", ["5"], False), ((), "Արեշ 15 փ.", ["1-34"], False),
       ((), "Արեշ 15 փ. 2-րդ նրբ.", ["3"], False), ((), "Արեշ 15 փ. 3-րդ նրբ.", ["7"], False),
       ((), "Արեշ 17 փ.", ["9"], False)]),
+    # LUY-150's review: a lane after several streets is possibly each one's; it took the area's
+    # name, «Հաղթանակի 1-ին նրբանցք», which surely means a lane of the 1st street.
+    (DISTRICT, "Հաղթանակի 3, 18 փողոցներ, 1-ին նրբանցք 5",
+     [((), "Հաղթանակի 3 փողոց", [], False), ((), "Հաղթանակի 18 փողոց", [], False),
+      ((), "Հաղթանակի 3 փողոց 1-ին նրբանցք", ["5"], True),
+      ((), "Հաղթանակի 18 փողոց 1-ին նրբանցք", ["5"], True)]),
     # Its review: a block's numbered street is a street too, and takes its lanes.
     (DISTRICT, "Նորագավիթ թաղ. 9 փողոց 5, 2-րդ նրբ. 3",
      [((), "Նորագավիթ թաղ. 9 փողոց", ["5"], False),

@@ -15,7 +15,7 @@ paths:
 
 Address parsing is the core of the product: a missed outage destroys trust. Target: ≥ 95 % of
 addresses resolved correctly on 30 real announcements
-(`test_95_percent_of_the_planned_places_reach_exactly_their_streets`: 97.0 % of 922, D-067).
+(`test_95_percent_of_the_planned_places_reach_exactly_their_streets`: 97.7 % of 922, D-074).
 
 ## Sources (checked 2026-12-13; ENA's emergency log again 2026-12-16)
 - **ENA (power)** — `https://www.ena.am/Info.aspx?id=5&lang=N`, `N`: 1 = hy, 2 = en, 3 = ru.
@@ -106,7 +106,8 @@ addresses resolved correctly on 30 real announcements
     (the database maker's right, D-068); a previous name there is an alias of the
     street at its place. ENA's archived logs (Wayback Machine, since June 2019; read in memory, they
     may name people) show what stands beside a name at one start and whose houses it has: that
-    told «ՀԱՂԹԱՆԱԿԻ փող.» is the block (D-070). Query the register from Python: Git Bash's `curl` mangles Armenian arguments, and
+    told «ՀԱՂԹԱՆԱԿԻ փող.» is the block (D-070). Compare those houses with OSM's (one small Overpass query by hand: `addr:street` and
+    `addr:housenumber` in a box): that told Nor Shengavit is Nerkin and whose lanes the bare ones are (D-074). Query the register from Python: Git Bash's `curl` mangles Armenian arguments, and
     the empty answer looks like «no such street». Compare the place, not only the name: its
     «Նուբարաշեն Բ-5 թաղամաս» lies 2 km from OSM's Բ-5 microdistrict of Nubarashen (D-065). A
     street's only lane in OSM is ENA's lane with or without «1-ին» (D-061); a way OSM lacks is an
@@ -211,7 +212,9 @@ addresses resolved correctly on 30 real announcements
   register disagree on a renaming, compare the lines (OSM swapped two of one day, D-067). A
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
-  փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058). A name without a type
+  փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from Nor Nork's Մելքոնյան (D-058); one with
+  an area's name is written as an address, with a comma («Վարդանյան փողոց, Հաղթանակ թաղամաս»): the
+  matcher finds it whole only, else either word is taken for a first name (D-074). A name without a type
   word is found only whole, never shortened (it fits every type). A text without a type word or
   a number is a street, not its unnumbered lane of the same name («Շարուրի. 12»). A district's
   name with a house reaches a longer name only inside the district («ԱՎԱՆ թաղ. 12» is no Հույսի
@@ -252,7 +255,7 @@ addresses resolved correctly on 30 real announcements
   by `str.find` of its id, never a regex that retries at every `<table`. New guards get a
   timing test (`test_a_table_of_nested_rows_is_refused_quickly`).
 - The street ends with the first type word in small letters (ENA: names in capitals); else a
-  last token starting with a digit is the house. Capital type words stay in the name; a comma
+  last token starting with a digit is the house (with «տուն» or «շենք» after it too). Capital type words stay in the name; a comma
   inside or right after the street marks an area. New real forms join `FIXTURE_ROWS` in
   `tests/test_ena_emergency.py`, plausible ones `MADE_UP_ROWS`.
 - Settlement types are per language (`ք.`/`գ.` hy, `г.`/`с.` ru): a page in the wrong language
@@ -331,7 +334,8 @@ addresses resolved correctly on 30 real announcements
   of the street before it («Սիլիկյան թաղ. 1, 3 փողոցների»); a street opening with its number
   takes the area's name («Ավան 3-րդ փողոց»); a way takes the street's name when it is its lane
   or the street is numbered, else the area's; a lane after a way that is a street is that
-  street's («9-րդ փող. 1-ին նրբանցք, 2-րդ նրբանցքի»); a block before a named street is its area.
+  street's («9-րդ փող. 1-ին նրբանցք, 2-րդ նրբանցքի»), after several streets possibly each one's
+  («3, 18 փողոցներ, 1-ին նրբանցք», up to `_MAX_LANE_STREETS`); a block before a named street is its area.
 - Look-alikes (D-064): «ստորգետնյա անցում», «տպարան» and ENA's feeders («ՆՈՒՇ բջ 14», `_FEEDER`)
   are notes, and what stands around a feeder is read; «2-րդ շենք» in an area is its building; an
   unnumbered street before «; 1փ. …» is partial and carries the `series` name, which the resolver
@@ -380,8 +384,8 @@ addresses resolved correctly on 30 real announcements
   `PlannedPlace.review` make one `UNREADABLE_HOUSES` line; the houses read beside it keep their
   targets. Unknown street: a line, no target.
 - `house_text` is shown to everyone: `shown_houses()` keeps a house's words up to the first one
-  that may name someone (a capital word, an initial, a quote, another script; type words and
-  house letters stay); a cut makes the target partial with an `UNREADABLE_HOUSES` line. The
+  that may name someone (a capital word, an initial, a quote, another script, small letters that
+  are no house word of `_HOUSE_LETTERS`: «41-օրինակյանի»; type words and house letters stay); a cut makes the target partial with an `UNREADABLE_HOUSES` line. The
   way is cut the same way where it is shown (beside a street that is not the way: a name before
   «2 նրբ.» reached the house text), but a street's name stays (`_shown_way`: up to three plain
   capital words a type word follows directly, «ՀԵՐՈՍԻ փող.»); a street found by its way is not
@@ -397,7 +401,7 @@ addresses resolved correctly on 30 real announcements
 - Marz places and villages: one `UNKNOWN_SETTLEMENT` line each (they wait for «Regions»; LUY-031
   leaves the reason out of its share). Slots naming only companies or institutions: no target,
   no line (notes). Measured on the fixtures: Yerevan emergency outages 284 of 284 with a target,
-  planned places 1 174 of 1 205; the rest are directory gaps and names a person cannot settle yet.
+  planned places 1 182 of 1 205 (2026-12-25); the rest are directory gaps and names a person cannot settle yet.
 - «Նոր Խարբերդ» in a Yerevan slot is the city's horticultural area (Kharberd's block and
   streets); with «գյուղ» it is Ararat marz's village, a line (D-063). A name that looks like a
   village's under Yerevan: ask the register before calling it one.

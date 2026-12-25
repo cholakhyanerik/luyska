@@ -141,8 +141,8 @@ _SETTLEMENT: Final = {
 _RUN: Final = re.compile(rf"[{_SMALL}]+(?:/[{_SMALL}]+)*\.?|[{_CAPITAL}]+\.?")
 # A word in small letters (a capital may open it), as ENA writes type words: «փող.», «մ/կայ.».
 _SMALL_WORD: Final = re.compile(rf"(?<!\w)[{_CAPITAL}]?[{_SMALL}]+(?:/[{_SMALL}]+)*(?:\.|(?!\w))")
-# What a row without a type word ends with: a house («41», «8,10», «41 Ա»).
-_LAST_HOUSE: Final = re.compile(r"(?:^| )([0-9]\S*(?: [^\W\d_])?)$")
+# What a row without a type word ends with: a house («41», «8,10», «41 Ա», «322 տուն»).
+_LAST_HOUSE: Final = re.compile(r"(?:^| )([0-9]\S*(?: [^\W\d_])?(?: (?:տուն|շենք))?)$")
 _LIST: Final = re.compile(r"(?<=[0-9]) ?, ?(?=[0-9])")  # «8, 10» → «8,10»: one token
 _NAME_NEXT: Final = re.compile(r", ?(?=[^\W\d_])")  # a comma, then a name: a street in an area
 _FORMS: Final = {0x2024: "."}  # the one-dot leader, typed for a period after «փող»

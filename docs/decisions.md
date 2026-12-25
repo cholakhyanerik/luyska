@@ -2008,3 +2008,36 @@ Format: `D-NNN · date · decision` — why; alternatives.
   another form ended the month, cut titles without either word were dropped, «N 682-Ն ԵՎ 684-Ն» was
   read as one number, and a title ended at a law it quotes. The security audit found no limit on one
   item's text (44 s and 400 000 characters printed).
+- **D-074 · 2026-12-25 · ENA's names around Haghtanak and Nor Shengavit (LUY-150): «Նոր Շենգավիթ» is
+  Nerkin Shengavit, for all its 16 streets; «ՀԱՂԹԱՆԱԿԻ 1–4 նրբ.» are the lanes of the block's 1st
+  street; «ՆՈՐԻԿԻ», «ՎԱՐԴԱՆՅԱՆ» and «ԴԵՂՈՅԱՆ» are OSM's streets of Norik Khachatryan, Vardanyan and
+  Deghoyan in the block; the summer houses' 2nd «տար.» is OSM's block, the 1st a new entry.
+  «ՀԱՂԹԱՆԱԿԻ ԱՇՈՏԻ փող.» and the bare 6th and 8th lanes stay unidentified.** Why: house numbers told
+  what names could not. OSM's houses on each street (one small Overpass query) were compared with
+  ENA's rows of the outage of 2025-03-18 12:08, which took the whole block. Of OSM's houses the bare
+  1st lane has 6 of 7, the 2nd 4 of 5, the 3rd 4 of 4. «Նոր Շենգավիթ 11-րդ փողոց 1, 1/21, 39/1, 39/2»
+  are houses of Nerkin's 11th and its 2nd dead end, and Verin's 11th, where ENA put the same four in
+  2021, has none of them; ENA also writes «Ն․Շենգավիթ», which reads as either. The 4th lane has no
+  house in OSM and follows from the first three; the register has it, on a road OSM leaves without a
+  name, and so the 5th. Ashot's street is not Leva Katvalyan's, the block's one other street of a
+  person: OSM first called that one «Улица Лева». Nor Shengavit's numbers ENA has not written yet
+  (3 to 7, 12, 14 to 16) are aliases too: the area is one, and a missing one is a missed outage.
+  An alias with an area is written as an address («Վարդանյան փողոց, Հաղթանակ թաղամաս»), and the
+  matcher finds one with a comma whole only: with the block first, «Հ. Վարդանյան» was possibly this
+  street, and Hrant's no longer sure. The 1st Dacha Block is an entry on ENA's rows alone, which
+  D-062 warns of: that was about ways, which had been renamed streets; here OSM has the 2nd of the
+  series, and ENA lists thirty houses beside it. Measured: 7 of 8 051 names moved, all intended (and
+  two made-up shortenings of an older alias with a comma); the accuracy test has 901 of 922 (97.7 %, 894 before); of the 349 Haghtanak rows of
+  2025-03-18 ten reach no street (Ashot's six, the 6th and 8th lanes' four). Limits: council decision
+  489-Ն of 2026-02-10 gave the 1st street's 2nd and 3rd lanes to other roads than OSM and ENA mean,
+  and two roads of one name cannot be told apart until OSM or ENA follows; the 1st Dacha Block's
+  district is taken from the 2nd's. Alternatives: a rule in `street_key()` for «Նոր Շենգավիթ» (one
+  area does not need one; aliases also show in the search); the bare 6th and 8th lanes as other
+  names of the 1st street (a sure alert to the houses 2, 3, 4 and 12 of the wrong road). Review:
+  the reviewer agent showed that «ՆՈՐ ԱՐԵՇ, 2 տար. 7» had become surely the dacha block («տար» is a
+  common word now), that the lane of «Հաղթանակի 3, 18 փողոցներ, 1-ին նրբանցք» had become surely the
+  1st street's (a lane after several streets is possibly each one's, up to six), and that the block's
+  name, put last without the comma rule, was taken for a surname («Վ. ՀԱՂԹԱՆԱԿԻ փող.»). The security audit
+  found that a surname in small letters, glued to a house number, was shown in the house text, before
+  this task too: small letters are shown only when they are a house word of a short list. None of the
+  4 449 rows and places of the fixtures moved with these fixes.

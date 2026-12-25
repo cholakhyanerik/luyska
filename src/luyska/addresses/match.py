@@ -109,8 +109,9 @@ WAY_TYPES: Final = frozenset(
 # What ENA names without a type word.
 _TYPELESS: Final = frozenset({StreetType.BLOCK, StreetType.STATION})
 
-# Words of names that alone name nothing, as keys: "horticultural", "area", "residential".
-_COMMON: Final = frozenset({"այգեգործական", "տարածք", "բնակել"})
+# Words of names that alone name nothing, as keys: "horticultural", "area" (ENA's «տար.» too),
+# "residential".
+_COMMON: Final = frozenset({"այգեգործական", "տարածք", "տար", "բնակել"})
 # The most numbered streets a name without its number may mean: no street has more than 6
 # numbered lanes in the directory, and nearly every longer series is an area's grid (Հաղթանակ
 # 16, Նոր Արեշ 43).
@@ -254,7 +255,10 @@ class StreetMatcher:
             entry = _Entry(street_id, source, street_type, words, numbers, key.initials)
             self._exact[tuple(sorted(words)), numbers].append(entry)
             if words:
-                self._by_last[words[-1]].append(entry)
+                # An alias written as an address («Վարդանյան փողոց, Հաղթանակ թաղամաս») is found
+                # whole only: its area is no surname, its street's name no first name (D-074).
+                if source is None or "," not in name:
+                    self._by_last[words[-1]].append(entry)
                 if len(numbers) == 1 and street_type is not None and _in_series(name):
                     self._series[tuple(sorted(words)), street_type].add(street_id)
             self._vocabulary.update(words)

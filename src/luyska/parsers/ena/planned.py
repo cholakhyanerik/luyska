@@ -123,6 +123,7 @@ MAX_SPANS: Final = (
 )
 MAX_OUTAGES: Final = 1_000  # slots times their spans on one page; 129 seen
 MAX_ITEM_STREETS: Final = 60  # streets one list item may name («Սարի Թաղ 13-28 փողոցներ»: 16)
+_MAX_LANE_STREETS: Final = 6  # listed streets a lane after them is possibly each one's
 
 # --- The span ---------------------------------------------------------------------------------
 _SPAN_TAG: Final = re.compile(r"<span\b[^<>]*\bid\s{0,5}=\s{0,5}[\"']?", re.IGNORECASE)
@@ -817,7 +818,14 @@ def _streets(prefix: str, text: str) -> list[_Named]:
         houses, ways = _split_ways(after)
         result = [_Named(street, houses) for street in streets if street != found.stem]
         for _, way in ways:
-            result += _streets(name, way)
+            own = _first_type(way, settlement=False)
+            if own is not None and own.kind in _LANES and found.kind not in _LANES:
+                # A lane after several streets does not say whose it is: possibly each one's.
+                owners = streets if len(streets) <= _MAX_LANE_STREETS else [name]
+                lanes = [lane for owner in owners for lane in _streets(owner, way)]
+                result += [lane._replace(partial=True) for lane in lanes]
+            else:
+                result += _streets(name, way)
         return result
     street = _join(prefix if _starts_with_number(before) or not before else "", before, found.stem)
     numbered = _ENDS_IN_NUMBER.search(before) is not None

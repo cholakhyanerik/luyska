@@ -186,6 +186,9 @@ def test_a_lane_of_another_surname_is_only_possibly_meant(directory: SQLAlchemy)
         # The name alone is only another name of the block (review of LUY-132).
         ("ՀԱՂԹԱՆԱԿԻ փող.", "5 փող. 48", "haghtanak-5th-street", "48"),
         ("ՀԱՂԹԱՆԱԿԻ փող.", "1 փող. 1 նրբ. 5", "haghtanak-1st-street-1st-lane", "5"),
+        # Its bare lanes are the 1st street's (LUY-150).
+        ("ՀԱՂԹԱՆԱԿԻ 3 նրբ.", "7", "haghtanak-1st-street-3rd-lane", "7"),
+        ("ՀԱՂԹԱՆԱԿԻ 1 փող.", "4 նրբ. 15", "haghtanak-1st-street-4th-lane", "15"),
         # The way is the street itself.
         ("ԿՈՐԻ փող.", "փող. 5", "kor-street", "5"),
     ],
@@ -286,6 +289,11 @@ def test_unreadable_houses_are_a_line_and_only_they_make_no_target(directory: SQ
         "12 Ա.ՕՐԻՆԱԿՅԱՆԻ ԸՆՏԱՆԻՔ",
         "12 շենք Ա.Օրինակյան",
         "12 «Յուքոմ»",
+        # In small letters, apart or glued to the number (the security review of LUY-150).
+        "12 օրինակյանի տուն",
+        "12-օրինակյանի",
+        "12/օրինակյան",
+        "12օրինակյանի տուն",
     ],
 )
 def test_a_house_text_shown_to_everyone_never_holds_a_name(
@@ -300,7 +308,7 @@ def test_a_house_text_shown_to_everyone_never_holds_a_name(
 
 
 def test_house_forms_are_shown_as_written(directory: SQLAlchemy) -> None:
-    for houses in ("30Ա", "13Գ-45Գ", "1/2", "2-րդ մուտք", "16 корп. 2", "9 բ"):
+    for houses in ("30Ա", "13Գ-45Գ", "1/2", "2-րդ մուտք", "16 корп. 2", "9 բ", "21 տնակ"):
         targets, lines = found(directory, yerevan("ԿՈՐԻ փող.", houses))
         assert lines == [], houses
         assert {partial for *_, partial in targets} == {False}, houses
