@@ -737,6 +737,40 @@ def test_a_hostile_log_resolves_quickly(resolver: Resolver) -> None:
     assert perf_counter() - started < 1.0
 
 
+def test_a_park_and_nor_marash_are_reached(db: SQLAlchemy, resolver: Resolver) -> None:
+    """LUY-153: rows of ENA's log of 2026-12-25 that reached no one, and what is beside («հարակից»)
+    a park, a street, a lane or a house: that address, possibly; never a whole district."""
+    slugs = dict(db.session.execute(sa.select(Street.id, Street.slug)).all())
+    unknown = ([], [UnparsedReason.UNKNOWN_STREET])
+    addresses = {
+        "ՀԱՂԹԱՆԱԿ զբոսայգի": ([("victory-park", None, False)], []),
+        "ՀԱՂԹԱՆԱԿ զբոսայգի 2": ([("victory-park", "2", False)], []),
+        "ՀԱՂԹԱՆԱԿ զբոսայգի հարակից": ([("victory-park", None, True)], []),
+        "ՆՈՐ ՄԱՐԱՇ թաղ. 95": ([("nor-marash-block", "95", False)], []),
+        "ԱՂԱՅԱՆ փող. հարակից": ([("aghayan-street", None, True)], []),
+        "ԱՂԱՅԱՆ փող. 9 հարակից": ([("aghayan-street", "9", True)], []),
+        "ՀԱՂԹԱՆԱԿԻ 1 փող. 4 նրբ. հարակից": ([("haghtanak-1st-street-4th-lane", None, True)], []),
+        "ԴԱՎԹԱՇԵՆ հարակից": unknown,
+        "ԴԱՎԹԱՇԵՆ թաղ. հարակից": unknown,
+        "հարակից": unknown,
+        # A bridge has no houses: the street of its name, or no street at all.
+        "ԿԻԵՎՅԱՆ 5": ([("kievyan-street", "5", False)], []),
+        "ԴԱՎԹԱՇԵՆ 5": unknown,
+        "ԴԱՎԹԱՇԵՆԻ կամուրջ": ([("davtashen-bridge", None, False)], []),
+    }
+    cells = "".join(
+        f"<tr><td>25.12.2026 12:58</td><td>ք.ԵՐԵՎԱՆ, {address}</td><td>1</td></tr>"
+        for address in addresses
+    )
+    html = f'<table id="ctl00_ContentPlaceHolder1_vtarayin">{cells}</table>'
+    for row, expected in zip(
+        parse_emergency(html, Language.HY).rows, addresses.values(), strict=True
+    ):
+        resolved = resolve_row(resolver, row)
+        found = [(slugs[t["street_id"]], t["house_text"], t["partial"]) for t in resolved.targets]
+        assert (found, [line.reason for line in resolved.lines]) == expected, row.address
+
+
 def test_a_rows_mask_lives_as_long_as_the_row(
     resolver: Resolver, monkeypatch: pytest.MonkeyPatch
 ) -> None:

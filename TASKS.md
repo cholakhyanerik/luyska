@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-153, LUY-154, LUY-155, LUY-149
+- **Next up:** LUY-154, LUY-155, LUY-149
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-156
 
@@ -22,8 +22,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-152** `chore` `XS` — The older streets of Nor Kharberd's Dzor and Ajapnyak blocks
   - Done when: the Dzor block's 1st to 6th streets, whose 4th council decision 489-Ն names as existing (the block and its 7th to 10th are there since D-072; «Ձորի թաղամասի 4-րդ փողոց» finds nothing), and the Ajapnyak block's are entries with the register's line looked up one name at a time, or aliases where OSM has the road (D-072: measure), and «Նոր Խարբերդ 4 փողոց» still means Kharberd's 4th.
-- **LUY-153** `research` `XS` — ENA's names of 2026-12-25 that reach no street
-  - Done when: each is an entry or alias with its evidence, or under `unidentified` with what was tried: «ՀԱՂԹԱՆԱԿ զբոսայգի», alone, with house 2 and with «հարակից» (the log's outage of 12:58: Victory Park in Kanaker-Zeytun; parks have no type word in `_TYPE_WORDS` or the build), and «ՆՈՐ ՄԱՐԱՇ թաղ. 95» (13:31; in neither the city's register nor OSM: read the rows of its start).
 - **LUY-155** `chore` `S` — A script that finds villages' streets after a fetch
   - Done when: a script beside `fetch_streets.py` reads the city's boundary and the named ways and addresses along it from Overpass (one query, its answer checked and capped as the snapshot's) and lists each directory entry with most of its road or all of its houses outside, and each district an entry has only through such a way; entries dropped, kept with a reason or `outside` in the overrides are left out, so a list after a fetch holds only new ones (D-076 has the method); `parsers.md` names it beside `council_namings.py`.
 - **LUY-154** `chore` `S` — One Russian form of the place in the other numbered series

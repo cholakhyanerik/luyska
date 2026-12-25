@@ -247,6 +247,9 @@ class StreetMatcher:
         self._blocks = {
             i for i, street_type in own_types.items() if street_type is StreetType.BLOCK
         }
+        self._bridges = {
+            i for i, street_type in own_types.items() if street_type is StreetType.BRIDGE
+        }
         for street_id, source, name, key in keys:
             if not key.key:
                 continue
@@ -331,6 +334,9 @@ class StreetMatcher:
 
     def is_block(self, street_id: int) -> bool:
         return street_id in self._blocks
+
+    def is_bridge(self, street_id: int) -> bool:
+        return street_id in self._bridges
 
     def is_way_of(self, way_id: int, street_id: int) -> bool:
         """Whether the street `way_id` is a lane, dead end or the like of `street_id`: one of its

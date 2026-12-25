@@ -260,9 +260,11 @@ addresses resolved correctly on 30 real announcements
   by `str.find` of its id, never a regex that retries at every `<table`. New guards get a
   timing test (`test_a_table_of_nested_rows_is_refused_quickly`).
 - The street ends with the first type word in small letters (ENA: names in capitals); else a
-  last token starting with a digit is the house (with «տուն» or «շենք» after it too). Capital type words stay in the name; a comma
-  inside or right after the street marks an area. New real forms join `FIXTURE_ROWS` in
-  `tests/test_ena_emergency.py`, plausible ones `MADE_UP_ROWS`.
+  last token starting with a digit is the house (with «տուն» or «շենք» after it too).
+  A closing «հարակից» leaves the address and sets the row's `beside`: what it names, possibly,
+  never a whole district (D-078). Capital type words stay in the name; a comma inside or right after the street marks an
+  area. New real forms join `FIXTURE_ROWS` in `tests/test_ena_emergency.py`, plausible ones
+  `MADE_UP_ROWS`.
 - Settlement types are per language (`ք.`/`գ.` hy, `г.`/`с.` ru): a page in the wrong language
   is all malformed, never parsed. Closing scopes by `source_url`: if `page_url()` changes, move
   the stored open outages to the new URL in the same change.

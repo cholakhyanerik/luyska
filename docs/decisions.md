@@ -2131,3 +2131,26 @@ Format: `D-NNN · date · decision` — why; alternatives.
   Vazgen I Street by its new alias («առաջին» is a common word now), that Gasparyan Street's
   followers still got nothing (its decision was read), the two costs above, and six aliases no test
   held.
+- **D-078 · 2026-12-25 · ENA's «ՀԱՂԹԱՆԱԿ զբոսայգի» is Victory Park and «ՆՈՐ ՄԱՐԱՇ թաղ.» the Nor
+  Marash block, both new entries; a log's address that ends in «հարակից» (beside it) is that
+  address, possibly (LUY-153).** Why: the park's rows stand among the streets around it, in
+  Kanaker-Zeytun, where OSM has the park. Parks stay names without a type word, as «Օղակաձև այգի»:
+  such a name is found whole only, so «… այգի» alone or another park's name never means it. Nor
+  Marash is the neighbourhood that, with Nork, makes the district (Armenian Wikipedia); neither the
+  register nor OSM has it, and OSM's «Մարաշ» is a substation in Nor Nork. The task hoped for the
+  rows of its start, but the other 706 are in Armash, Yeraskh and Ararat: that one Yerevan address
+  may be a filing slip of ENA's, and the block's followers would then get one false alert; the name
+  itself has one meaning. «Հարակից» after a street was an unreadable house, so the outage reached no
+  one; now the parser takes the word off and marks the row, and the street, lane or house it names
+  is alerted as "possibly", but never a whole district for one subscriber beside it. Measured: none
+  of 8 740 names and 1 517 places and rows of the fixtures moved. Alternatives: a type word for
+  parks («այգի» is also in names of streets and blocks, and one row in a year does not need it); Nor
+  Marash as unidentified (no alert for a name with one candidate); an alias «Հաղթանակի այգի» (no
+  source writes it); «հարակից» as a sure alert (the row is one subscriber beside the park, not the
+  park). Cost: typing «Նորք-Մարաշ» in the street search, which found nothing, now offers the Nor
+  Marash block; a district is chosen before the street, as for Malatia-Sebastia. Review: the
+  reviewer agent showed that the first version, «հարակից» as a word of the houses, made «փող. 9
+  հարակից» a sure alert to house 9, left out lanes, took «ԴԱՎԹԱՇԵՆ հարակից» for the bridge and could
+  lose a district in the planned announcement; that the park came before the Haghtanak block in the
+  search (names without a type word now rank with the blocks); and an older fault, «ԴԱՎԹԱՇԵՆ 5» as
+  surely the bridge's house 5.

@@ -22,7 +22,8 @@ of the 82 rows of 2025-03-25 were still there).
   «ՆՈՐԱԳՅՈՒՂ 265») the last token is the house when it starts with a digit, and «-4» stays in
   the name; a lone number is a house without a street (the village Ջրվեժ's «7»). A type word
   glued to its neighbours («ՎԱՆԱՏՈՒՐթաղ.ՊՈՒՐԱԿԱՅԻՆփող.», «1ՓՈՂ») is set apart first. A row
-  that names only the settlement has no street: the whole village is hit.
+  that names only the settlement has no street: the whole village is hit. A closing «հարակից»
+  («ՀԱՂԹԱՆԱԿ զբոսայգի հարակից») is no part of the address: the row is `beside` it.
 - a row that does not fit (three cells, a real start from 2010 to 2099, a count, a known
   settlement type, names in the three scripts, an address of at most `ADDRESS_LENGTH`
   characters) is a `MalformedRow`, to be stored as an `UnparsedLine` (`MALFORMED`), never
@@ -144,6 +145,7 @@ _SMALL_WORD: Final = re.compile(rf"(?<!\w)[{_CAPITAL}]?[{_SMALL}]+(?:/[{_SMALL}]
 # What a row without a type word ends with: a house («41», «8,10», «41 Ա», «322 տուն»).
 _LAST_HOUSE: Final = re.compile(r"(?:^| )([0-9]\S*(?: [^\W\d_])?(?: (?:տուն|շենք))?)$")
 _LIST: Final = re.compile(r"(?<=[0-9]) ?, ?(?=[0-9])")  # «8, 10» → «8,10»: one token
+_BESIDE: Final = re.compile(r"(?<=[^\s,])[\s,]{1,9}հարակից$")  # after an address: beside it
 _NAME_NEXT: Final = re.compile(r", ?(?=[^\W\d_])")  # a comma, then a name: a street in an area
 _FORMS: Final = {0x2024: "."}  # the one-dot leader, typed for a period after «փող»
 # What stands between «<table» and the id: found back from each id, so a page of «<table»
@@ -176,6 +178,7 @@ class EmergencyRow(NamedTuple):
     subscribers: int
     address: str  # the address cell, cleaned: with the start, what makes the row an outage
     text: str  # the row in one line, «start | address | subscribers»: the outage's raw text
+    beside: bool = False  # «… հարակից»: a subscriber beside the address, not in it
 
     @property
     def content_hash(self) -> str:
@@ -295,7 +298,8 @@ def _row(cells: list[str], language: Language) -> EmergencyRow | MalformedRow:
     if (settlement := _SETTLEMENT[language].fullmatch(name.strip())) is None:
         return MalformedRow(line, "settlement")
     kind, settlement_name, region = settlement.groups()
-    area, street, houses = _place(rest.strip())
+    place = _BESIDE.sub("", rest := rest.strip())
+    area, street, houses = _place(place)
     return EmergencyRow(
         starts_at=starts_at,
         settlement=Settlement(_SETTLEMENT_KINDS[language][kind], settlement_name, region or ""),
@@ -305,6 +309,7 @@ def _row(cells: list[str], language: Language) -> EmergencyRow | MalformedRow:
         subscribers=int(count),
         address=address,
         text=text,
+        beside=place != rest,
     )
 
 

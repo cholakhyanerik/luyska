@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.30] - 2026-12-25
+
+### Added
+- Victory Park (Kanaker-Zeytun) and the Nor Marash block (Nork-Marash) are in the directory: ENA's
+  «ՀԱՂԹԱՆԱԿ զբոսայգի» and «ՆՈՐ ՄԱՐԱՇ թաղ.» reached no one (LUY-153, D-078).
+
+### Fixed
+- A row of ENA's log that ends in «հարակից» (beside the address) reaches the street, lane or place
+  it names, as "possibly your address"; without a house number it reached no one.
+- A name without a type word and a house («ԴԱՎԹԱՇԵՆ 5», «ԿԻԵՎՅԱՆ 5») no longer means the bridge of
+  that name.
+
 ## [0.3.29] - 2026-12-25
 
 ### Added

@@ -260,7 +260,7 @@ def test_the_words_for_a_street_are_the_directorys() -> None:
         for name in (entry["name_hy"] for entry in streets.values())
         if not council.STREET.search(name.upper())
     }
-    assert missing <= {"այգի", "ճառագայթ", "Համալիր", "նեղային", "2"}
+    assert missing <= {"այգի", "զբոսայգի", "ճառագայթ", "Համալիր", "նեղային", "2"}
 
 
 def test_a_series_of_organisations_is_no_row_of_houses() -> None:

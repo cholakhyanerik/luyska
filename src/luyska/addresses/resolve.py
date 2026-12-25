@@ -269,6 +269,16 @@ def _line(reason: UnparsedReason, text: str) -> Resolved:
     return Resolved(lines=(Line(reason, text),))
 
 
+def _without_bridges(
+    settlement: _Settlement, matches: tuple[Match, ...], street: str
+) -> tuple[Match, ...]:
+    """`matches` of a name with a house: a bridge has none, so without its word («ԿԻԵՎՅԱՆ 5»,
+    «ԴԱՎԹԱՇԵՆ 5») it is not meant."""
+    if (key := _key(street)) is None or key.type is not None:
+        return matches
+    return tuple(m for m in matches if not settlement.matcher.is_bridge(m.street_id))
+
+
 def _readable(text: str) -> bool:
     """Whether `text` may be a name of the directory: short enough, and of the characters such a
     name and ENA's spellings hold. No other text is normalised (NFKC is quadratic on runs of
@@ -469,6 +479,8 @@ class Resolver:
                 return _line(UnparsedReason.UNKNOWN_SETTLEMENT, text)
             return self._whole(other, None, address, text)
         matches = self._of_district(settlement, self._match(settlement, street), district)
+        if houses.ranges and any(settlement.matcher.is_bridge(m.street_id) for m in matches):
+            matches = _without_bridges(settlement, matches, street)
         # A name without its number means its numbered streets only when it is no series' or
         # district's name, and only those of the address's district.
         if not matches or _by_number(matches):

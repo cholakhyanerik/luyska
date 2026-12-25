@@ -197,6 +197,10 @@ MADE_UP_ROWS: list[tuple[str, Split]] = [
     ("ք.ԵՐԵՎԱՆ, Ն.ԽԱՐԲԵՐԴ, ԲԱՆԱՎԱՆ թաղ. 89", ("Ն.ԽԱՐԲԵՐԴ", "ԲԱՆԱՎԱՆ թաղ.", "", ["89"], ())),
     ("ք.ԵՐԵՎԱՆ, ԱՐԱԲԿԻՐ, 17 փող. 5", ("ԱՐԱԲԿԻՐ", "17 փող.", "", ["5"], ())),
     ("ք.ԵՐԵՎԱՆ, ԱՋԱՓՆՅԱԿ թաղ., ԱՐԳԻՇՏԻ փող. 5", ("ԱՋԱՓՆՅԱԿ թաղ.", "ԱՐԳԻՇՏԻ փող.", "", ["5"], ())),
+    # Beside the place (LUY-153; the log of 2026-12-25 has the first).
+    ("ք.ԵՐԵՎԱՆ, ՀԱՂԹԱՆԱԿ զբոսայգի հարակից", ("", "ՀԱՂԹԱՆԱԿ զբոսայգի", "", [], ())),
+    ("ք.ԵՐԵՎԱՆ, ՆՈՐԱԳՅՈՒՂ 265 հարակից", ("", "ՆՈՐԱԳՅՈՒՂ", "", ["265"], ())),
+    ("ք.ԵՐԵՎԱՆ, ԱՃԱՌՅԱՆ փող. 2 փակ. հարակից", ("", "ԱՃԱՌՅԱՆ փող.", "2 փակ.", [], ())),
     # A capital type word stays one word: «Փ» alone is no «փ.» (a regression of LUY-026).
     ("ք.ԵՐԵՎԱՆ, ԱՂԱՅԱՆ Փող. 9", ("", "ԱՂԱՅԱՆ Փող.", "", ["9"], ())),
     ("ք.ԵՐԵՎԱՆ, ՓԱՐԱՔԱՐ Փակ. 3", ("", "ՓԱՐԱՔԱՐ Փակ.", "", ["3"], ())),
@@ -208,6 +212,15 @@ def test_a_made_up_row_keeps_area_street_and_houses_apart(address: str, split: S
     row = one(address)
     houses = [found.house_text for found in row.houses.ranges]
     assert (row.area, row.street, row.houses.way, houses, row.houses.unread) == split
+
+
+def test_a_closing_word_says_the_row_is_beside_its_address() -> None:
+    """LUY-153: part of the name or an unread house before, so the row reached no one."""
+    row = one("ք.ԵՐԵՎԱՆ, ԱԳԱՅԱՆ փող. 9 հարակից")
+    assert (row.beside, row.address) == (True, "ք.ԵՐԵՎԱՆ, ԱԳԱՅԱՆ փող. 9 հարակից")
+    assert row.content_hash != one("ք.ԵՐԵՎԱՆ, ԱԳԱՅԱՆ փող. 9").content_hash
+    for address in ("ք.ԵՐԵՎԱՆ, ԱԳԱՅԱՆ փող. 9", "ք.ԵՐԵՎԱՆ", "ք.ԵՐԵՎԱՆ, հարակից"):
+        assert not one(address).beside, address
 
 
 def test_the_start_is_yerevan_wall_time_in_utc() -> None:

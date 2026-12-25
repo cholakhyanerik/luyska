@@ -77,8 +77,10 @@ _HOUSE_WORDS: Final = frozenset(
 )  # fmt: skip
 _FIRST, _LATER, _TYPE = range(3)  # which word of the name it is
 _LAST_CHARACTER: Final = "\U0010ffff"
-# Of one name: the street, then its block, square or station, then its lanes and dead ends.
-_GROUP: Final = {
+# Of one name: the street, then its block, square or station, or what has no type word (a park),
+# then its lanes and dead ends.
+_GROUP: Final[dict[StreetType | None, int]] = {
+    None: 1,
     StreetType.SQUARE: 1, StreetType.BRIDGE: 1, StreetType.BLOCK: 1, StreetType.STATION: 1,
     StreetType.LANE: 2, StreetType.DEAD_END: 2, StreetType.PASSAGE: 2, StreetType.ROW: 2,
 }  # fmt: skip

@@ -286,6 +286,9 @@ def test_an_alias_typed_in_full_comes_before_streets_nobody_asked_for() -> None:
             "Արմենուհի Տիգրանյան",
             ["n-musheghyan-street", "nerkin-shengavit-14th-street", "armen-tigranyan-street"],
         ),
+        # A park comes after the block of its name (LUY-153).
+        ("Հաղթանակ", ["haghtanak-block", "victory-bridge", "victory-park"]),
+        ("Парк Победы", ["victory-park"]),
         # Review: a dead end's old name, and a word not yet typed to its end, are no reason.
         ("Սայաթ-Նովա", ["sayat-nova-block", "sayat-nova-avenue"]),
         ("Սայաթ-Նովա 12", ["sayat-nova-block", "sayat-nova-avenue"]),

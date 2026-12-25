@@ -1,5 +1,5 @@
 {
-  "about": "Names of Yerevan streets, blocks and metro stations on ENA's Armenian page, as published, without the house: its emergency log and planned announcements of 2026-12-17 and the 50 names of docs/street-sources.md (2026-12-16), every Yerevan name of the saved emergency logs (tests/fixtures/ena, LUY-123), every Yerevan name of the planned fixtures (LUY-134 to LUY-140, LUY-030), the names of the outage of 2025-03-18 around Haghtanak and of the announcements of 2026-12-24 and 2026-12-25 (LUY-150), as the parser reads them. Each with the slugs of the directory entries it means, best first, labelled by hand (planned names also checked against the announced district); [] = no street of the directory: a whole district, or a name data/street_overrides.json holds as unidentified. «unsure»: names labelled with one street that the matcher rightly leaves a candidate, and why; every other name of one street is a sure match of it (LUY-123).",
+  "about": "Names of Yerevan streets, blocks and metro stations on ENA's Armenian page, as published, without the house: its emergency log and planned announcements of 2026-12-17 and the 50 names of docs/street-sources.md (2026-12-16), every Yerevan name of the saved emergency logs (tests/fixtures/ena, LUY-123), every Yerevan name of the planned fixtures (LUY-134 to LUY-140, LUY-030), the names of the outage of 2025-03-18 around Haghtanak and of the announcements of 2026-12-24 and 2026-12-25 (LUY-150), two of the log of 2026-12-25 (LUY-153), as the parser reads them. Each with the slugs of the directory entries it means, best first, labelled by hand (planned names also checked against the announced district); [] = no street of the directory: a whole district, or a name data/street_overrides.json holds as unidentified. «unsure»: names labelled with one street that the matcher rightly leaves a candidate, and why; every other name of one street is a sure match of it (LUY-123).",
   "source": "https://www.ena.am/Info.aspx?id=5&lang=1",
   "unsure": {
     "ՀԱ Բ-4 թաղամաս": "Of the Southwest massif, but the key drops «ՀԱ» (D-059), and Nubarashen has a Բ-4 too: the district chooses.",
@@ -445,6 +445,7 @@
     "Հ.ՔՈՉԱՐԻ փող.": ["hrachya-kochar-street"],
     "ՀԱ Ա-1 թաղ.": ["a-1-block"],
     "ՀԱ Բ-4 թաղամաս": ["b-4-block"],
+    "ՀԱՂԹԱՆԱԿ զբոսայգի": ["victory-park"],
     "ՀԱՂԹԱՆԱԿԻ 1 նրբ.": ["haghtanak-1st-street-1st-lane"],
     "ՀԱՂԹԱՆԱԿԻ 1 փող. 4 նրբ.": ["haghtanak-1st-street-4th-lane"],
     "ՀԱՂԹԱՆԱԿԻ 1 փող. 5 նրբ.": ["haghtanak-1st-street-5th-lane"],
@@ -555,6 +556,7 @@
     "Ն.Տիգրանյան փ.": ["nikoghayos-tigranyan-street"],
     "ՆԱԶԱՐԵԹ ՍՈՒՐԵՆՅԱՆ փող.": ["nazaret-surenyan-street"],
     "ՆԻԶԱՄԻԻ փող.": ["nizami-street"],
+    "ՆՈՐ ՄԱՐԱՇ թաղ.": ["nor-marash-block"],
     "ՆՈՐ ՆՈՐՔԻ 1 զանգված": ["nor-nork-1st-block"],
     "ՆՈՐ ՆՈՐՔԻ 4 զանգված": ["nor-nork-4th-block"],
     "ՆՈՐ ՆՈՐՔԻ 4 մ/շ": ["nor-nork-4th-block"],

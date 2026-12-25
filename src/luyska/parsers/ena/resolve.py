@@ -31,18 +31,24 @@ _YEREVAN: Final = "Երևան"  # where every slot of a city or district heading
 
 def resolve_row(resolver: Resolver, row: EmergencyRow) -> Resolved:
     """The targets and lines of one row of the emergency log. Its mask is made per row: one kept
-    by the module would hold every address it ever saw (a leak in a long-lived worker)."""
-    return resolver.resolve(
+    by the module would hold every address it ever saw (a leak in a long-lived worker). A row
+    beside an address is possibly the address, but never a whole district or settlement."""
+    text = people_mask(())(row.address)  # the markers alone: the log sets no notes apart
+    resolved = resolver.resolve(
         Address(
             settlement=row.settlement.name,
-            text=people_mask(())(row.address),  # the markers alone: the log sets no notes apart
+            text=text,
             kind=row.settlement.kind,
             region=row.settlement.region,
             areas=(row.area,) if row.area else (),
             street=row.street,
             houses=row.houses,
+            partial=row.beside,
         )
     )
+    if row.beside and any(target["street_id"] is None for target in resolved.targets):
+        return Resolved(lines=(Line(UnparsedReason.UNKNOWN_STREET, text),))
+    return resolved
 
 
 def _as_read(place: PlannedPlace) -> str:
