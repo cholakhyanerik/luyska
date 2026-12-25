@@ -1741,17 +1741,22 @@ def test_the_directory_holds_the_cases_the_rules_came_from(
     assert directory["streets"]["marshal-baghramyan-avenue"]["name_hy"] == "Մարշալ Բաղրամյան պողոտա"
 
 
-@pytest.mark.parametrize("place", ["Норк", "Неркин Чарбах"])
-def test_a_series_writes_its_place_one_way_in_russian(
-    directory: dict[str, Any], place: str
-) -> None:
-    """LUY-133, D-075: undeclined in the streets and the lanes of both. OSM has both forms, so a new
-    name after a fetch may need its override."""
+def test_a_series_writes_its_place_one_way_in_russian(directory: dict[str, Any]) -> None:
+    """LUY-133, LUY-154, D-075, D-079: in all streets and lanes of a place. A place found here has
+    come with a fetch: it joins `_RU_PLACES` in `street_wording.py`. Two people of one surname are
+    no place («Есаян» is a woman's, «Есаяна» a man's): leave such a pair out here instead."""
     names = [entry["name_ru"] for entry in directory["streets"].values()]
-    of_the_series = re.compile(rf"(?:.* )?(?:улиц[аы]|переулок|тупик) {place}(а?)")
-    found = {name: match[1] for name in names if (match := of_the_series.fullmatch(name))}
-    assert len(found) > 5
-    assert [name for name, ending in found.items() if ending] == []
+    of_a_place = re.compile(r"(?:.* )?(?:улиц[аы]|проспекта?|переулок|тупик) (\D+)")
+    forms: defaultdict[str, defaultdict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for name in names:
+        if match := of_a_place.fullmatch(name):
+            forms[re.sub(r"[аяыи]\b", "", match[1])][match[1]].append(name)
+    assert {place: dict(found) for place, found in forms.items() if len(found) > 1} == {}
+    streets_of = {form: len(found) for place in forms.values() for form, found in place.items()}
+    for place in ("Норк", "Неркин Чарбах", "Норагавит", "Нор Ареш", "Неркин Шенгавит", "Джрашен"):
+        assert streets_of[place] >= 5, place
+    for place in ("Мушавана", "Ахтанака", "Харберда", "Вардашена"):
+        assert streets_of[place] >= 10, place
 
 
 def test_the_directory_was_built_with_the_committed_overrides(

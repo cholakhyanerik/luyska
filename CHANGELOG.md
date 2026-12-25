@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.31] - 2026-12-25
+
+### Changed
+- The Russian names of streets and lanes write their place one way: «10-я улица Норагавит», «1-й
+  переулок 34-й улицы Нор Ареш», «2-я улица Мушавана» (49 names in Noragavit, Nor Aresh, Nerkin
+  Shengavit, Shengavit, Jrashen, Mushavan, Kanaker, Aygestan and Aygedzor, and lanes of Arin Berd and
+  Sevan streets and Artsakh Avenue). The search finds either form (LUY-154, D-079).
+
+### Fixed
+- `scripts/street_wording.py`: a name with a hyphen that joins nothing («Новый - - тупик») was worded
+  otherwise on a second pass, so a build with one would have failed the directory's test.
+
 ## [0.3.30] - 2026-12-25
 
 ### Added

@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-154, LUY-155, LUY-149
+- **Next up:** LUY-155, LUY-149, LUY-152
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-156
 
@@ -24,8 +24,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
   - Done when: the Dzor block's 1st to 6th streets, whose 4th council decision 489-Ն names as existing (the block and its 7th to 10th are there since D-072; «Ձորի թաղամասի 4-րդ փողոց» finds nothing), and the Ajapnyak block's are entries with the register's line looked up one name at a time, or aliases where OSM has the road (D-072: measure), and «Նոր Խարբերդ 4 փողոց» still means Kharberd's 4th.
 - **LUY-155** `chore` `S` — A script that finds villages' streets after a fetch
   - Done when: a script beside `fetch_streets.py` reads the city's boundary and the named ways and addresses along it from Overpass (one query, its answer checked and capped as the snapshot's) and lists each directory entry with most of its road or all of its houses outside, and each district an entry has only through such a way; entries dropped, kept with a reason or `outside` in the overrides are left out, so a list after a fetch holds only new ones (D-076 has the method); `parsers.md` names it beside `council_namings.py`.
-- **LUY-154** `chore` `S` — One Russian form of the place in the other numbered series
-  - Done when: the series that write their place both ways in `name_ru` have one form in streets and lanes, chosen as in D-075 (undeclined, unless nearly all of the series is declined) and held by `test_a_series_writes_its_place_one_way_in_russian`: Noragavit (8 streets «Норагавита», as «10-я улица Норагавита», and 7 «Норагавит»; its lanes «Норагавита»), Nor Aresh (38 streets «Нор Ареш», 2 «Нор Ареша», its lanes mostly «Нор Ареша»), Nerkin Shengavit's lanes, Jrashen's lanes, Mushavan (10 «Мушавана», 1 «Мушаван»), one lane of Kanaker, Aygestan's two lanes, and the ways of Arin Berd Street, Artsakh Avenue and Sevan Street; Haghtanak, Kharberd and Vardashen are declined throughout and may stay. By a rule in `street_wording.py` if that is less than some 30 overrides.
 - **LUY-129** `test` `XS` — Planned announcements of the current format from the live page
   - Done when: ≥ 10 Armenian planned announcements of 2026 or later in `tests/fixtures/ena/` (2 on 2026-12-20; most of 2025–2026 name people and are refused, D-052): `uv run python scripts/save_fixture.py save --lang hy ru --part planned` on days ENA's announcement names no one.
 - **LUY-031** `feature` `S` — Alert when the unparsed share exceeds 5 % (error log now, Sentry later)

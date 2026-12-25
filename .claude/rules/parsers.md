@@ -137,9 +137,11 @@ addresses resolved correctly on 30 real announcements
   - Wording (D-044): `scripts/street_wording.py` rewrites OSM's ru and en names to one form; the
     overrides' `words` hold one spelling per word. Hand-made names are not rewritten: write them
     so already (a test checks every name and that none is missing), people's names declined in
-    Russian; a place in a numbered series as the rest of the series: undeclined in Nork and Nerkin
-    Charbakh («3-я улица Норк», D-075), declined in Haghtanak, Kharberd, Vardashen. After a fetch, read the new names: the rules fix wording, not wrong words. English follows the Armenian
-    type word: B-1 Block (թաղամաս) and B-1 Microdistrict (միկրոշրջան) are two places.
+    Russian. A place has one form in its streets and lanes («3-я улица Норк», «2-я улица
+    Мушавана»): `_RU_PLACES` there lists the places OSM writes both ways, never single overrides; a
+    test names a new one (undeclined, unless nearly all of its series, or the street a lane is of,
+    is declined; D-079). After a fetch, read the new names: the rules fix wording, not wrong words.
+    English follows the Armenian type word: B-1 Block (թաղամաս) and B-1 Microdistrict (միկրոշրջան) are two places.
   - Slugs stay: an entry keeps its committed slug whatever OSM's English says (URLs; the seed
     updates by slug). To change one, set `slug` in the overrides.
 - OSM text is outsider text (anyone can edit OSM): scripts print only checked values (ids,

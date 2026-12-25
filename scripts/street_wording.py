@@ -2,8 +2,9 @@
 
 OpenStreetMap's editors name one thing in many ways ("Qanaker 5th Street 2nd lane", "Haghtanak
 18-th street", "1st street Kharberd", «ул. Маршала Худякова 3-й переулок»). `worded()` rewrites
-a name to the directory's way; it knows no street, only wording. Names set by hand are not
-rewritten: a test checks that they, and the whole directory, are worded already.
+a name to the directory's way; it knows no street, only wording, and the places whose streets
+OSM declines at random. Names set by hand are not rewritten: a test checks that they, and the
+whole directory, are worded already.
 
 - English: capitals ("Aram Street", small words aside), one word per type — Street, Avenue, Lane,
   Dead End, Square, Alley, Bridge, Passage, Line(s), Block, Metro Station — after the name in
@@ -12,7 +13,8 @@ rewritten: a test checks that they, and the whole directory, are worded already.
   (B-1 Block and B-1 Microdistrict are two places). Armenian names in «-յան» end in -yan.
 - Russian: type words in small letters and in full, in front of the name («2-й переулок 4-й
   улицы Аван»; an adjective stays before its noun: «Северный проспект»), ordinals as «1-й»,
-  «1-я»; «թաղամաս» is «квартал» («микрорайон» is «միկրոշրջան», «массив» «զանգված»).
+  «1-я»; «թաղամաս» is «квартал» («микрорайон» is «միկրոշրջան», «массив» «զանգված»). A place
+  has one form in its streets and lanes («10-я улица Норагавит», `_RU_PLACES`, D-079).
 - Both: words spelt as the overrides' `words` say, "A-B" without spaces, no commas.
 
 A worded name is a fixed point: `worded(worded(x)) == worded(x)` (tests, with random names).
@@ -67,6 +69,11 @@ _HY_SURNAME: Final = re.compile(r"յանց?(?:ի|ների)?(?!\w)")
 _HY_MICRODISTRICT: Final = re.compile(r"(?<!\w)միկրոշրջան")
 
 
+def _hyphens(name: str) -> str:
+    """ "A - B" joined; a hyphen that joins nothing is left out: reordering would move it."""
+    return " ".join(w for w in _SPACED_HYPHEN.sub("-", name).split() if w.strip("-"))
+
+
 def _ordinal(number: str) -> str:
     n = int(number)
     suffix = "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
@@ -85,7 +92,7 @@ def _english_word(word: str, first: bool) -> str:
 
 
 def _english(name: str, name_hy: str, words: Mapping[str, str]) -> str:
-    name = _EN_DEAD_END.sub("deadlock", _SPACED_HYPHEN.sub("-", name))
+    name = _EN_DEAD_END.sub("deadlock", _hyphens(name))
     name = _EN_ORDINAL.sub(lambda m: _ordinal(m[1]), name)
     name = " ".join(_english_word(word, i == 0) for i, word in enumerate(name.split()))
     if _HY_SURNAME.search(name_hy):
@@ -126,7 +133,7 @@ _RU_FEMININE: Final = re.compile(r"(?<![\w/-])([0-9/]+)-?(?:ая|ья)(?!\w)")
 # street is a genitive's («тупик 11-й улица»), before an avenue its own («1-й проспект»).
 _RU_OWNER: Final = re.compile(
     r"(?<![\w-])(?:(переулок|тупик|проезд) (?:на )?(улиц|проспект)[ае]?"
-    r"|([0-9]+-й) (?:на )?(улиц)[ае])(?!\w)"
+    r"|([0-9]+-й) (?:на )?(улиц)[ае])(?![\w-])"
 )
 _RU_LANE: Final = r"(?P<lane>(?:[0-9]+-й )?(?:переулок|тупик))"
 _RU_NUMBERED: Final = r"(?P<number>[0-9]+а?)-я улица"
@@ -161,6 +168,28 @@ _RU_ORDER: Final = tuple(
 _RU_LINES: Final = re.compile(r"(?<= и )([0-9]+-я) линия(?!\w)")
 _RU_BLOCK: Final = re.compile(r"(?<!\w)(?:микрорайон|массив)(а?)(?!\w)")
 _HY_BLOCK: Final = re.compile(r"(?<!\w)թաղամաս")
+# Places OSM writes both ways right after the type word of a street or lane: the form to replace →
+# the one to use. Undeclined, unless nearly all of a series is declined or the street's own name
+# is, which its lanes follow (D-075, D-079). Other phrases keep theirs («шоссе Чарбаха»).
+_RU_PLACES: Final = {
+    "Айгестана": "Айгестан",
+    "Арин Берда": "Арин Берд",
+    "Джрашена": "Джрашен",
+    "Канакера": "Канакер",
+    "Неркин Чарбаха": "Неркин Чарбах",
+    "Неркин Шенгавита": "Неркин Шенгавит",
+    "Нор Ареша": "Нор Ареш",
+    "Норагавита": "Норагавит",
+    "Норка": "Норк",
+    "Севана": "Севан",
+    "Шенгавита": "Шенгавит",
+    "Айгедзор": "Айгедзора",
+    "Арцах": "Арцаха",
+    "Мушаван": "Мушавана",
+}
+_RU_PLACE: Final = re.compile(
+    rf"(?<![\w-])(улиц[аы]|проспекта?|переулок|тупик) ({'|'.join(_RU_PLACES)})\Z"
+)
 
 
 def _owner(found: re.Match[str]) -> str:
@@ -170,7 +199,7 @@ def _owner(found: re.Match[str]) -> str:
 
 def _russian(name: str, name_hy: str) -> str:
     name = _RU_SHORT.sub(lambda m: f"{_RU_ABBREVIATIONS[m[1].lower()]} ", name).strip()
-    name = _SPACED_HYPHEN.sub("-", _RU_AVENUE.sub("проспект", name))
+    name = _hyphens(_RU_AVENUE.sub("проспект", name))
     name = _RU_FEMININE.sub(r"\1-я", _RU_MASCULINE.sub(r"\1-й", name))
     if "метро" in name.lower().split():  # «станция метро Площадь Республики» keeps the capital
         return name
@@ -180,8 +209,9 @@ def _russian(name: str, name_hy: str) -> str:
         name = _RU_BLOCK.sub(r"квартал\1", name)
     for pattern, order in _RU_ORDER:
         if found := pattern.fullmatch(name):
-            return order.format(**found.groupdict())
-    return name
+            name = order.format(**found.groupdict())
+            break
+    return _RU_PLACE.sub(lambda m: f"{m[1]} {_RU_PLACES[m[2]]}", name)
 
 
 def worded(name: str, name_hy: str, language: Language, words: Mapping[str, str]) -> str:

@@ -2154,3 +2154,22 @@ Format: `D-NNN · date · decision` — why; alternatives.
   lose a district in the planned announcement; that the park came before the Haghtanak block in the
   search (names without a type word now rank with the blocks); and an older fault, «ԴԱՎԹԱՇԵՆ 5» as
   surely the bridge's house 5.
+- **D-079 · 2026-12-25 · A place has one Russian form in its streets and lanes, by a rule (LUY-154):
+  «10-я улица Норагавит», «1-й переулок 34-й улицы Нор Ареш», «2-я улица Мушавана».** The form is
+  D-075's: undeclined, unless nearly all of the series is declined (Mushavan, 11 of 12). Noragavit
+  had 24 of 31 names declined, but its streets half and half, so it is undeclined too. A lane follows
+  its street's own name: «улица Арин Берд», «улица Севан», but «проспект Арцаха» and «улица
+  Айгедзора». Why a rule: 49 names were to change, and OSM's editors decline at random, so each fetch
+  would bring more. `_RU_PLACES` in `street_wording.py` lists the form to replace, and only right
+  after the type word of a street, avenue, lane or dead end at the end of a name: «шоссе Чарбаха»,
+  «массив Нор Норка» and «квартал Мушаван» stay. It took over D-075's overrides (six gone, three
+  without `name_ru`), and a name set by hand in the other form now fails a test. Shengavit's 9th
+  street and Aygedzor Street's 1st lane, which the task did not list, are in it; a test looks at every
+  place of the directory, not at a list. Measured: 49 `name_ru` changed, no alias and no slug; 394
+  searches in both forms find their own street first, as before. Alternatives: some 50 overrides; a
+  key of its own in the overrides (a loader and its checks for fourteen words); declining all (Nor
+  Aresh, Nubarashen, Avan, Davtashen and Sari Tagh are not). Old names keep their source's form, as in
+  D-075. Review: no defect in the names; the reviewer agent showed an older fault of the wording (a
+  hyphen that joins nothing moved on a second pass, fixed) and that the test's place could be two
+  people («Есаян» is a woman's street, «Есаяна» would be a man's): such a pair is no place and never
+  joins `_RU_PLACES`.
