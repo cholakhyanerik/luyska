@@ -100,8 +100,11 @@ addresses resolved correctly on 30 real announcements
     (no Unicode map): open them with the Read tool. A street named for the first time may be a
     road OSM has under another name, which neither the names nor a look at the map show: measure
     the register's line (one name) against OSM's ways. All of the OSM street → an alias, or
-    `merge` / `merge_in` when OSM borrowed the name; a part → its own entry, no alias (D-072). A
-    way at the city's edge may be a village's street: look where its houses are; `drop` it, or name the
+    `merge` / `merge_in` when OSM borrowed the name; a part → its own entry, no alias (D-072); an
+    old street divided into several that ENA still lists whole → its name `former` on each part
+    (Վերին Անտառային, D-077). A name that is found may stand on the wrong road: compare a way's
+    earlier names (`openstreetmap.org/api/0.6/way/<id>/history.json`) with the decision's old one
+    (OSM had shifted Aygestan's 1st and 2nd, D-077). A way at the city's edge may be a village's street: look where its houses are; `drop` it, or name the
     district in `outside` when only that district's way is the village's (D-076). The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list
     (the database maker's right, D-068); a previous name there is an alias of the
@@ -211,7 +214,7 @@ addresses resolved correctly on 30 real announcements
   label (D-066). OSM's wrong old name of a street goes by giving it by hand (`aliases`) to the
   street it belongs to: the build then refuses it elsewhere; a bare name that is another street's
   in one district goes there by `merge_in` (and `former`, for the alias). When OSM and the
-  register disagree on a renaming, compare the lines (OSM swapped two of one day, D-067). A
+  register disagree on a renaming, compare the lines, and look for an earlier decision (OSM was late with one, D-067, D-077). A
   misspelling one letter off gets an alias; OSM's own typo a corrected name that `merge`s it
   (LUY-123). Before an alias, probe its initials and shortened forms: «Մոնթե Մելքոնյան
   փողոց» took «Մ. ՄԵԼՔՈՆՅԱՆ փող.» from another Մելքոնյան while the directory had one (D-058, D-076); one with

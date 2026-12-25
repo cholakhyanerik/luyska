@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-146, LUY-153, LUY-154, LUY-155
+- **Next up:** LUY-153, LUY-154, LUY-155, LUY-149
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-156
 
@@ -16,11 +16,8 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-146** `chore` `S` — The council's street namings of 2022–2024 against the directory
-  - Done when: the 57 decisions `scripts/council_namings.py --since 2022-01 --until 2024-12` lists as whole titles (17, 33 and 7: with a block, a square and 225-Ն, which changes 684-Ն) are read and each new name is found surely, or settled as in D-069 and D-072 (a new street may be a road OSM has under another name); split by year when it takes over 2 h.
 - **LUY-149** `chore` `S` — The council's street namings of 2010–2021 against the directory
-  - Done when: as LUY-146, for the 31 decisions of these years that the script lists as whole titles (squares, blocks like 2011's «Վահագնի» and 479-Ն of 2016, a change of 351-Ն, among them; the changes of 345-Ն, 232-Ա and 267-Ն are about property).
-  - Depends: LUY-146
+  - Done when: each new name of the 31 decisions of these years that the script lists as whole titles is found surely, on the right road (D-077: the ways' earlier names in OSM's history, then the register), or settled as in D-069, D-072 and D-077 (squares, blocks like 2011's «Վահագնի» and 479-Ն of 2016, a change of 351-Ն, among them; the changes of 345-Ն, 232-Ա and 267-Ն are about property). 191-Ն of 2020 and 72-Ն of 2017 are read (D-077).
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-152** `chore` `XS` — The older streets of Nor Kharberd's Dzor and Ajapnyak blocks
@@ -94,7 +91,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 - **LUY-049** `feature` `M` — Add-place dialog: city → district → street (prefix search) → house / whole street → utilities → time
   - Done when: dialog state stored in DB (survives restarts); handler tests for each step; one add-place service, shared with the site (LUY-056), refuses a street or district outside the place's city, an exact duplicate of a place the user follows, and a house `parse_houses()` does not read as one house (one range from = to, nothing unread, and only number, letter and slash parts in its text; it offers the whole street instead), and stores that `house_text`, never the typed text (a flat or phone number must not be kept; test).
 - **LUY-050** `feature` `S` — Location share → nearest street via Nominatim reverse geocoding (≤ 1 req/s, cached)
-  - Done when: mocked Nominatim test resolves a point to the right street; cache hit skips the request.
+  - Done when: mocked Nominatim test resolves a point to the right street, also where OSM has another street's name on the road (`merge_in` in the overrides: a point on Aghbalyan Street is «Մանուկ Աբեղյան փողոց» to Nominatim, D-077); cache hit skips the request.
 - **LUY-051** `feature` `S` — `/places`: list, rename, edit, delete
   - Done when: handler tests cover each action; users only see their own places.
 - **LUY-052** `feature` `S` — `/today` and `/check <address>`

@@ -1702,6 +1702,9 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
         "Ներքին Շենգավիթի 9-րդ փողոց",  # Շահամիրյանների since 2021-06-22 (D-066)
         "Հովհաննիսյան փողոց",  # Աշոտ Հովհաննիսյան in Nor Nork, another in Shengavit (D-067)
         "Նորագավիթ 13-րդ փողոց 1-ին նրբանցք",  # OSM's lane, the 15th street since 2026 (D-072)
+        "Վերին Անտառային փողոց",  # divided into seven streets, 2020 to 2024 (D-077)
+        "Սայաթ-Նովայի պողոտա փակուղի",  # Aygestan's 2nd street in OSM (D-077)
+        "Նորքի 2-րդ փողոց 2-րդ նրբանցք",  # OSM's Թերեզա Միրզոյան (D-077)
     }
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():

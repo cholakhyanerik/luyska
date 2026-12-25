@@ -478,7 +478,11 @@ def test_items_once_taken_for_streets_reach_their_places(
     # A dash inside one name, its own or a stray one, never makes two streets; nor do halves
     # that are not both streets.
     assert street("Սայաթ-Նովայի պողոտա 5") == ({("sayat-nova-avenue", False)}, [])
-    assert street("Վերին-Անտառային փողոց 5") == ({("verin-antarayin-street", False)}, [])
+    assert street("Շարա-Թալյան փողոց 5") == ({("shara-talyan-street", False)}, [])
+    reached_by_dash, _ = street("Վերին-Անտառային փողոց 5")
+    assert reached_by_dash == street("Վերին Անտառային փողոց 5")[0]
+    assert ("verin-antarayin-street", True) in reached_by_dash  # one of its parts (LUY-146)
+    assert "antarayin-street" not in dict(reached_by_dash)
     assert street("Բագրևանդ-Օրինակյան փողոց 5") == (set(), [UnparsedReason.UNKNOWN_STREET])
     # A street of that very name stays the only one meant before numbered ones.
     assert ("vardanyan-street", True) in street("Վարդանյան փողոց 5, 7; 3-րդ փողոց 1")[0]

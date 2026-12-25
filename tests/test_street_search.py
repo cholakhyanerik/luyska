@@ -281,7 +281,11 @@ def test_an_alias_typed_in_full_comes_before_streets_nobody_asked_for() -> None:
         ("Հաղթանակի փողոց 48", ["haghtanak-block"]),
         ("улица Ахтанак", ["haghtanak-block"]),
         ("Haghtanak street", ["haghtanak-block"]),
-        ("Արմենուհի Տիգրանյան", ["nerkin-shengavit-14th-street", "armen-tigranyan-street"]),
+        # Two streets had the name, both by the council (LUY-146).
+        (
+            "Արմենուհի Տիգրանյան",
+            ["n-musheghyan-street", "nerkin-shengavit-14th-street", "armen-tigranyan-street"],
+        ),
         # Review: a dead end's old name, and a word not yet typed to its end, are no reason.
         ("Սայաթ-Նովա", ["sayat-nova-block", "sayat-nova-avenue"]),
         ("Սայաթ-Նովա 12", ["sayat-nova-block", "sayat-nova-avenue"]),

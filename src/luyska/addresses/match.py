@@ -110,8 +110,8 @@ WAY_TYPES: Final = frozenset(
 _TYPELESS: Final = frozenset({StreetType.BLOCK, StreetType.STATION})
 
 # Words of names that alone name nothing, as keys: "horticultural", "area" (ENA's «տար.» too),
-# "residential".
-_COMMON: Final = frozenset({"այգեգործական", "տարածք", "տար", "բնակել"})
+# "residential", "first" written out.
+_COMMON: Final = frozenset({"այգեգործական", "տարածք", "տար", "բնակել", "առաջին"})
 # The most numbered streets a name without its number may mean: no street has more than 6
 # numbered lanes in the directory, and nearly every longer series is an area's grid (Հաղթանակ
 # 16, Նոր Արեշ 43).

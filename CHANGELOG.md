@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.29] - 2026-12-25
+
+### Added
+- The streets Yerevan's council named or renamed in 2022–2024 are found by the new and the old name:
+  Yuri Yerznkyan and Azat Sherents (Davtashen 7th and 8th), Perch Zeytuntsyan, Aghasi Ayvazyan and
+  Ghukas Sirunyan (Kanaker 2nd, 3rd and 8th), Ashot Ghulyan (Shahumyan 6th), Stepan and Ruzan
+  Kyurkchyan (Nork 15th), Maria Jacobsen by «Արաբկիր 51», the lanes of renamed streets and others
+  (LUY-146, D-077).
+- New in the directory: Aleksandr Mikayelyan, Emil Dilanyan, Hovhannes Badalyan and Nikol Aghbalyan
+  streets, and Nork 2nd Street's 2nd lane.
+
+### Changed
+- An outage on «Վերին Անտառային» is possibly each of the seven streets it was divided into: ENA still
+  uses the old name, and the followers of the new ones got nothing.
+- «Արմենուհի Տիգրանյան» is Arabkir's 41st street (its name in 2023–2026) or Nerkin Shengavit's 14th;
+  the announced district chooses.
+- Kanaker's 14th and Mkrtich Sargsyan, Silikyan's 10th and Sahak Partev, Nork's 3rd and Tereza
+  Mirzoyan are one street each, no longer two.
+
+### Fixed
+- Aygestan's 1st street was not found, and OSM's roads of the 1st and 2nd were taken for others.
+- «Առաջին նրբանցք» ("first lane") without a street surely meant a lane of Tserents Street.
+- The session report of `.claude/` also runs after `/clear`.
+
 ## [0.3.28] - 2026-12-25
 
 ### Removed

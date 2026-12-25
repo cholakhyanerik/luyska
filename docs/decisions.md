@@ -2085,3 +2085,49 @@ Format: `D-NNN · date · decision` — why; alternatives.
   dropping by length alone (Vahan Teryan Street has 18 houses inside and 1.2 km outside).
   Review: the reviewer agent showed that a way touching an `outside` district and another one
   brought the first back, and that a test of the search had lost its rival street with the drop.
+- **D-077 · 2026-12-25 · The council's street namings of 2022–2024 (LUY-146): the 57 decisions name
+  or rename 72 streets, a square, a block and 7 lanes and dead ends. 58 of the 81 names were settled
+  by OSM; the rest are aliases of the entry on their road, or four new entries (Aleksandr
+  Mikayelyan, Emil Dilanyan, Hovhannes Badalyan, Nikol Aghbalyan). «Մկրտիչ Սարգսյան» and Kanaker's
+  14th, «Սահակ Պարթև» and Silikyan's 10th were one street in two entries each: merged. «Վերին
+  Անտառային» is the own name of one entry and `former` on the six other streets it was divided into.
+  «Արմենուհի Տիգրանյան» is an alias of two streets. Aygestan's 1st and 2nd streets and Nork's 1st
+  are taken from other roads than OSM names.** Why: a decision's text says which street got the
+  name, and OSM had followed most of them, but a name that is found may still stand on the wrong
+  road. Two did, and only the measuring of D-072 for their neighbours showed it. In Aygestan the
+  register has the 1st street where OSM has the 2nd's name, and the 2nd where OSM has a dead end of
+  Sayat-Nova Avenue; OSM's own history says the same: both ways had the right numbers until one
+  day's edits of 2021-10-21. In Nork the register has the 1st street on OSM's 3rd (a name no other
+  source has today) and the 2nd's 2nd lane on OSM's 1st, and OSM's history has had each road under
+  each name: with nothing to decide it, the entry holds both roads, and the lane, an entry (ENA
+  lists «ՆՈՐՔԻ 2 փող. 2 նրբ.»), is possibly either. For the rest OSM's history was asked, way by way
+  (92 ways of the renamed streets): but for Aygestan's and one short way in Nork, none ever had
+  another number than the decision's. That needs no lookup in the register, which was asked for some
+  30 names only (D-068). It does not show everything: OSM's Mirzoyan way was never called anything
+  but the 1st. Verin Antarayin: OSM has the road's first part by the old name, all of it Artemi
+  Ayvazyan Street now, but the old name's 114 addresses stand along all seven (Gohar Gasparyan
+  Street by decision 191-Ն of 2020 among them), and ENA lists «Վերին Անտառային 9–192/2, 1–186/13» in
+  October 2026, four years after: without `former` a follower of Orbelyan Street gets nothing. The
+  price: a follower of the old name gets "possibly" where the alert was sure. Leonid Azgaldyan and
+  Gevorg Emin streets, beside which some of the addresses stand too, have no `former`: no decision
+  makes them parts of the old street, and ENA lists them by their own names. D-072 refused `former`
+  for the other way round, a new name on the old street. Armenuhi Tigranyan: Arabkir's 41st had the
+  name by decision 744-Ն from March 2023 to September 2026, so OSM did not swap two renamings, as
+  D-067 has it, it is late with one; the heading's district chooses, and without one it is possibly
+  either, and so are its lanes in the log, which were surely the 14th's; «Սայաթ-Նովայի պող.» with a
+  dead end after it is now possibly the avenue's or Abeghyan Street. Ashot Ghulyan's 1st lane is all
+  of OSM's 1st dead end; the council's 1st dead end, «between the 6th and 7th streets», may be
+  either of OSM's two. Measured: of 1 517 Yerevan places and log rows of the fixtures 5 moved, of 8
+  667 generated names 146, all intended (three shortenings of Tserents Street's «առաջին նրբանցք»
+  find nothing now); the accuracy test stays at 901 of 922. ENA's archived logs (17 captures of
+  2019–2025) have none of the new names looked for (those OSM lacks or has elsewhere). A database
+  seeded before keeps the rows of `kanaker-14th-street`, `silikyan-block-10th-street` and
+  `nork-3rd-street`: delete them there (D-062). Alternatives: trusting a name that is found
+  (Aygestan's 2nd would stay a road without a house); the register's word alone in Nork (its 2nd
+  lane's ten houses are OSM's Mirzoyan Street, and would miss an outage by either name); all the
+  other streets looked up in the register (3 % more of it, for what the ways' history shows). Found
+  on the way: the session report did not run after `/clear` (the hook's matcher). Review: the
+  reviewer agent showed that «Առաջին փողոց», an area's first street written out, had become surely
+  Vazgen I Street by its new alias («առաջին» is a common word now), that Gasparyan Street's
+  followers still got nothing (its decision was read), the two costs above, and six aliases no test
+  held.

@@ -464,6 +464,9 @@ def test_the_district_chooses_between_several_matches(directory: SQLAlchemy) -> 
         ),
         ("Կենտրոն", "Մ. Գրիգորյան փ.", [("mark-grigoryan-street", False)]),
         ("Նորք-Մարաշ", "Մ. Գրիգորյան փ.", [("markos-grigoryan-street", False)]),
+        # Arabkir's 41st until 2026, Nerkin Shengavit's 14th since (LUY-146).
+        ("Արաբկիր", "Արմենուհի Տիգրանյան փողոց", [("n-musheghyan-street", False)]),
+        ("Շենգավիթ", "Արմենուհի Տիգրանյան փողոց", [("nerkin-shengavit-14th-street", False)]),
         # A lane the directory lacks is its street, possibly (D-067).
         ("Արաբկիր", "Կամո Ուդումյան փողոց 5-րդ նրբանցք", [("kamo-udumyan-street", True)]),
         ("Շենգավիթ", "Նորագավիթի 15-րդ փողոց 2-րդ նրբանցք", [("noragavit-15th-street", True)]),

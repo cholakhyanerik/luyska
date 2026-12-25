@@ -858,3 +858,10 @@ def test_the_session_report_names_a_uv_outside_the_range(monkeypatch: pytest.Mon
     _, _, notes = session_start.toolchain_notes()
     assert len(notes) == 1
     assert notes[0].startswith("Rule 2: uv 9.0.0 is outside `uv_build")
+
+
+def test_the_session_report_runs_whenever_a_session_starts() -> None:
+    """Rule 2: `/clear` starts a new session too, and it began without the report (LUY-146)."""
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    (group,) = settings["hooks"]["SessionStart"]
+    assert {"startup", "resume", "clear"} <= set(group["matcher"].split("|"))
