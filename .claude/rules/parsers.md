@@ -104,7 +104,12 @@ addresses resolved correctly on 30 real announcements
     old street divided into several that ENA still lists whole → its name `former` on each part
     (Վերին Անտառային, D-077). A name that is found may stand on the wrong road: compare a way's
     earlier names (`openstreetmap.org/api/0.6/way/<id>/history.json`) with the decision's old one
-    (OSM had shifted Aygestan's 1st and 2nd, D-077). A way at the city's edge may be a village's street: look where its houses are; `drop` it, or name the
+    (OSM had shifted Aygestan's 1st and 2nd, D-077); a name given for the first time has no earlier
+    one, so measure the register's line (OSM's Dzorap Street is India Street, D-081), and count the
+    entry's ways that lie off the line too: Melkumov Street has two of seven on a lane's. Two entries
+    of one street: merge when their houses stand among each other and share no number, but for one
+    house entered twice. A way at the city's edge may be a village's street: look where its houses
+    are; `drop` it, or name the
     district in `outside` when only that district's way is the village's (D-076), or in `at_edge` when
     the street is Yerevan's all the same (D-080; `edge_streets.py` below lists them). The city's toponym register
     (gis.yerevan.am) is evidence only: look up one name at a time, never read or copy the list

@@ -1701,12 +1701,14 @@ def test_no_alias_is_the_current_name_of_another_entry(directory: dict[str, Any]
     assert former == {
         "Դանիել Վարուժանի փողոց",  # D-061
         "Նորքի փողոց 1-ին նրբանցք",  # Հ. Ադամյան was it until 2026-11-17 (D-062)
-        "Ներքին Շենգավիթի 9-րդ փողոց",  # Շահամիրյանների since 2021-06-22 (D-066)
         "Հովհաննիսյան փողոց",  # Աշոտ Հովհաննիսյան in Nor Nork, another in Shengavit (D-067)
         "Նորագավիթ 13-րդ փողոց 1-ին նրբանցք",  # OSM's lane, the 15th street since 2026 (D-072)
         "Վերին Անտառային փողոց",  # divided into seven streets, 2020 to 2024 (D-077)
         "Սայաթ-Նովայի պողոտա փակուղի",  # Aygestan's 2nd street in OSM (D-077)
         "Նորքի 2-րդ փողոց 2-րդ նրբանցք",  # OSM's Թերեզա Միրզոյան (D-077)
+        "Հրազդան փողոց",  # OSM's name of Քասախի in the Vahagni block (D-081)
+        "Ձորափի փողոց",  # most of it Հնդկաստանի since 2017-11-29 (D-081)
+        "Շահամիրյանների փողոց",  # Հրանտ Վարդանյան was it until 2021-06-22 (D-081)
     }
     current: defaultdict[tuple[str, Any], set[str]] = defaultdict(set)
     for slug, entry in directory["streets"].items():
@@ -1731,9 +1733,9 @@ def test_the_directory_holds_the_cases_the_rules_came_from(
     assert "Ամիրյան փողոց" not in by_name  # renamed as a whole: merged (D-069)
     assert by_name["Պապ Թագավորի փողոց"]["aliases_hy"] == ["Ամիրյան փողոց", "Արսեն Ամիրյան փողոց"]
     assert by_name["Պապ Թագավորի փողոց"]["aliases_ru"] == ["улица Амиряна"]
-    assert (
-        "Ներքին Շենգավիթի 9-րդ փողոց" in by_name["Շահամիրյանների փողոց"]["aliases_hy"]
-    )  # `former`
+    # One street since D-081, `former` before.
+    assert "Ներքին Շենգավիթ 9-րդ փողոց" not in by_name
+    assert "Ներքին Շենգավիթ 9-րդ փողոց" in by_name["Շահամիրյանների փողոց"]["aliases_hy"]
     lane = by_name["Մելիք Մելիքյան փողոց նրբանցք"]
     assert lane["aliases_hy"] == ["Մելիք Մելիքյան նրբանցք"]
     assert {"Սուվորովի փողոց", "Սուվորովի նրբանցք"} <= by_name.keys()

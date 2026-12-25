@@ -8,7 +8,7 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 ## Board
 
 - **In progress:** —
-- **Next up:** LUY-149, LUY-152, LUY-129
+- **Next up:** LUY-152, LUY-129, LUY-031
 - **Owner:** LUY-068, LUY-074, LUY-082, LUY-094, LUY-148
 - **Next free ID:** LUY-156
 
@@ -16,8 +16,6 @@ Sizes: `XS` ≤ 30 min · `S` ≤ 2 h · `M` ≤ half a day. Tag `owner` = only 
 
 ## 0.4.0 — ENA parser (power)
 
-- **LUY-149** `chore` `S` — The council's street namings of 2010–2021 against the directory
-  - Done when: each new name of the 31 decisions of these years that the script lists as whole titles is found surely, on the right road (D-077: the ways' earlier names in OSM's history, then the register), or settled as in D-069, D-072 and D-077 (squares, blocks like 2011's «Վահագնի» and 479-Ն of 2016, a change of 351-Ն, among them; the changes of 345-Ն, 232-Ա and 267-Ն are about property). 191-Ն of 2020 and 72-Ն of 2017 are read (D-077).
 - **LUY-148** `ops` `XS` `owner` — Ask the city for permission to use its toponym register
   - Done when: the city's answer to the request (`docs/register-request.md`, sent on 2026-12-23 through arcanc.yerevan.am, receipt confirmed) is in `docs/decisions.md`; with a written permission that fits ODbL, a task for a fetch script beside `fetch_streets.py`. Nothing waits for it.
 - **LUY-152** `chore` `XS` — The older streets of Nor Kharberd's Dzor and Ajapnyak blocks

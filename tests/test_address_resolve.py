@@ -464,6 +464,10 @@ def test_the_district_chooses_between_several_matches(directory: SQLAlchemy) -> 
         ),
         ("Կենտրոն", "Մ. Գրիգորյան փ.", [("mark-grigoryan-street", False)]),
         ("Նորք-Մարաշ", "Մ. Գրիգորյան փ.", [("markos-grigoryan-street", False)]),
+        # The Vahagni block's is Kasakh Street, possibly: a present name elsewhere stays (LUY-149).
+        ("Աջափնյակ", "Հրազդան փողոց", [("hrazdan-street", True), ("kasakh-street", True)]),
+        ("Աջափնյակ", "Քասախի փողոց", [("kasakh-street", False)]),
+        ("Շենգավիթ", "Հրազդան փողոց", [("hrazdan-street", False)]),
         # Arabkir's 41st until 2026, Nerkin Shengavit's 14th since (LUY-146).
         ("Արաբկիր", "Արմենուհի Տիգրանյան փողոց", [("n-musheghyan-street", False)]),
         ("Շենգավիթ", "Արմենուհի Տիգրանյան փողոց", [("nerkin-shengavit-14th-street", False)]),

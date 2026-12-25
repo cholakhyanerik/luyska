@@ -3,6 +3,24 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.33] - 2026-12-25
+
+### Added
+- The streets Yerevan's council named or renamed in 2010–2021 are found by their new names:
+  «Լևոն Շանթի» in the Vahagni block (OSM: Vahan Teryan), Shahamir Shahamiryan (Nerkin Shengavit 9th),
+  «Սուրբ Գրիգոր Լուսավորչի», Grigor Harutyunyan by his full name, and others (LUY-149, D-081).
+- New in the directory: Kasakh, Grigor Tatevatsi, Varaga and Geghama Mountains streets of the Vahagni
+  block, Sergey Parajanov Street and Argentina Square.
+
+### Changed
+- Nerkin Shengavit's 9th street and Shahamiryanner, and Lepsius 2nd and Usub Bek Temuryan, are one
+  street each, no longer two: an outage by either name is surely that street's.
+- An outage on «Ձորափի փողոց» is possibly India Street's too: most houses of the old name stand there.
+  One on «Շահամիրյանների փողոց» is possibly Hrant Vardanyan Street's, which had the name until 2021.
+
+### Fixed
+- Hrazdan Street of Shengavit had a street of Ajapnyak's Vahagni block in it, which is Kasakh Street.
+
 ## [0.3.32] - 2026-12-25
 
 ### Added

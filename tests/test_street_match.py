@@ -356,11 +356,8 @@ def test_an_unidentified_name_is_labelled_without_a_street_and_matches_none(
         # Arabkir's 33rd is Ananyan's alone: OSM gives it to Grigoryan too, once the 35th.
         ("ԱՐԱԲԿԻՐԻ 33 փող.", [("zhirayr-ananyan-street", How.ALIAS)]),
         ("ԱՐԱԲԿԻՐԻ 35 փող.", [("svetlana-grigoryan-street", How.ALIAS)]),
-        # The 9th street joined Shahamiryanner in 2021, but OSM still maps it: `former`.
-        (
-            "ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9 փող.",
-            [("nerkin-shengavit-9th-street", How.NAME), ("shahamiryanner-street", How.ALIAS)],
-        ),
+        # The 9th street is Shahamiryanner since 2017: OSM has both names on one street (D-081).
+        ("ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9 փող.", [("shahamiryanner-street", How.ALIAS)]),
         # Surenyants of Kentron is not Kanaker-Zeytun's Surenyan, one letter off.
         ("ՍՈՒՐԵՆՅԱՆՑ փող.", [("v-surenyants-street", How.SHORTENED)]),
         ("ՍՈՒՐԵՆՅԱՆ փող.", [("nazaret-surenyan-street", How.SHORTENED)]),
@@ -741,6 +738,13 @@ def test_matching_is_fast(directory: Directory) -> None:
         (663, "Մետաքսեի", "Նոր Արեշի 3-րդ", "nor-aresh-3rd-street"),
         (665, "Երվանդունիների", "Ֆրունզեի", "frunze-street"),
         (692, "Վլադիլեն Բալյան", "Ֆուչիկի", "fuchik-street"),
+        # 2010 to 2021 (LUY-149).
+        (351, "Ռուբեն Սևակի", "Արաբկիրի 21-րդ", "ruben-sevak-street"),
+        (350, "Վանի 1915 թվականի հերոսամարտի", "Այգեստանի 10-րդ", "1915-battle-of-van-street"),
+        (394, "Հայրիկ Մուրադյան", "Արաբկիրի 43-րդ", "hayrik-muradyan-street"),
+        (669, "Շահամիր Շահամիրյան", "Ներքին Շենգավիթի 9-րդ", "shahamiryanner-street"),
+        (95, "Սուրբ Գրիգոր Լուսավորչի", "Գրիգոր Լուսավորիչ", "grigor-lusavorich-street"),
+        (276, "Ուսուբ Բեկ Թեմուրյան", "Լեփսիուսի 2-րդ", "usub-bek-temuryan-street"),
         # 2022 to 2024 (LUY-146).
         (539, "Նիկոլ Աղբալյան", "Այգեստանի 1-ին", "nikol-aghbalyan-street"),
         (539, "Մանուկ Աբեղյան", "Այգեստանի 2-րդ", "manuk-abeghyan-street"),
@@ -806,8 +810,8 @@ def test_matching_is_fast(directory: Directory) -> None:
 def test_a_street_the_council_renamed_is_found_by_both_names(
     directory: Directory, decision: int, new: str, old: str, slug: str
 ) -> None:
-    """LUY-144, LUY-146: the whole streets renamed since 2022, as the council's decisions write
-    them; ENA may use either name for years. With an initial the street is one of those it may
+    """LUY-144, LUY-146, LUY-149: the whole streets renamed since 2010, as the council's decisions
+    write them; ENA may use either name for years. With an initial the street is one of those it may
     mean."""
     assert directory.sure(f"{new} փողոց") == slug
     assert directory.sure(f"{old.upper()} փող.") == slug
@@ -890,6 +894,53 @@ def test_the_lanes_of_a_renamed_street_are_found_by_its_new_name(
         (489, "Ներքին Չարբախի 26-րդ", "nerkin-charbakh-26th-street", "shengavit"),
         (584, "Նուբարաշենի 21-րդ", "nubarashen-21st-street", "nubarashen"),
         (675, "Նորագավիթի 15-րդ", "noragavit-15th-street", "shengavit"),
+        # 2010 to 2021 (LUY-149): the Vahagni block's first.
+        *(
+            (420, name, f"{slug}-street", "ajapnyak")
+            for name, slug in {
+                "Արարատի": "ararat",
+                "Արա լեռ": "ara-ler",
+                "Ներսես Շնորհալու": "nerses-shnorhali",
+                "Սիամանթոյի": "siamanto",
+                "Ռուբեն Զարդարյան": "ruben-zardaryan",
+                "Ռուբեն Սևակի": "ruben-sevak",
+                "Լևոն Շանթի": "vahan-teryan",
+                "Հովհաննես Երզնկացու": "hovhannes-yerznkatsi",
+                "Ղևոնդ Ալիշանի": "ghevond-alishan",
+                "Գրիգոր Տաթևացու": "grigor-tatevatsi",
+                "Արաքսի": "araks",
+                "Քասախի": "kasakh",
+                "Արփայի": "arpa",
+                "Վեդիի": "vedi",
+                "Մեղրիի": "meghri",
+                "Որոտանի": "vorotan",
+                "Դեբեդի": "debed",
+                "Հատիսի": "hatis",
+                "Բազումի": "bazum",
+                "Սիփանի": "sipan",
+                "Նեմրութի": "nemrut",
+                "Վարագայի": "varaga",
+                "Գանձասարի": "gandzasar",
+                "Գեղամա լեռների": "geghama-mountains",
+            }.items()
+        ),
+        (151, "Սամվել Գևորգյան", "samvel-gevorgyan-street", "davtashen"),
+        (459, "Գրիգոր Հարությունյան", "grigor-harutyunyan-street", "kentron"),
+        (489, "Անրի Վերնոյի", "henri-verneuil-street", "kentron"),
+        (28, "Անտոն Քոչինյանի", "anton-kochinyan-street", "kentron"),
+        (146, "Կարեն Դեմիրճյանի", "karen-demirchyan-street", "kentron"),
+        (396, "Ոսկերիչների", "voskerichner-street", "kentron"),
+        (395, "Գալոյան եղբայրների", "galoyan-brothers-street", "kentron"),
+        (536, "Ջահանգիր աղայի", "jahangir-agha-street", "avan"),
+        (622, "Նորքի 2-րդ", "nork-2nd-street", "nork-marash"),
+        (724, "Նորքի", "nork-street", "nork-marash"),
+        (72, "Լեոնիդ Ազգալդյան", "leonid-azgaldyan-street", "kentron"),
+        (65, "Մոնթե Մելքոնյան", "monte-melkonyan-avenue", "ajapnyak"),
+        (64, "Սերգեյ Փարաջանովի", "sergey-parajanov-street", "kentron"),
+        (63, "Հնդկաստանի", "india-street", "kentron"),
+        (24, "Ռաֆայել Լեմկինի", "raphael-lemkin-street", "kentron"),
+        (191, "Գոհար Գասպարյան", "gohar-gasparyan-street", "kentron"),
+        (400, "Հրանտ Վարդանյան", "hrant-vardanyan-street", "shengavit"),
         # 2022 to 2024 (LUY-146).
         (518, "Լևոն Ներսիսյան", "levon-nersisyan-street", "kanaker-zeytun"),
         (559, "Ալեքսանդր Միքայելյան", "aleksandr-mikayelyan-street", "nor-nork"),
@@ -908,8 +959,8 @@ def test_the_lanes_of_a_renamed_street_are_found_by_its_new_name(
 def test_a_street_the_council_named_for_the_first_time_is_found(
     directory: Directory, decision: int, name: str, slug: str, district: str
 ) -> None:
-    """LUY-145, LUY-146, D-072: an entry, or an alias where OSM has all of the road by another
-    name."""
+    """LUY-145, LUY-146, LUY-149, D-072: an entry, or an alias where OSM has all of the road by
+    another name."""
     assert directory.sure(f"{name} փողոց") == slug
     assert directory.sure(f"{name.upper()} փող.") == slug
     assert ("yerevan", district) in read_directory().links["yerevan", slug]
@@ -921,6 +972,42 @@ def test_a_square_a_block_and_the_gurzadyans(directory: Directory) -> None:
     assert directory.sure("«Դեֆանս Հաուզինգ» թաղամաս") == "defanse-housing-block"
     for name in ("Գրիգոր և Սարգիս Գուրզադյանների փողոց", "ԼԻՍԻՆՅԱՆ փող."):
         assert directory.sure(name) == "grigor-and-sargis-gurzadyan-street", name
+
+
+def test_the_squares_the_block_and_the_passage_of_2010_to_2021(directory: Directory) -> None:
+    """LUY-149: decisions 14-Ն, 67-Ն, 216-Ա, 554-Ն and 459-Ա. The square of 124-Ա is no entry: a
+    text without a type word («ՀԵՐԱՑՈՒ 4») would no longer be the street's, surely."""
+    for name, slug in {
+        "Արգենտինայի Հանրապետության հրապարակ": "argentina-square",
+        "Արգենտինայի հրապարակ": "argentina-square",
+        "Եվրոպայի հրապարակ": "europe-square",
+        "«Վահագնի» թաղամաս": "vahagni-block",
+        "Պավել Սաֆյանի անցուղի": "pavel-safyan-passage",
+        "Դ. Դեմիրճյանի փող. փակուղի": "grigor-harutyunyan-street",
+    }.items():
+        assert directory.sure(name) == slug, name
+    for name in ("Մ. ՀԵՐԱՑՈՒ փող.", "ՀԵՐԱՑՈՒ", "Մխիթար Հերացու"):
+        assert directory.sure(name) == "mkhitar-heratsi-street", name
+    # A part of Melkumov Street is Samvel Gevorgyan's 1st lane: no alias (D-072).
+    assert directory.match("Սամվել Գևորգյան փ. 1 նրբ.") == []
+
+
+def test_a_name_whose_road_has_another_since(directory: Directory) -> None:
+    """LUY-149: OSM's Hrazdan Street in the Vahagni block is Kasakh Street, and most houses of
+    Dzorap Street stand on India Street: the old name is possibly either."""
+    assert directory.match("ՀՐԱԶԴԱՆԻ փող.") == [
+        ("hrazdan-street", How.NAME),
+        ("kasakh-street", How.ALIAS),
+    ]
+    assert directory.match("ՁՈՐԱՓԻ փող.") == [
+        ("dzorap-street", How.NAME),
+        ("india-street", How.ALIAS),
+    ]
+    # Hrant Vardanyan's until 2021-06-22, Nerkin Shengavit's 9th since: ENA may mean either.
+    assert directory.match("ՇԱՀԱՄԻՐՅԱՆՆԵՐԻ փող.") == [
+        ("shahamiryanner-street", How.NAME),
+        ("hrant-vardanyan-street", How.ALIAS),
+    ]
 
 
 def test_a_first_street_is_not_vazgen_the_firsts(directory: Directory) -> None:
@@ -1066,10 +1153,7 @@ def test_load_matcher_reads_one_citys_armenian_names(db: SQLAlchemy) -> None:
     streets = load_matcher(db.session, cities["yerevan"])
     assert ids(streets.match("ԱԲՈՎՅԱՆ փող.")) == [by_slug["abovyan-street"]]
     assert ids(streets.match("ԳՈՐԾԿՈՄԻ փող.")) == [by_slug["aghayan-street"]]
-    assert ids(streets.match("ՆԵՐՔԻՆ ՇԵՆԳԱՎԻԹ 9 փող.")) == [
-        by_slug["nerkin-shengavit-9th-street"],
-        by_slug["shahamiryanner-street"],
-    ]
+    assert ids(streets.match("ՁՈՐԱՓԻ փող.")) == [by_slug["dzorap-street"], by_slug["india-street"]]
     assert streets.match("Xyz Street") == ()  # Armenian names only
     assert len(load_matcher(db.session, village.id).match("ԱԲՈՎՅԱՆ փող.")) == 1
     assert load_matcher(db.session, village.id).match("ԱՂԱՅԱՆ փող.") == ()

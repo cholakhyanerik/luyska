@@ -2201,3 +2201,41 @@ Format: `D-NNN · date · decision` — why; alternatives.
   file, that names of shops stayed on disk, and that a zigzag boundary within the caps would run for hours:
   the parser now rebuilds the answer of the fields that are read, points must lie near Yerevan, and
   reading ends after a minute.
+- **D-081 · 2026-12-25 · The council's street namings of 2010–2021 (LUY-149): 31 decisions give 55
+  names, of which 43 were found surely. Six more are new entries: Kasakh, Grigor Tatevatsi, Varaga
+  and Geghama Mountains streets of the Vahagni block, Sergey Parajanov Street and Argentina Square;
+  four are aliases of the entry on their road: Levon Shant (OSM: Vahan Teryan), Shahamir
+  Shahamiryan, Grigor Harutyunyan, «Սուրբ Գրիգոր Լուսավորչի». Two stay out: the park «Կաղնուտ», as
+  parks are entries once ENA lists one (D-078), and Mkhitar Heratsi Square, which has no house,
+  while «ՀԵՐԱՑՈՒ 4» without a type word would no longer be surely Heratsi Street's. Nerkin
+  Shengavit's 9th street and Shahamiryanner, and Lepsius 2nd and Usub Bek Temuryan, were one street
+  in two entries each: merged. «Հրազդան փողոց» is `former` on Kasakh Street, «Ձորափի փողոց» on India
+  Street, «Շահամիրյանների փողոց» on Hrant Vardanyan Street.** Why: for the renamed streets OSM's
+  history of the ways shows the decision's old names, but a street named for the first time has
+  none, so the register's line was laid over OSM's roads (30 names looked up, one at a time, D-068).
+  In the Vahagni block OSM has two of the 24 names wrong, and their houses too (18 and 26); no
+  decision has its names. Five neighbours measured are right, Meghri among them, which OSM called
+  «Հրազդան» in 2016–2017. India Street's line is all of OSM's Dzorap Street, where 26 of the old
+  name's 30 addresses stand; the rest of Dzorap Street goes on from Uruguay Square. D-069 kept the
+  9th street apart, as two joined streets may each have a No. 5: OSM's houses say no, the 11 by the
+  old name stand among the others (51, 53, 55, 57) and share no number. Lepsius 2nd shares one, No.
+  31, a house entered twice. «Քոչինյան» of Nor Nork, a part of Tevosyan Street since 28-Ն of 2013,
+  does have numbers 1 to 5 of its own: it stays an entry, and an outage ENA lists there as
+  Tevosyan's reaches only that avenue's followers. Shahamiryanner: 400-Ն of 2021 moved the name from
+  Hrant Vardanyan Street to the 9th, 1 km away in the same district, and ENA, whose lists of
+  2021–2022 have the 9th by its name of before 2017, may mean either. Samvel Gevorgyan (151-Ա) is
+  found, but the register's line runs along OSM's Ashtarak highway, and OSM's one way of the name
+  lies 0.1 to 0.4 km from it: a part of the highway, so no alias there (D-072). Measured: of the 951
+  names of the fixtures 5 moved, of 6 324 generated ones 62, all intended; the accuracy test stays
+  at 901 of 922. Price: «Հրազդան փողոց» under Ajapnyak's heading is possibly Kasakh Street and
+  possibly Shengavit's, as a present name elsewhere stays (D-067); «Ձորափի» and «Շահամիրյանների» are
+  never sure; and who follows «Ձորափի 40» gets nothing for an outage listed as India Street's (a new
+  name is no alias of the old street, D-072). A database seeded before keeps the rows of
+  `lepsius-2nd-street` and `nerkin-shengavit-9th-street`: delete them there (D-062). Not measured:
+  thirteen names of the Vahagni block against the register, to keep the lookups few (Siamanto is
+  D-072's). Alternatives: the block's new names as own names of OSM's entries (own names stay OSM's,
+  D-068); an alias «Հովհաննես Թևոսյան» on Kochinyan Street (every outage of a 7 km avenue). Review:
+  the reviewer agent showed that an alias «Սամվել Գևորգյան փողոց 1-ին նրբանցք» on Melkumov Street,
+  two of whose seven ways are that lane, sent it sure alerts of others (the measure had listed only
+  the ways on the line); the price of Heratsi Square; the former name of Vardanyan Street; and a
+  Russian name changed by the way (Hrazdan Street).
